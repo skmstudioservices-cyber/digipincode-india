@@ -1,6 +1,13 @@
-name: Astro 6 Build Test
+name: Astro6 Build Test
 on:
   workflow_dispatch:
+    inputs:
+      ref:
+        description: branch to test
+        default: feat/emdash
+  push:
+    branches: [feat/emdash]
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -9,17 +16,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: skmstudioservices-cyber/digipincode-india
-          ref: feat/emdash
+          ref: ${{ github.event.inputs.ref || github.ref_name }}
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - name: Versions
-        run: grep -E '"(astro|@astrojs/cloudflare)"' package.json
-      - name: Install
-        run: npm install --no-audit --no-fund 2>&1 | tail -15
-      - name: Installed versions
-        run: npm ls astro @astrojs/cloudflare --depth=0 2>&1 | head -8
-      - name: Build
-        run: npm run build 2>&1 | tail -40
+        with: { node-version: "24" }
+      - name: Node version
+        run: node -v
+      - name: Install (strict)
+        run: |
+          set -o pipefail
+          npm install --no-audit --no-fund 2>&1 | tail -15
+      - name: Build (strict)
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tail -50
       - name: Output
         run: |
           ls dist | head -15
