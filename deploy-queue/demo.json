@@ -1,9 +1,1 @@
-{
-  "repo": "Demo",
-  "project": "skm-lab",
-  "dir": ".",
-  "branch": "main",
-  "verify_url": "https://skm-lab.pages.dev",
-  "queued_at": "2026-11-28T19:10:00Z",
-  "queued_for": "builds/tools/fog-train-risk-clock + designs/layouts/fog-train-risk-clock + 2 parked ideas (Demo dfb0ff3, tag build/fog-train-risk-clock-2026-11-29)"
-}
+{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev"}
