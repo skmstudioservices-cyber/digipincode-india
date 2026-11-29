@@ -3,5 +3,6 @@
   "project": "skm-lab",
   "dir": ".",
   "branch": "main",
-  "verify_url": "https://skm-lab.pages.dev"
+  "verify_url": "https://skm-lab.pages.dev",
+  "requested": "2026-11-29T06:40:00Z"
 }
