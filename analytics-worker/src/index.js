@@ -68,9 +68,16 @@ export default {
     const cf = request.cf || {};
 
     const stmts = [];
-    stmts.push(env.ANALYTICS_DB
+    // THE BUG, fixed 29 Nov 2026: the site INSERT used to be queued into `stmts`
+    // and only executed at batch() at the very end, but the SELECT below ran
+    // immediately. On a site's first request the row did not exist yet, so the
+    // lookup returned nothing, the handler answered 500 site_lookup_failed and
+    // returned BEFORE batch() ran. Result: not one row was ever written, for any
+    // site, since the worker was deployed. The insert must complete first.
+    await env.ANALYTICS_DB
       .prepare('INSERT OR IGNORE INTO site (host, name) VALUES (?, ?)')
-      .bind(host, clean(payload.site_name, 120)));
+      .bind(host, clean(payload.site_name, 120))
+      .run();
 
     const siteRow = env.ANALYTICS_DB.prepare('SELECT id FROM site WHERE host = ?').bind(host);
     const siteId = (await siteRow.first())?.id;
