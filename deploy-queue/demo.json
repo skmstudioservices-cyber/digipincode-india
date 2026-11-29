@@ -1,10 +1,1 @@
-{
-  "repo": "Demo",
-  "project": "skm-lab",
-  "dir": ".",
-  "branch": "main",
-  "verify_url": "https://skm-lab.pages.dev",
-  "note": "builds/tools/mlff-penalty-calculator + designs/layouts/mlff-penalty-calculator + 2 ideas (29 Nov 2026, 18:40 IST)",
-  "requested_at": "2026-11-29T13:15:00Z",
-  "requested_by": "newsjack-radar"
-}
+{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev"}
