@@ -1,0 +1,5 @@
+{
+  "op": "delete",
+  "project": "digipincode-static",
+  "reason": "retired 1 Dec 2026: data moved to digipincode-india/src/data/districts, repo being deleted, project had 3 failed builds and no successful deployment"
+}
