@@ -1,8 +1,0 @@
-{
-  "op": "create-connected",
-  "project": "sweetsshopnearme",
-  "repo": "sweetsshopnearme",
-  "branch": "main",
-  "build_command": "",
-  "output_dir": ""
-}

@@ -1,8 +1,0 @@
-{
-  "op": "create-connected",
-  "project": "tirenearme",
-  "repo": "tirenearme",
-  "branch": "main",
-  "build_command": "",
-  "output_dir": ""
-}
