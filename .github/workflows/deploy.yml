@@ -2,6 +2,9 @@ name: Deploy to Cloudflare Workers
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'deploy-queue/**'
+      - 'pages-admin-queue/**'
   workflow_dispatch:
 
 concurrency:

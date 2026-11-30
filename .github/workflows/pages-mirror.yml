@@ -3,6 +3,9 @@ name: Mirror site to Pages (digipincode.pages.dev)
 on:
   workflow_dispatch:
   push:
+    paths-ignore:
+      - 'deploy-queue/**'
+      - 'pages-admin-queue/**'
     branches: [main]
 
 concurrency:
