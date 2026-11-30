@@ -1,0 +1,8 @@
+{
+  "op": "create-connected",
+  "project": "washroomsnearme",
+  "repo": "washroomsnearme",
+  "branch": "main",
+  "build_command": "",
+  "output_dir": ""
+}

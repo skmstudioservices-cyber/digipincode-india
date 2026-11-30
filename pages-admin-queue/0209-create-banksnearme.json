@@ -1,7 +1,7 @@
 {
   "op": "create-connected",
-  "project": "aadhaarcenternearme",
-  "repo": "aadhaarcenternearme",
+  "project": "banksnearme",
+  "repo": "banksnearme",
   "branch": "main",
   "build_command": "",
   "output_dir": ""

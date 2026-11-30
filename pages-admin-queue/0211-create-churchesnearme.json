@@ -1,0 +1,8 @@
+{
+  "op": "create-connected",
+  "project": "churchesnearme",
+  "repo": "churchesnearme",
+  "branch": "main",
+  "build_command": "",
+  "output_dir": ""
+}

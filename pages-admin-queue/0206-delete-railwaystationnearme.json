@@ -1,0 +1,5 @@
+{
+  "op": "delete",
+  "project": "railwaystationnearme",
+  "reason": "convert Direct Uploads -> GitHub-connected"
+}

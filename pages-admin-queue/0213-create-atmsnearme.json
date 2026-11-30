@@ -1,0 +1,8 @@
+{
+  "op": "create-connected",
+  "project": "atmsnearme",
+  "repo": "atmsnearme",
+  "branch": "main",
+  "build_command": "",
+  "output_dir": ""
+}

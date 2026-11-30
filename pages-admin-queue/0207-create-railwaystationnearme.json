@@ -1,0 +1,8 @@
+{
+  "op": "create-connected",
+  "project": "railwaystationnearme",
+  "repo": "railwaystationnearme",
+  "branch": "main",
+  "build_command": "",
+  "output_dir": ""
+}
