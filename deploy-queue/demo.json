@@ -3,5 +3,7 @@
   "project": "skm-lab",
   "dir": ".",
   "branch": "main",
-  "verify_url": "https://skm-lab.pages.dev"
+  "verify_url": "https://skm-lab.pages.dev",
+  "requested_at": "2026-12-01T00:34:37+05:30",
+  "requested_by": "newsjack-radar build/ai-visibility-check-2026-12-01"
 }
