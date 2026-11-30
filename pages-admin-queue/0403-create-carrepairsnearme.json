@@ -1,7 +1,7 @@
 {
   "op": "create-connected",
-  "project": "autostandnearme",
-  "repo": "autostandnearme",
+  "project": "carrepairsnearme",
+  "repo": "carrepairsnearme",
   "branch": "main",
   "build_command": "",
   "output_dir": ""

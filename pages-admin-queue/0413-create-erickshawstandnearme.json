@@ -1,7 +1,7 @@
 {
   "op": "create-connected",
-  "project": "bakerynearme",
-  "repo": "bakerynearme",
+  "project": "erickshawstandnearme",
+  "repo": "erickshawstandnearme",
   "branch": "main",
   "build_command": "",
   "output_dir": ""

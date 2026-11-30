@@ -1,7 +1,7 @@
 {
   "op": "create-connected",
-  "project": "cafenearme",
-  "repo": "cafenearme",
+  "project": "dhabanearme",
+  "repo": "dhabanearme",
   "branch": "main",
   "build_command": "",
   "output_dir": ""

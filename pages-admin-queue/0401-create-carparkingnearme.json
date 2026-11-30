@@ -1,7 +1,7 @@
 {
   "op": "create-connected",
-  "project": "bikerepairsnearme",
-  "repo": "bikerepairsnearme",
+  "project": "carparkingnearme",
+  "repo": "carparkingnearme",
   "branch": "main",
   "build_command": "",
   "output_dir": ""

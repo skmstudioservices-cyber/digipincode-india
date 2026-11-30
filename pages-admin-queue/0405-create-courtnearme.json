@@ -1,7 +1,7 @@
 {
   "op": "create-connected",
-  "project": "busstopnearme",
-  "repo": "busstopnearme",
+  "project": "courtnearme",
+  "repo": "courtnearme",
   "branch": "main",
   "build_command": "",
   "output_dir": ""

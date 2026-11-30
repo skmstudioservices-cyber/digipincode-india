@@ -1,7 +1,7 @@
 {
   "op": "create-connected",
-  "project": "bicyclestandnearme",
-  "repo": "bicyclestandnearme",
+  "project": "electricityofficenearme",
+  "repo": "electricityofficenearme",
   "branch": "main",
   "build_command": "",
   "output_dir": ""
