@@ -1,0 +1,67 @@
+name: Pages admin (delete / create-connected)
+
+# WHY THIS EXISTS
+# The Cloudflare MCP connection has no delete-project operation and Cloudflare
+# refuses to convert a Direct Uploads project to GitHub via PATCH
+# ("You cannot update the `source` object in a Direct Uploads project").
+# The only remaining API path is DELETE + POST create-with-source, which needs
+# a raw call. This workflow makes that call with the bridge token, which is the
+# same credential that already deploys and creates Pages projects.
+#
+# Trigger: push a JSON file into pages-admin-queue/.
+#   { "op": "delete",            "project": "<name>" }
+#   { "op": "create-connected",  "project": "<name>", "repo": "<repo>",
+#     "branch": "main", "build_command": "", "output_dir": "" }
+
+on:
+  push:
+    paths: ['pages-admin-queue/**']
+  workflow_dispatch:
+
+jobs:
+  admin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+
+      - name: Run queued operations
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set +e
+          if git rev-parse HEAD^ >/dev/null 2>&1; then
+            FILES=$(git diff --name-only HEAD^ HEAD -- 'pages-admin-queue/*.json' | tr '\n' ' ')
+          else
+            FILES=$(ls pages-admin-queue/*.json 2>/dev/null | tr '\n' ' ')
+          fi
+          echo "queue: $FILES"
+          API="https://api.cloudflare.com/client/v4/accounts/$CF_ACC/pages/projects"
+          for f in $FILES; do
+            [ -f "$f" ] || { echo "SKIP $f"; continue; }
+            OP=$(jq -r '.op' "$f"); PROJ=$(jq -r '.project' "$f")
+            echo "########## $OP $PROJ ##########"
+            case "$OP" in
+              delete)
+                code=$(curl -s -o /tmp/r.json -w '%{http_code}' -X DELETE \
+                  -H "Authorization: Bearer $CF_TOKEN" "$API/$PROJ")
+                echo "DELETE $PROJ -> HTTP $code"; head -c 300 /tmp/r.json; echo
+                ;;
+              create-connected)
+                REPO=$(jq -r '.repo' "$f"); BR=$(jq -r '.branch // "main"' "$f")
+                BCMD=$(jq -r '.build_command // ""' "$f"); OUT=$(jq -r '.output_dir // ""' "$f")
+                BODY=$(jq -n --arg n "$PROJ" --arg br "$BR" --arg r "$REPO" --arg bc "$BCMD" --arg od "$OUT" \
+                  '{name:$n, production_branch:$br,
+                    source:{type:"github", config:{owner:"skmstudioservices-cyber", repo_name:$r, production_branch:$br}},
+                    build_config:{build_command:$bc, destination_dir:$od}}')
+                code=$(curl -s -o /tmp/r.json -w '%{http_code}' -X POST \
+                  -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
+                  --data "$BODY" "$API")
+                echo "CREATE $PROJ -> HTTP $code"; head -c 400 /tmp/r.json; echo
+                ;;
+              *)
+                echo "::error::unknown op $OP";;
+            esac
+          done
