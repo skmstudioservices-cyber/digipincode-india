@@ -1,6 +1,11 @@
 name: CF Traffic
 on:
   workflow_dispatch:
+    inputs:
+      hours:
+        description: 'Lookback window in hours (default 24)'
+        required: false
+        default: '24'
 jobs:
   t:
     runs-on: ubuntu-latest
@@ -11,16 +16,19 @@ jobs:
           CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           H="Authorization: Bearer $CF"
+          FROM=$(date -u -d "${{ inputs.hours || 24 }} hours ago" +%Y-%m-%dT%H:%M:%SZ)
+          TO=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          echo "window: $FROM .. $TO"
           ACCT=$(curl -s -H "$H" https://api.cloudflare.com/client/v4/accounts | jq -r '.result[0].id')
           run() {
             local dim="$1" lim="$2"
-            local q="{ viewer { accounts(filter:{accountTag:\"$ACCT\"}) { httpRequestsAdaptiveGroups(limit:$lim, filter:{datetime_geq:\"2026-10-02T00:00:00Z\"}) { count dimensions { $dim } } } } }"
+            local q="{ viewer { accounts(filter:{accountTag:\"$ACCT\"}) { httpRequestsAdaptiveGroups(limit:$lim, filter:{datetime_geq:\"$FROM\", datetime_leq:\"$TO\"}) { count dimensions { $dim } } } } }"
             local body; body=$(jq -n --arg q "$q" '{query:$q}')
             echo "=== $dim ==="
             curl -s -H "$H" -H "Content-Type: application/json" https://api.cloudflare.com/client/v4/graphql --data "$body" \
               | jq -r ".data.viewer.accounts[0].httpRequestsAdaptiveGroups[]? | \"\(.count)  \(.dimensions.$dim)\"" | sort -rn | head -20
           }
-          run clientRequestHTTPHost 25
+          run clientRequestHTTPHost 60
           run edgeResponseStatus 10
           run clientCountryName 12
           run userAgent 25
