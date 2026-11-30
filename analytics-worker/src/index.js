@@ -41,6 +41,65 @@ function clean(v, max = 300) {
   return s.length ? s : null;
 }
 
+
+// ---------------------------------------------------------------------------
+// OWN GEO + TRUNCATED IP  (added 30 Nov 2026, owner request)
+// ---------------------------------------------------------------------------
+// The owner wants their own location signal instead of depending entirely on
+// Cloudflare's fields, so they can compare the two and see which is honest.
+//
+// PRIVACY MODEL — do not weaken this without asking:
+//   * The IP is TRUNCATED before storage. IPv4: last octet zeroed (203.0.113.0).
+//     IPv6: /64 prefix only. This is the same technique Cloudflare and GA use.
+//   * The full IP is never written to the database and never logged.
+//   * A truncated IP identifies a network, not a person. It is enough to say
+//     "this visitor came from Jio Mumbai" and not enough to find anyone.
+//   * Geo lookup is only called when Cloudflare gave us no city, so it costs
+//     nothing on the common path and cannot rate-limit us.
+//
+// The three columns are added lazily on first write. ALTER TABLE throws if the
+// column already exists, which is exactly why it is wrapped in try/catch —
+// SQLite has no ADD COLUMN IF NOT EXISTS.
+let _colsReady = false;
+async function ensureGeoColumns(db) {
+  if (_colsReady) return;
+  const stmts = [
+    'ALTER TABLE session ADD COLUMN ip_trunc TEXT',
+    'ALTER TABLE session ADD COLUMN geo_ip_country TEXT',
+    'ALTER TABLE session ADD COLUMN geo_ip_city TEXT',
+  ];
+  for (const sql of stmts) {
+    try { await db.prepare(sql).run(); } catch { /* already exists — fine */ }
+  }
+  _colsReady = true;
+}
+
+function truncateIp(ip) {
+  if (!ip) return null;
+  const s = String(ip).trim();
+  if (s.indexOf('.') > -1) {                       // IPv4 -> zero the last octet
+    const p = s.split('.');
+    if (p.length !== 4) return null;
+    return p[0] + '.' + p[1] + '.' + p[2] + '.0';
+  }
+  if (s.indexOf(':') > -1) {                       // IPv6 -> keep the /64 prefix
+    const p = s.split(':').filter(Boolean);
+    return p.slice(0, 4).join(':') + '::';
+  }
+  return null;
+}
+
+async function ipGeo(ip) {
+  // Free, keyless, coarse. Failure is expected sometimes and is never fatal.
+  try {
+    const r = await fetch('http://ip-api.com/json/' + encodeURIComponent(ip) + '?fields=status,country,city', { cf: { cacheTtl: 86400 } });
+    const j = await r.json();
+    if (j && j.status === 'success') return { country: j.country || null, city: j.city || null };
+  } catch { /* ignore */ }
+  return { country: null, city: null };
+}
+// ---------------------------------------------------------------------------
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -199,6 +258,23 @@ export default {
     } catch (err) {
       return json({ ok: false, error: 'write_failed', detail: String(err).slice(0, 200) }, 500, request);
     }
+
+    // --- own geo + truncated IP (never blocks the response) -----------------
+    try {
+      await ensureGeoColumns(env.ANALYTICS_DB);
+      const rawIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '';
+      const ipT = truncateIp(String(rawIp).split(',')[0]);
+      if (sid && ipT) {
+        let ownCountry = null, ownCity = null;
+        if (!s.city) {                                   // only when the edge had nothing
+          const g = await ipGeo(ipT.replace(/\.0$/, '.0'));
+          ownCountry = g.country; ownCity = g.city;
+        }
+        await env.ANALYTICS_DB.prepare(
+          'UPDATE session SET ip_trunc = ?, geo_ip_country = ?, geo_ip_city = ? WHERE id = ?')
+          .bind(ipT, ownCountry, ownCity, sid).run();
+      }
+    } catch { /* geo enrichment must never fail a write */ }
     return json({ ok: true, site: host, bot: isBot, writes: stmts.length }, 200, request);
   },
 };
