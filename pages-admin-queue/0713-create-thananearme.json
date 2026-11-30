@@ -1,7 +1,7 @@
 {
   "op": "create-connected",
-  "project": "rationcardofficernearme",
-  "repo": "rationcardofficernearme",
+  "project": "thananearme",
+  "repo": "thananearme",
   "branch": "main",
   "build_command": "",
   "output_dir": ""

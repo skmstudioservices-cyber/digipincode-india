@@ -1,7 +1,7 @@
 {
   "op": "create-connected",
-  "project": "postofficenearme",
-  "repo": "postofficenearme",
+  "project": "rtoofficenearme",
+  "repo": "rtoofficenearme",
   "branch": "main",
   "build_command": "",
   "output_dir": ""

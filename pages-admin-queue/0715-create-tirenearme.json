@@ -1,7 +1,7 @@
 {
   "op": "create-connected",
-  "project": "opticiansnearme",
-  "repo": "opticiansnearme",
+  "project": "tirenearme",
+  "repo": "tirenearme",
   "branch": "main",
   "build_command": "",
   "output_dir": ""
