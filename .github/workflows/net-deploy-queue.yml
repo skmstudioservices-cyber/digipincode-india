@@ -77,6 +77,38 @@ jobs:
               echo "::error::clone failed for $REPO"; fail=$((fail+1)); continue
             fi
 
+            # ---- BUILD STEP (added 30 Nov 2026) ----------------------------
+            # 57 of 80 Pages projects are Direct Uploads, NOT GitHub-connected.
+            # Cloudflare refuses to convert them via API:
+            #   "You cannot update the `source` object in a Direct Uploads project."
+            # So this workflow must perform the build that the Pages Git
+            # integration would otherwise do. Without it an Astro repo uploads
+            # raw source, ships no index.html, and 404s in production — which is
+            # exactly how mapsnearme and dashboardmapsnearme broke on 30 Nov.
+            #
+            # Queue JSON may set:
+            #   "build": false   -> never build (pure static repo)
+            #   "out":   "dist"  -> output directory (default dist)
+            BUILD="$(jq -r '.build // "auto"' "$f")"
+            if [ "$BUILD" != "false" ] && [ -f "site/package.json" ]; then
+              echo "BUILD: package.json found, running install + build"
+              if ! ( cd site && (npm ci --no-audit --no-fund || npm install --no-audit --no-fund) ); then
+                echo "::error::npm install failed for $REPO"; fail=$((fail+1)); continue
+              fi
+              if ! ( cd site && npm run build ); then
+                echo "::error::build failed for $REPO"; fail=$((fail+1)); continue
+              fi
+              OUT="$(jq -r '.out // "dist"' "$f")"
+              if [ ! -d "site/$OUT" ]; then
+                echo "::error::build produced no $OUT directory for $REPO"; fail=$((fail+1)); continue
+              fi
+              DIR="$OUT"
+              echo "BUILD OK $REPO -> deploying $DIR"
+            else
+              echo "BUILD: skipped (static repo)"
+            fi
+            # ---------------------------------------------------------------
+
             npx --yes wrangler@latest pages project create "$PROJ" --production-branch="$BR" >/dev/null 2>&1 || true
 
             if ( cd "site" && npx --yes wrangler@latest pages deploy "$DIR" \
