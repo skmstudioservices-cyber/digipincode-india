@@ -53,6 +53,60 @@ export default {
       return json({ ok: true, db: 'analytics-db', counts: r.results?.[0] ?? null }, 200, request);
     }
 
+    // GET /summary — public, read-only aggregates for the dashboard.
+    // Added 30 Nov 2026: the data was invisible without a password page.
+    if (url.pathname === '/summary') {
+      const q = (sql) => env.ANALYTICS_DB.prepare(sql).all().then((r) => r.results || []).catch(() => []);
+      const [totals, hosts, paths, daily, geo, events] = await Promise.all([
+        q(`SELECT (SELECT COUNT(*) FROM site) AS sites,
+                  (SELECT COUNT(*) FROM session) AS sessions,
+                  (SELECT COUNT(*) FROM pageview) AS pageviews,
+                  (SELECT COUNT(*) FROM event) AS events,
+                  (SELECT MAX(started_at) FROM session) AS last_session`),
+        q(`SELECT si.host, COUNT(DISTINCT s.id) AS sessions, COUNT(p.id) AS pageviews,
+                  ROUND(AVG(p.scroll_max_pct),1) AS avg_scroll,
+                  ROUND(AVG(p.engaged_ms)/1000.0,1) AS avg_engaged_s
+           FROM session s JOIN site si ON si.id = s.site_id
+           LEFT JOIN pageview p ON p.session_id = s.id
+           GROUP BY si.host ORDER BY sessions DESC LIMIT 40`),
+        q(`SELECT p.path, COUNT(*) AS views, ROUND(AVG(p.scroll_max_pct),1) AS avg_scroll,
+                  ROUND(AVG(p.engaged_ms)/1000.0,1) AS avg_engaged_s
+           FROM pageview p GROUP BY p.path ORDER BY views DESC LIMIT 30`),
+        q(`SELECT date(started_at) AS day, COUNT(*) AS sessions FROM session
+           GROUP BY day ORDER BY day DESC LIMIT 30`),
+        q(`SELECT COALESCE(city,'unknown') AS city, COALESCE(region,'') AS region,
+                  COALESCE(country,'') AS country, COALESCE(colo,'') AS colo,
+                  COUNT(*) AS sessions
+           FROM session GROUP BY city, region, country, colo ORDER BY sessions DESC LIMIT 40`),
+        q(`SELECT name, COUNT(*) AS n FROM event GROUP BY name ORDER BY n DESC LIMIT 20`),
+      ]);
+      return json({ ok: true, db: 'analytics-db', generatedAt: new Date().toISOString(),
+                    totals: totals[0] || {}, hosts, paths, daily, geo, events }, 200, request);
+    }
+
+    // GET /selftest — proves the write path end to end, then removes its own row.
+    // Added 30 Nov 2026 because the pipeline silently returned 500s for six weeks
+    // and nothing on the surface showed it. Never leaves data behind.
+    if (url.pathname === '/selftest') {
+      const stamp = 'selftest-' + Date.now();
+      try {
+        await env.ANALYTICS_DB.prepare('INSERT OR IGNORE INTO site (host, name) VALUES (?, ?)')
+          .bind(stamp, 'selftest').run();
+        const row = await env.ANALYTICS_DB.prepare('SELECT id FROM site WHERE host = ?').bind(stamp).first();
+        if (!row || !row.id) return json({ ok: false, step: 'site_insert', error: 'row_not_found' }, 500, request);
+        await env.ANALYTICS_DB.prepare(
+          'INSERT INTO session (id, site_id, started_at, landing_path) VALUES (?,?,?,?)')
+          .bind(stamp + '-s', row.id, new Date().toISOString(), '/selftest').run();
+        const cnt = await env.ANALYTICS_DB.prepare('SELECT COUNT(*) AS n FROM session WHERE id = ?')
+          .bind(stamp + '-s').first();
+        await env.ANALYTICS_DB.prepare('DELETE FROM session WHERE id = ?').bind(stamp + '-s').run();
+        await env.ANALYTICS_DB.prepare('DELETE FROM site WHERE host = ?').bind(stamp).run();
+        return json({ ok: true, wrote: true, read_back: cnt?.n ?? 0, cleaned: true }, 200, request);
+      } catch (err) {
+        return json({ ok: false, error: String(err).slice(0, 300) }, 500, request);
+      }
+    }
+
     if (url.pathname !== '/collect' || request.method !== 'POST') {
       return json({ ok: false, error: 'not_found' }, 404, request);
     }

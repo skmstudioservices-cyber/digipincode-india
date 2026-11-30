@@ -2,6 +2,9 @@ name: Deploy Analytics Worker
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'analytics-worker/**'
 
 jobs:
   deploy:
