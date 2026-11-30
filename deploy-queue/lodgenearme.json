@@ -1,9 +1,0 @@
-{
- "repo": "lodgenearme",
- "project": "lodgenearme",
- "dir": ".",
- "branch": "main",
- "verify_url": "",
- "requested_at": "2026-11-29T19:10:00+05:30",
- "reason": "content + internal links fix (blocks/content mount, 6 footer links)"
-}
