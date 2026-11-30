@@ -1,7 +1,7 @@
 {
   "op": "create-connected",
-  "project": "electricityofficenearme",
-  "repo": "electricityofficenearme",
+  "project": "mobilerepairnearme",
+  "repo": "mobilerepairnearme",
   "branch": "main",
   "build_command": "",
   "output_dir": ""
