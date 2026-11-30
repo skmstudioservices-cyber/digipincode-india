@@ -1,7 +1,7 @@
 {
   "op": "create-connected",
-  "project": "mechanicnearme",
-  "repo": "mechanicnearme",
+  "project": "policestationsnearme",
+  "repo": "policestationsnearme",
   "branch": "main",
   "build_command": "",
   "output_dir": ""

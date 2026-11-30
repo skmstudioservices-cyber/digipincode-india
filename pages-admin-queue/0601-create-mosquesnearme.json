@@ -1,7 +1,7 @@
 {
   "op": "create-connected",
-  "project": "laundrynearme",
-  "repo": "laundrynearme",
+  "project": "mosquesnearme",
+  "repo": "mosquesnearme",
   "branch": "main",
   "build_command": "",
   "output_dir": ""

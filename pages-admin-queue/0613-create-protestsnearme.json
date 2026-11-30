@@ -1,7 +1,7 @@
 {
   "op": "create-connected",
-  "project": "mobilerepairnearme",
-  "repo": "mobilerepairnearme",
+  "project": "protestsnearme",
+  "repo": "protestsnearme",
   "branch": "main",
   "build_command": "",
   "output_dir": ""

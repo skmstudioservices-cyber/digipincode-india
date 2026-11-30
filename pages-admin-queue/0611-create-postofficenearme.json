@@ -1,7 +1,7 @@
 {
   "op": "create-connected",
-  "project": "hospitalsnearme",
-  "repo": "hospitalsnearme",
+  "project": "postofficenearme",
+  "repo": "postofficenearme",
   "branch": "main",
   "build_command": "",
   "output_dir": ""

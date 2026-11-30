@@ -1,7 +1,7 @@
 {
   "op": "create-connected",
-  "project": "lodgenearme",
-  "repo": "lodgenearme",
+  "project": "paintshopnearme",
+  "repo": "paintshopnearme",
   "branch": "main",
   "build_command": "",
   "output_dir": ""

@@ -1,7 +1,7 @@
 {
   "op": "create-connected",
-  "project": "medicalshopnearme",
-  "repo": "medicalshopnearme",
+  "project": "parksnearme",
+  "repo": "parksnearme",
   "branch": "main",
   "build_command": "",
   "output_dir": ""
