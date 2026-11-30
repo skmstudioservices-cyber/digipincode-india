@@ -1,9 +1,9 @@
 {
- "repo": "aadhaarcenternearme",
- "project": "aadhaarcenternearme",
- "dir": ".",
- "branch": "main",
- "verify_url": "",
- "requested_at": "2026-11-29T19:10:00+05:30",
- "reason": "content + internal links fix (blocks/content mount, 6 footer links)"
+  "repo": "aadhaarcenternearme",
+  "project": "aadhaarcenternearme",
+  "dir": ".",
+  "branch": "main",
+  "verify_url": "https://aadhaarcenternearme.pages.dev",
+  "queued_at": "2026-11-30T06:30:00+05:30",
+  "reason": "new /aadhaar-centre-near-me/ page + sitemap entry; repo deploy guard skips without a CF token"
 }
