@@ -1,0 +1,9 @@
+{
+  "repo": "autostandnearme",
+  "project": "autostandnearme",
+  "dir": ".",
+  "branch": "main",
+  "verify_url": "https://autostandnearme.pages.dev",
+  "queued_at": "2026-11-30T22:33:00+05:30",
+  "reason": "network-wide beacon v3.1 deploy \u2014 batch 3 of 3"
+}
