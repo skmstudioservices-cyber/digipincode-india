@@ -1,7 +1,7 @@
 {
   "op": "create-connected",
-  "project": "atmsnearme",
-  "repo": "atmsnearme",
+  "project": "bakerynearme",
+  "repo": "bakerynearme",
   "branch": "main",
   "build_command": "",
   "output_dir": ""

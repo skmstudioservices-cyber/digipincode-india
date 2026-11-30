@@ -1,7 +1,7 @@
 {
   "op": "create-connected",
-  "project": "cngpumpsnearme",
-  "repo": "cngpumpsnearme",
+  "project": "bikestandnearme",
+  "repo": "bikestandnearme",
   "branch": "main",
   "build_command": "",
   "output_dir": ""

@@ -1,0 +1,8 @@
+{
+  "op": "create-connected",
+  "project": "busstationnearme",
+  "repo": "busstationnearme",
+  "branch": "main",
+  "build_command": "",
+  "output_dir": ""
+}
