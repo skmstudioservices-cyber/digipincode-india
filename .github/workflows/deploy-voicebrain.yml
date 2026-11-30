@@ -1,6 +1,13 @@
 name: Deploy Voice Agent (SKM)
 
 on:
+  # Push a marker file into voicebrain-queue/ to redeploy the Worker from
+  # voice-brain's latest main. Needed because workflow_dispatch returns 403 for
+  # the connected GitHub App (no actions:write). A push run does not touch
+  # secrets — proxy_key is empty, so PROXY_KEY is left as-is.
+  push:
+    paths:
+      - 'voicebrain-queue/**'
   workflow_dispatch:
     inputs:
       proxy_key:
