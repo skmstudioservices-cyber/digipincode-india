@@ -38,7 +38,7 @@ jobs:
           exc = reg.get('known_exceptions', {})
           slugs = [s for s in json.load(open('repo-factory/slugs.json'))
                    if s not in ('opticiansnearme', 'stationeryshopnearme')]
-          bad, held, scanned = [], [], 0
+          bad, held, ext, scanned = [], [], [], 0
           for slug in slugs:
               d = f'/tmp/repo-{slug}'
               subprocess.run(['git', 'clone', '-q', '--depth', '1',
@@ -61,14 +61,25 @@ jobs:
                           rel = os.path.relpath(p, d)
                           if h in [x.lower() for x in exc.get(slug, {}).get('hosts', [])]:
                               held.append((slug, h, rel)); continue
-                          bad.append((slug, h, rel))
+                          # Scope, per the WHY above: the leak we are guarding against is
+                          # OUR traffic pointing at somebody else's pages.dev / workers.dev
+                          # host. A citation of an official source (tourism.gov.in,
+                          # indianpost.gov.in, fssai.gov.in ...) in content JSON or a
+                          # reference link is not a leak - it is an outbound citation.
+                          # Those are reported as warnings, never as failures.
+                          if h.endswith('.pages.dev') or h.endswith('.workers.dev'):
+                              bad.append((slug, h, rel))
+                          else:
+                              ext.append((slug, h, rel))
           print(f'scanned {scanned} files across {len(slugs)} repos')
           for slug, h, rel in held:
               print(f'::warning::{slug} references HELD host {h} ({rel}) - owner hold, do not change')
+          for slug, h, rel in ext:
+              print(f'::notice::{slug} cites external host {h} ({rel}) - citation, not a traffic leak')
           if bad:
               for slug, h, rel in bad:
                   print(f'::error::{slug} references a host this network does not own: {h} ({rel})')
-              print(f'FAIL: {len(bad)} foreign-host reference(s). Add the host to owned-domains.json only if we really own it.')
+              print(f'FAIL: {len(bad)} unowned .pages.dev/.workers.dev reference(s). Add the host to owned-domains.json only if we really own it.')
               sys.exit(1)
-          print(f'PASS: no foreign hosts. {len(held)} held reference(s) reported as warnings.')
+          print(f'PASS: no unowned platform hosts. {len(held)} held, {len(ext)} external citation(s) reported.')
           PY
