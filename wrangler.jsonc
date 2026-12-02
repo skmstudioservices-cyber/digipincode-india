@@ -31,5 +31,11 @@
       "database_name": "seo-keywords-db",
       "database_id": "b3d0300d-7362-489e-91e9-d2dfece64b63"
     }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "digipincode-media"
+    }
   ]
 }

@@ -1,0 +1,25 @@
+---
+/**
+ * Fully clickable card — one place to change card look site-wide.
+ * Prefer this over <div class="card"><a>…</a></div>.
+ */
+interface Props {
+  href: string;
+  title: string;
+  detail?: string;
+  icon?: string;
+  external?: boolean;
+}
+const { href, title, detail, icon, external = false } = Astro.props;
+---
+<a
+  class="card card-link"
+  href={href}
+  {...(external ? { rel: 'noopener', target: '_blank' } : {})}
+  data-track="card"
+  data-track-label={title}
+>
+  {icon ? <span class="card-ico" aria-hidden="true">{icon}</span> : null}
+  <span class="card-title">{title}</span>
+  {detail ? <span class="card-detail">{detail}</span> : null}
+</a>

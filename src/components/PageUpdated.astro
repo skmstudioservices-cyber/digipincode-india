@@ -1,0 +1,51 @@
+---
+/**
+ * Per-page "last updated" footer line.
+ * Skip on static legal/about pages (about, privacy, terms, disclaimer, contact).
+ */
+import { FRESHNESS, fmtDate } from '../config/site';
+
+interface Props {
+  /** ISO date for this page's content update; falls back to site codeUpdated */
+  updated?: string;
+  /** Extra trailing HTML-safe text or omit */
+  extra?: string;
+  show?: boolean;
+}
+
+const STATIC_SKIP = new Set([
+  '/about',
+  '/about/',
+  '/privacy-policy',
+  '/privacy-policy/',
+  '/terms',
+  '/terms/',
+  '/disclaimer',
+  '/disclaimer/',
+  '/contact',
+  '/contact/',
+]);
+
+const path = Astro.url.pathname;
+const {
+  updated = FRESHNESS.codeUpdated,
+  extra,
+  show = !STATIC_SKIP.has(path),
+} = Astro.props;
+---
+{show && (
+  <p class="page-updated">
+    Page last updated <time datetime={updated}>{fmtDate(updated)}</time>
+    {' · '}
+    Data verified <time datetime={FRESHNESS.dataVerified}>{fmtDate(FRESHNESS.dataVerified)}</time>
+    {extra ? <> · <Fragment set:html={extra} /></> : null}
+  </p>
+)}
+
+<style>
+  .page-updated {
+    margin-top: 2rem;
+    font-size: .82rem;
+    color: var(--muted);
+  }
+</style>

@@ -1,0 +1,218 @@
+---
+/**
+ * Crowd-sourced facilities for a place. Locals submit; others can verify.
+ * Aggregates from facility_reports (yes/no + free text for famous_for).
+ */
+interface Props {
+  placeKey: string; // stable id: path or pincode/village slug
+  placeName?: string;
+  reports?: Array<{
+    facility: string;
+    value: string;
+    yes_count?: number;
+    no_count?: number;
+  }>;
+}
+
+const FACILITIES = [
+  { key: 'road', icon: '🛣️', label: 'Road' },
+  { key: 'drinking_water', icon: '🚰', label: 'Drinking water' },
+  { key: 'electricity', icon: '⚡', label: 'Electricity' },
+  { key: 'school', icon: '🏫', label: 'School' },
+  { key: 'hospital', icon: '🏥', label: 'Hospital / clinic' },
+  { key: 'bus_stop', icon: '🚌', label: 'Bus stop' },
+  { key: 'railway_station', icon: '🚆', label: 'Railway station' },
+  { key: 'mobile_network', icon: '📶', label: 'Mobile network' },
+  { key: 'bank_atm', icon: '🏦', label: 'Bank / ATM' },
+  { key: 'famous_for', icon: '⭐', label: 'Famous for' },
+];
+
+const { placeKey, placeName = 'this place', reports = [] } = Astro.props;
+const byKey = Object.fromEntries((reports || []).map((r) => [r.facility, r]));
+
+function statusFor(key: string) {
+  const r = byKey[key];
+  if (!r) return { text: 'Not reported yet — locals can add', cls: 'collecting', value: '' };
+  const yes = Number(r.yes_count || 0);
+  const no = Number(r.no_count || 0);
+  if (key === 'famous_for' && r.value) {
+    return { text: r.value, cls: yes >= 3 ? 'trusted' : 'local', value: r.value };
+  }
+  if (yes + no === 0 && r.value) {
+    return { text: r.value, cls: 'local', value: r.value };
+  }
+  if (yes >= 3 && yes > no * 2) {
+    return { text: `Yes · verified by ${yes} locals`, cls: 'trusted', value: 'yes' };
+  }
+  if (no >= 3 && no > yes * 2) {
+    return { text: `No · confirmed by ${no} locals`, cls: 'local', value: 'no' };
+  }
+  if (yes || no) {
+    return { text: `Yes ${yes} · No ${no} (needs more confirmations)`, cls: 'pending', value: yes >= no ? 'yes' : 'no' };
+  }
+  return { text: r.value || 'Pending review', cls: 'pending', value: r.value || '' };
+}
+---
+<section class="facilities" aria-label="Facilities and basic details" data-place-key={placeKey}>
+  <div class="fac-head">
+    <h2>Facilities & basic details</h2>
+    <button type="button" class="fac-add" data-fac-open>Update as a local</button>
+  </div>
+  <p class="intro">
+    Census surveys happen roughly once a decade. Locals can update what is available in <strong>{placeName}</strong>;
+    when enough neighbours confirm the same answer, we mark it as trusted.
+  </p>
+  <div class="factgrid">
+    {FACILITIES.map((f) => {
+      const st = statusFor(f.key);
+      return (
+        <div class="fact" data-fac={f.key}>
+          <div class="k">{f.icon} {f.label}</div>
+          <div class={`v ${st.cls}`}>{st.text}</div>
+          {f.key !== 'famous_for' && (
+            <div class="fac-vote">
+              <button type="button" data-fac-vote={f.key} data-v="yes">Yes</button>
+              <button type="button" data-fac-vote={f.key} data-v="no">No</button>
+            </div>
+          )}
+        </div>
+      );
+    })}
+  </div>
+
+  <dialog class="fac-dialog" data-fac-dialog>
+    <form method="dialog" class="fac-form" data-fac-form>
+      <h3>Update facilities for {placeName}</h3>
+      <p class="fac-note">Only share what you know. False reports can be corrected by other locals.</p>
+      <label>
+        Facility
+        <select name="facility" required>
+          {FACILITIES.map((f) => <option value={f.key}>{f.label}</option>)}
+        </select>
+      </label>
+      <label>
+        Available?
+        <select name="value" required>
+          <option value="yes">Yes</option>
+          <option value="no">No</option>
+          <option value="partial">Partial / sometimes</option>
+          <option value="other">Other (describe)</option>
+        </select>
+      </label>
+      <label>
+        Details (optional)
+        <input type="text" name="detail" maxlength="160" placeholder="e.g. PHC 3 km, Jio+Airtel, famous for mangoes" />
+      </label>
+      <label class="fac-check">
+        <input type="checkbox" name="is_local" value="1" /> I live here or know this place well
+      </label>
+      <div class="fac-form-actions">
+        <button type="submit" value="cancel" class="fac-cancel">Cancel</button>
+        <button type="submit" value="ok" class="fac-submit">Submit</button>
+      </div>
+      <p class="fac-form-msg" data-fac-msg hidden></p>
+    </form>
+  </dialog>
+</section>
+
+<script is:inline>
+  (function () {
+    var root = document.querySelector('.facilities[data-place-key]');
+    if (!root) return;
+    var placeKey = root.getAttribute('data-place-key');
+    var dialog = root.querySelector('[data-fac-dialog]');
+    var openBtn = root.querySelector('[data-fac-open]');
+    var form = root.querySelector('[data-fac-form]');
+    var msg = root.querySelector('[data-fac-msg]');
+
+    if (openBtn && dialog) {
+      openBtn.addEventListener('click', function () {
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+      });
+    }
+
+    function post(body) {
+      try {
+        navigator.sendBeacon('/api/facilities', new Blob([JSON.stringify(body)], { type: 'application/json' }));
+        navigator.sendBeacon('/api/collect', new Blob([JSON.stringify({
+          host: location.host, path: location.pathname, event: 'facility', kw: body.facility || '', dwell: 0, scroll: 0, ref: ''
+        })], { type: 'application/json' }));
+      } catch (e) {}
+    }
+
+    root.querySelectorAll('[data-fac-vote]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var fac = b.getAttribute('data-fac-vote');
+        var v = b.getAttribute('data-v');
+        post({ place_key: placeKey, path: location.pathname, facility: fac, value: v, action: 'verify', host: location.host });
+        b.textContent = v === 'yes' ? '✓ Yes' : '✓ No';
+        b.disabled = true;
+      });
+    });
+
+    if (form) {
+      form.addEventListener('submit', function (e) {
+        var submitter = e.submitter;
+        if (submitter && submitter.value === 'cancel') return;
+        e.preventDefault();
+        var fd = new FormData(form);
+        var facility = String(fd.get('facility') || '');
+        var value = String(fd.get('value') || '');
+        var detail = String(fd.get('detail') || '').slice(0, 160);
+        if (facility === 'famous_for' && detail) value = detail;
+        else if (value === 'other' && detail) value = detail;
+        post({
+          place_key: placeKey,
+          path: location.pathname,
+          facility: facility,
+          value: value,
+          detail: detail,
+          is_local: fd.get('is_local') ? 1 : 0,
+          action: 'submit',
+          host: location.host,
+        });
+        if (msg) { msg.hidden = false; msg.textContent = 'Thanks — saved for review / neighbour confirmation.'; }
+        setTimeout(function () { if (dialog && dialog.open) dialog.close(); }, 650);
+      });
+    }
+  })();
+</script>
+
+<style>
+  .fac-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: .5rem 1rem; margin-top: 2rem;
+  }
+  .fac-head h2 { margin: 0; }
+  .fac-add {
+    border: 1px solid var(--line); background: #fff; border-radius: 999px;
+    padding: .4rem .9rem; font-weight: 700; font-size: .85rem; cursor: pointer; color: var(--navy);
+  }
+  .fac-add:hover { border-color: var(--blue); background: #eef4ff; }
+  .facilities .v.collecting { color: #8a6d3b; font-weight: 500; font-size: .82rem; }
+  .facilities .v.pending { color: #5b6b7f; font-weight: 600; font-size: .84rem; }
+  .facilities .v.local { color: #1a5fb4; font-weight: 700; font-size: .88rem; }
+  .facilities .v.trusted { color: #177d43; font-weight: 700; font-size: .88rem; }
+  .fac-vote { display: flex; gap: .3rem; margin-top: .45rem; }
+  .fac-vote button {
+    border: 1px solid var(--line); background: #f8fafc; border-radius: 6px;
+    padding: .15rem .45rem; font-size: .72rem; font-weight: 700; cursor: pointer;
+  }
+  .fac-dialog {
+    border: none; border-radius: 14px; padding: 0; width: min(420px, calc(100vw - 1.5rem));
+    box-shadow: 0 16px 40px rgba(15,31,53,.25);
+  }
+  .fac-dialog::backdrop { background: rgba(15,31,53,.4); }
+  .fac-form { padding: 1.1rem 1.15rem 1.25rem; display: grid; gap: .7rem; }
+  .fac-form h3 { margin: 0; font-size: 1.05rem; color: var(--navy); }
+  .fac-note { margin: 0; font-size: .85rem; color: var(--muted); }
+  .fac-form label { display: grid; gap: .3rem; font-size: .82rem; font-weight: 600; color: var(--muted); }
+  .fac-form select, .fac-form input[type=text] {
+    padding: .55rem .65rem; border: 1px solid var(--line); border-radius: 8px; font-size: .95rem; font-weight: 500; color: var(--text);
+  }
+  .fac-check { display: flex !important; align-items: center; gap: .45rem; font-weight: 600 !important; color: var(--text) !important; }
+  .fac-form-actions { display: flex; justify-content: flex-end; gap: .45rem; }
+  .fac-cancel { border: none; background: transparent; color: var(--muted); font-weight: 600; cursor: pointer; padding: .5rem .75rem; }
+  .fac-submit { border: none; border-radius: 10px; background: var(--navy); color: #fff; font-weight: 700; padding: .55rem 1rem; cursor: pointer; }
+  .fac-form-msg { margin: 0; color: #177d43; font-size: .88rem; font-weight: 600; }
+</style>

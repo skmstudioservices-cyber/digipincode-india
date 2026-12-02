@@ -1,0 +1,247 @@
+---
+/**
+ * Map-style sheet: ask how the visitor relates to this place.
+ * Saves via /api/relation (anonymous). Shown once per path (localStorage).
+ */
+interface Props {
+  placeName?: string;
+  placeKind?: string; // village | pincode | district | state | other
+}
+const { placeName = 'this place', placeKind = 'other' } = Astro.props;
+---
+<div
+  id="loc-sheet"
+  class="loc-sheet"
+  hidden
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="loc-sheet-title"
+  data-place-kind={placeKind}
+  data-place-name={placeName}
+>
+  <div class="loc-sheet-panel">
+    <button type="button" class="loc-sheet-x" aria-label="Close" data-loc-close>&times;</button>
+    <h2 id="loc-sheet-title">About {placeName}</h2>
+    <p class="loc-sheet-lead">How are you connected here? This helps locals and visitors share accurate details.</p>
+
+    <fieldset class="loc-roles">
+      <legend class="sr-only">Your relation</legend>
+      <label class="loc-role"><input type="radio" name="loc-role" value="resident" /> I live here</label>
+      <label class="loc-role"><input type="radio" name="loc-role" value="visitor" /> Visiting / travel</label>
+      <label class="loc-role"><input type="radio" name="loc-role" value="remote" /> Remote (elsewhere)</label>
+      <label class="loc-role"><input type="radio" name="loc-role" value="courier" /> Courier / delivery agency</label>
+      <label class="loc-role"><input type="radio" name="loc-role" value="business" /> Local business / shop</label>
+      <label class="loc-role"><input type="radio" name="loc-role" value="other" /> Other</label>
+    </fieldset>
+
+    <div class="loc-other" hidden data-loc-other>
+      <label for="loc-other-text">Tell us briefly (optional)</label>
+      <input id="loc-other-text" type="text" maxlength="120" placeholder="e.g. student, researcher, relative…" />
+    </div>
+
+    <div class="loc-yn" data-loc-yn hidden>
+      <p class="loc-yn-q">Quick yes / no (optional)</p>
+      <label class="loc-yn-row"><span>Have you visited in the last year?</span>
+        <span class="loc-yn-btns">
+          <button type="button" data-yn="visited" data-v="yes">Yes</button>
+          <button type="button" data-yn="visited" data-v="no">No</button>
+        </span>
+      </label>
+      <label class="loc-yn-row"><span>Would you recommend this place to others?</span>
+        <span class="loc-yn-btns">
+          <button type="button" data-yn="recommend" data-v="yes">Yes</button>
+          <button type="button" data-yn="recommend" data-v="no">No</button>
+        </span>
+      </label>
+    </div>
+
+    <div class="loc-actions">
+      <button type="button" class="loc-skip" data-loc-close>Not now</button>
+      <button type="button" class="loc-save" data-loc-save disabled>Save</button>
+    </div>
+    <p class="loc-msg" data-loc-msg hidden></p>
+  </div>
+</div>
+
+<script is:inline>
+  (function () {
+    var sheet = document.getElementById('loc-sheet');
+    if (!sheet) return;
+    var path = location.pathname;
+    var key = 'dpc-loc-rel:' + path;
+    try { if (localStorage.getItem(key)) return; } catch (e) {}
+
+    var yn = {};
+    var role = '';
+    var saveBtn = sheet.querySelector('[data-loc-save]');
+    var otherBox = sheet.querySelector('[data-loc-other]');
+    var ynBox = sheet.querySelector('[data-loc-yn]');
+    var msg = sheet.querySelector('[data-loc-msg]');
+
+    function open() {
+      sheet.hidden = false;
+      document.documentElement.classList.add('loc-sheet-open');
+    }
+    function close() {
+      sheet.hidden = true;
+      document.documentElement.classList.remove('loc-sheet-open');
+      try { localStorage.setItem(key, '1'); } catch (e) {}
+    }
+
+    // Delay so it feels like a maps-style sheet, not an interrupt on first paint
+    setTimeout(open, 2800);
+
+    sheet.querySelectorAll('[data-loc-close]').forEach(function (b) {
+      b.addEventListener('click', close);
+    });
+    sheet.addEventListener('click', function (e) {
+      if (e.target === sheet) close();
+    });
+
+    sheet.querySelectorAll('input[name="loc-role"]').forEach(function (r) {
+      r.addEventListener('change', function () {
+        role = r.value;
+        saveBtn.disabled = !role;
+        otherBox.hidden = role !== 'other';
+        ynBox.hidden = !role;
+      });
+    });
+
+    sheet.querySelectorAll('[data-yn]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var k = b.getAttribute('data-yn');
+        var v = b.getAttribute('data-v');
+        yn[k] = v;
+        sheet.querySelectorAll('[data-yn="' + k + '"]').forEach(function (x) {
+          x.classList.toggle('on', x === b);
+        });
+      });
+    });
+
+    saveBtn.addEventListener('click', function () {
+      if (!role) return;
+      var other = (document.getElementById('loc-other-text') || {}).value || '';
+      var payload = {
+        path: path,
+        place: sheet.getAttribute('data-place-name') || '',
+        kind: sheet.getAttribute('data-place-kind') || 'other',
+        role: role,
+        other: String(other).slice(0, 120),
+        answers: yn,
+        host: location.host,
+      };
+      try {
+        navigator.sendBeacon('/api/relation', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+        navigator.sendBeacon('/api/collect', new Blob([JSON.stringify({
+          host: location.host, path: path, event: 'relation', kw: role, dwell: 0, scroll: 0, ref: ''
+        })], { type: 'application/json' }));
+      } catch (e) {}
+      if (msg) {
+        msg.hidden = false;
+        msg.textContent = 'Thanks — your answer helps improve this page.';
+      }
+      setTimeout(close, 700);
+    });
+  })();
+</script>
+
+<style>
+  .loc-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 10050;
+    background: rgba(15, 31, 53, 0.45);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+  }
+  .loc-sheet[hidden] { display: none !important; }
+  .loc-sheet-panel {
+    width: min(520px, 100%);
+    max-height: min(88vh, 640px);
+    overflow: auto;
+    background: #fff;
+    border-radius: 18px 18px 0 0;
+    padding: 1.1rem 1.15rem 1.35rem;
+    box-shadow: 0 -8px 32px rgba(15, 31, 53, 0.2);
+    position: relative;
+    animation: locUp .28s ease both;
+  }
+  @keyframes locUp {
+    from { transform: translateY(24px); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
+  .loc-sheet-x {
+    position: absolute;
+    top: .55rem; right: .7rem;
+    border: none; background: transparent;
+    font-size: 1.5rem; line-height: 1; cursor: pointer; color: #5b6b7f;
+  }
+  .loc-sheet-panel h2 {
+    margin: 0 1.5rem .35rem 0;
+    font-size: 1.15rem;
+    color: var(--navy);
+  }
+  .loc-sheet-lead { margin: 0 0 .9rem; color: var(--muted); font-size: .92rem; }
+  .loc-roles {
+    border: 0; margin: 0; padding: 0;
+    display: grid; gap: .45rem;
+  }
+  .loc-role {
+    display: flex; align-items: center; gap: .55rem;
+    padding: .65rem .75rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #f8fafc;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: .92rem;
+  }
+  .loc-role:has(input:checked) {
+    border-color: var(--blue);
+    background: #eef4ff;
+  }
+  .loc-other { margin-top: .75rem; }
+  .loc-other label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .3rem; }
+  .loc-other input {
+    width: 100%; padding: .65rem .75rem;
+    border: 1px solid var(--line); border-radius: 8px; font-size: .95rem;
+  }
+  .loc-yn { margin-top: .9rem; }
+  .loc-yn-q { font-size: .85rem; font-weight: 700; color: var(--navy); margin: 0 0 .5rem; }
+  .loc-yn-row {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem .8rem;
+    align-items: center; margin: .45rem 0; font-size: .88rem;
+  }
+  .loc-yn-btns { display: flex; gap: .35rem; }
+  .loc-yn-btns button {
+    border: 1px solid var(--line); background: #fff; border-radius: 999px;
+    padding: .28rem .7rem; font-size: .8rem; font-weight: 600; cursor: pointer;
+  }
+  .loc-yn-btns button.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .loc-actions {
+    display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1.1rem;
+  }
+  .loc-skip {
+    border: none; background: transparent; color: var(--muted);
+    font-weight: 600; cursor: pointer; padding: .55rem .8rem;
+  }
+  .loc-save {
+    border: none; border-radius: 10px; padding: .6rem 1.15rem;
+    background: var(--navy); color: #fff; font-weight: 700; cursor: pointer;
+  }
+  .loc-save:disabled { opacity: .45; cursor: not-allowed; }
+  .loc-msg { margin: .7rem 0 0; color: #177d43; font-size: .88rem; font-weight: 600; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+  }
+  @media (min-width: 640px) {
+    .loc-sheet { align-items: center; padding: 1rem; }
+    .loc-sheet-panel { border-radius: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .loc-sheet-panel { animation: none; }
+  }
+</style>
