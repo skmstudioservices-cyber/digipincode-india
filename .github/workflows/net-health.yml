@@ -1,0 +1,88 @@
+name: Network Health (content-level, all sites)
+
+# WHY: the daily cron needs a content-level health check on every live site —
+# HTTP status alone is not verification. This job fetches each homepage AND one
+# deep page, and reports status, <title>, real word count and whether the
+# google-site-verification meta is present. Pass the host list as an input so the
+# same workflow serves any site list without edits.
+
+on:
+  workflow_dispatch:
+    inputs:
+      hosts:
+        description: 'One host per line (https://...)'
+        required: true
+        type: string
+      deep:
+        description: 'Also check one deep page from sitemap.xml'
+        required: false
+        default: 'true'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Content-level check
+        env:
+          HOSTS: ${{ inputs.hosts }}
+          DEEP: ${{ inputs.deep }}
+        run: |
+          python3 - <<'PY'
+          import os, re, sys, urllib.request, concurrent.futures as cf
+
+          UA = {'User-Agent': 'Mozilla/5.0 (compatible; SKMHealth/1.0)'}
+          hosts = [h.strip() for h in os.environ['HOSTS'].splitlines() if h.strip()]
+          deep = os.environ.get('DEEP', 'true') == 'true'
+          TAG = 'google-site-verification'
+
+          def get(url):
+              try:
+                  r = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30)
+                  return r.status, r.read().decode('utf-8', 'ignore')
+              except urllib.error.HTTPError as e:
+                  return e.code, ''
+              except Exception:
+                  return 0, ''
+
+          def words(html):
+              body = re.sub(r'(?is)<(script|style|nav|footer|header)[^>]*>.*?</\1>', ' ', html)
+              return len(re.findall(r'[A-Za-z]{2,}', re.sub(r'(?s)<[^>]+>', ' ', body)))
+
+          def title(html):
+              m = re.search(r'(?is)<title[^>]*>(.*?)</title>', html)
+              return re.sub(r'\s+', ' ', m.group(1)).strip()[:90] if m else ''
+
+          def check(h):
+              base = h.rstrip('/')
+              code, html = get(base + '/')
+              if code != 200 or not html:
+                  return f'FAIL {base} home HTTP {code}'
+              w = words(html)
+              tag = 'Y' if TAG in html else 'N'
+              out = [f'{"OK  " if (w >= 120 and tag == "Y") else "WARN"} {base} home 200 w={w} tag={tag} title={title(html)}']
+              if deep:
+                  sc, sx = get(base + '/sitemap.xml')
+                  locs = re.findall(r'<loc>([^<]+)</loc>', sx) if sc == 200 else []
+                  locs = [u for u in locs if u.rstrip('/') != base]
+                  if locs:
+                      dc, dh = get(locs[0])
+                      dw = words(dh)
+                      out.append(f'{"OK  " if (dc == 200 and dw >= 120) else "WARN"} {base} deep {dc} w={dw} {locs[0]}')
+                  else:
+                      out.append(f'WARN {base} deep none (sitemap HTTP {sc}, {len(locs)} locs)')
+              return '\n'.join(out)
+
+          with cf.ThreadPoolExecutor(max_workers=12) as ex:
+              rows = list(ex.map(check, hosts))
+
+          lines = '\n'.join(rows).splitlines()
+          bad = [l for l in lines if not l.startswith('OK')]
+          print('=== NETWORK HEALTH ===')
+          print('\n'.join(lines))
+          print(f'\nSUMMARY: {len(hosts)} hosts | {len([l for l in lines if l.startswith("OK")])} OK | {len(bad)} WARN/FAIL')
+          PY
