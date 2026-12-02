@@ -1,0 +1,62 @@
+name: GSC Keyword Sync (28d)
+
+on:
+  workflow_dispatch:
+    inputs:
+      sql_file:
+        description: "SQL file path in repo (generated from GSC query data)"
+        required: true
+        default: "seo/gsc-sync-2026-12-02.sql"
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ensure tier column exists (idempotent)
+        run: |
+          npx --yes wrangler d1 execute seo-keywords-db --remote \
+            --command "ALTER TABLE keywords ADD COLUMN tier TEXT" || echo "tier column already present"
+
+      - name: Snapshot counts before
+        run: |
+          npx --yes wrangler d1 execute seo-keywords-db --remote --json \
+            --command "SELECT COUNT(*) AS total, COUNT(tier) AS tiered FROM keywords" | tee /tmp/before.json
+
+      - name: Apply upserts in chunks
+        run: |
+          python3 - "${{ inputs.sql_file }}" <<'PY'
+          import subprocess, sys
+          path = sys.argv[1]
+          raw = open(path, encoding="utf-8").read()
+          stmts = [s.strip() for s in raw.split(";\n") if s.strip() and not s.strip().startswith("--")]
+          CH = 300
+          chunks = [stmts[i:i+CH] for i in range(0, len(stmts), CH)]
+          print(f"statements={len(stmts)} chunks={len(chunks)}")
+          for i, ch in enumerate(chunks, 1):
+              f = f"/tmp/chunk_{i}.sql"
+              open(f, "w", encoding="utf-8").write(";\n".join(ch) + ";\n")
+              r = subprocess.run(["npx","--yes","wrangler","d1","execute","seo-keywords-db",
+                                  "--remote","--file",f], capture_output=True, text=True)
+              print(f"chunk {i}/{len(chunks)} rc={r.returncode}")
+              print((r.stdout or "")[-400:])
+              if r.returncode != 0:
+                  print((r.stderr or "")[-1200:])
+                  sys.exit(1)
+          PY
+
+      - name: Verify (tier counts + top T1 sites)
+        run: |
+          echo "== total + tiered"
+          npx --yes wrangler d1 execute seo-keywords-db --remote --json \
+            --command "SELECT COUNT(*) AS total, COUNT(tier) AS tiered, SUM(impressions) AS impressions, SUM(clicks) AS clicks FROM keywords"
+          echo "== tier counts"
+          npx --yes wrangler d1 execute seo-keywords-db --remote --json \
+            --command "SELECT tier, COUNT(*) AS n FROM keywords WHERE tier IS NOT NULL GROUP BY tier ORDER BY tier"
+          echo "== top 5 sites by T1"
+          npx --yes wrangler d1 execute seo-keywords-db --remote --json \
+            --command "SELECT site, COUNT(*) AS t1 FROM keywords WHERE tier='T1' GROUP BY site ORDER BY t1 DESC LIMIT 5"
