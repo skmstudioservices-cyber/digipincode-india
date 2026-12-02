@@ -10,14 +10,19 @@ on:
   workflow_dispatch:
     inputs:
       hosts:
-        description: 'One host per line (https://...)'
-        required: true
+        description: 'One host per line (https://...). Blank = read network-hosts.txt'
+        required: false
+        default: ''
         type: string
       deep:
         description: 'Also check one deep page from sitemap.xml'
         required: false
         default: 'true'
         type: string
+  push:
+    paths:
+      - '.github/workflows/net-health.yml'
+      - 'network-hosts.txt'
 
 permissions:
   contents: read
@@ -36,7 +41,10 @@ jobs:
           import os, re, sys, urllib.request, concurrent.futures as cf
 
           UA = {'User-Agent': 'Mozilla/5.0 (compatible; SKMHealth/1.0)'}
-          hosts = [h.strip() for h in os.environ['HOSTS'].splitlines() if h.strip()]
+          raw = os.environ.get('HOSTS', '').strip()
+          if not raw and os.path.exists('network-hosts.txt'):
+              raw = open('network-hosts.txt').read()
+          hosts = [h.strip() for h in raw.splitlines() if h.strip() and not h.strip().startswith('#')]
           deep = os.environ.get('DEEP', 'true') == 'true'
           TAG = 'google-site-verification'
 
