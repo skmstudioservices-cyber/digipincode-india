@@ -48,7 +48,11 @@ jobs:
           import subprocess, sys
           path = sys.argv[1]
           raw = open(path, encoding="utf-8").read()
-          stmts = [s.strip() for s in raw.split(";\n") if s.strip() and not s.strip().startswith("--")]
+          stmts = []
+          for block in raw.split(";\n"):
+              b = "\n".join(l for l in block.splitlines() if not l.strip().startswith("--")).strip()
+              if b:
+                  stmts.append(b)
           CH = 300
           chunks = [stmts[i:i+CH] for i in range(0, len(stmts), CH)]
           print(f"statements={len(stmts)} chunks={len(chunks)}")

@@ -1,0 +1,1 @@
+INSERT INTO keywords (site, keyword, position, impressions, clicks, tier, status) VALUES ('mosquesnearme','masjid near me current location',24.0,1,0,'T3','ranking') ON CONFLICT(site, keyword) DO UPDATE SET position=excluded.position, impressions=excluded.impressions, clicks=excluded.clicks, tier=excluded.tier, updated_at=datetime('now');
