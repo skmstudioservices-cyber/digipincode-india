@@ -3,5 +3,7 @@
   "project": "skm-lab",
   "dir": ".",
   "branch": "main",
-  "verify_url": "https://skm-lab.pages.dev"
+  "verify_url": "https://skm-lab.pages.dev",
+  "queued_at": "2026-12-02T18:20:00+05:30",
+  "queued_by": "newsjack-radar forward-calendar"
 }
