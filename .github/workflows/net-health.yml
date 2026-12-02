@@ -36,7 +36,7 @@ jobs:
       - name: Content-level check
         env:
           HOSTS: ${{ inputs.hosts }}
-          DEEP: ${{ inputs.deep }}
+          DEEP: ${{ inputs.deep || 'true' }}
         run: |
           python3 - <<'PY'
           import os, re, sys, urllib.request, concurrent.futures as cf
