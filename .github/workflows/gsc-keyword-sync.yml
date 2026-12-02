@@ -5,8 +5,11 @@ on:
     inputs:
       sql_file:
         description: "SQL file path in repo (generated from GSC query data)"
-        required: true
+        required: false
         default: "seo/gsc-sync-2026-12-02.sql"
+  push:
+    paths:
+      - "seo/gsc-sync-*.sql"
 
 jobs:
   sync:
@@ -16,6 +19,8 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Ensure tier column exists (idempotent)
         run: |
@@ -27,9 +32,19 @@ jobs:
           npx --yes wrangler d1 execute seo-keywords-db --remote --json \
             --command "SELECT COUNT(*) AS total, COUNT(tier) AS tiered FROM keywords" | tee /tmp/before.json
 
+      - name: Resolve SQL file
+        id: sql
+        run: |
+          F="${{ inputs.sql_file }}"
+          if [ -z "$F" ]; then
+            F=$(git diff --name-only HEAD^ HEAD | grep -E '^seo/gsc-sync-.*\.sql$' | head -1)
+          fi
+          echo "file=$F"
+          echo "file=$F" >> "$GITHUB_OUTPUT"
+
       - name: Apply upserts in chunks
         run: |
-          python3 - "${{ inputs.sql_file }}" <<'PY'
+          python3 - "${{ steps.sql.outputs.file }}" <<'PY'
           import subprocess, sys
           path = sys.argv[1]
           raw = open(path, encoding="utf-8").read()
