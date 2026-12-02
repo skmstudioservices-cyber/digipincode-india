@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "queued_at": "2026-12-02T18:20:00+05:30",
-  "queued_by": "newsjack-radar forward-calendar"
+  "queued_at": "2026-12-02T18:42:00+05:30",
+  "queued_by": "newsjack-radar build run \u2014 fog-timetable-board"
 }
