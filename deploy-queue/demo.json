@@ -1,1 +1,9 @@
-{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev","queued_at":"2026-12-02T01:10:00Z","queued_for":"builds/tools/nta-date-conflict-checker"}
+{
+  "repo": "Demo",
+  "project": "skm-lab",
+  "dir": ".",
+  "branch": "main",
+  "verify_url": "https://skm-lab.pages.dev",
+  "queued_at": "2026-12-02T09:15:00+05:30",
+  "reason": "Newsjack Radar 09:10 run: AQI 708 prototype + 3 new idea briefs + ideas.json/index refresh"
+}
