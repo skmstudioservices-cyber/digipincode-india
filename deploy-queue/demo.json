@@ -1,9 +1,1 @@
-{
-  "project": "skm-lab",
-  "repo": "Demo",
-  "dir": ".",
-  "branch": "main",
-  "verify_url": "https://skm-lab.pages.dev",
-  "queued_at": "2026-12-03T00:45:00+05:30",
-  "queued_reason": "builds/tools/bank-holiday-checker + designs/layouts/bank-holiday-checker (commit c700744)"
-}
+{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev"}
