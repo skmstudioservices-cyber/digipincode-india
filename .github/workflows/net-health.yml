@@ -63,7 +63,11 @@ jobs:
               return len(re.findall(r'[A-Za-z]{2,}', re.sub(r'(?s)<[^>]+>', ' ', body)))
 
           def title(html):
-              m = re.search(r'(?is)<title[^>]*>(.*?)</title>', html)
+              # strip HTML comments first: several templates carry a <!-- - <title>, meta
+              # description, <link rel="canonical"> --> reminder line ABOVE the real <title>,
+              # which made this regex report a malformed title on 38 healthy sites (3 Dec 2026).
+              clean = re.sub(r'(?s)<!--.*?-->', ' ', html)
+              m = re.search(r'(?is)<title[^>]*>(.*?)</title>', clean)
               return re.sub(r'\s+', ' ', m.group(1)).strip()[:90] if m else ''
 
           def check(h):
