@@ -3,5 +3,7 @@
   "project": "skm-lab",
   "dir": ".",
   "branch": "main",
-  "verify_url": "https://skm-lab.pages.dev"
+  "verify_url": "https://skm-lab.pages.dev",
+  "queued_at": "2026-12-04T13:12:00Z",
+  "note": "EV Ledger build \u2014 builds/trackers/ev-ledger (commit 219a9b2)"
 }
