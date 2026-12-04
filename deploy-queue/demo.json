@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "queued_at": "2026-12-04T13:12:00Z",
-  "note": "EV Ledger build \u2014 builds/trackers/ev-ledger (commit 219a9b2)"
+  "queued_at": "2026-12-04T15:45:00Z",
+  "note": "PCS 6 Dec leave-by clock — builds/tools/pcs-dec6-leave-by; + 2 parked ideas (polymer notes, JEE unpaid fees) — Demo commit aff7cca"
 }
