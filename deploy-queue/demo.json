@@ -1,1 +1,9 @@
-{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev","queued_at":"2026-12-04T12:05:00+05:30","reason":"ideas: 3 new records (SEBI MII DR deadlines 1 Mar 2027 PARK, UKSSSC 17 Jan 2027 WEAK, Pythian Games Una 7-10 Jan 2027 WEAK) — ideas library now 343, Demo f2612fa"}
+{
+  "repo": "Demo",
+  "project": "skm-lab",
+  "dir": ".",
+  "branch": "main",
+  "verify_url": "https://skm-lab.pages.dev",
+  "queued_at": "2026-12-04T13:05:00+05:30",
+  "reason": "builds/tools/emi-repricing-clock + designs/layouts/emi-repricing-clock + 3 idea records \u2014 Demo 62d0af2, tag build/emi-repricing-clock-2026-12-04"
+}
