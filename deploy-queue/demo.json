@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "queued_at": "2026-12-04T13:20:00+05:30",
-  "reason": "builds/tools/emi-repricing-clock \u2014 pre-rendered table rows + noscript sample (Demo 7702927, tag build/emi-repricing-clock-2026-12-04)"
+  "queued_at": "2026-12-04T18:15:00+05:30",
+  "reason": "ideas library 352 -> 357 records (aviation rules 1 Jan 2027, FY27 GDP advance estimate 7 Jan 2027, CPI day, NSE/BSE 2027 holidays, MPC minutes 18 Dec) - Demo commit 364beaf"
 }
