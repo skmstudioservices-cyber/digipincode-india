@@ -1,9 +1,1 @@
-{
-  "repo": "Demo",
-  "project": "skm-lab",
-  "dir": ".",
-  "branch": "main",
-  "verify_url": "https://skm-lab.pages.dev",
-  "queued_at": "2026-12-04T18:45:00Z",
-  "note": "ideas library 364 -> 366: SSC Stenographers LDCE deadline moved to 22 Dec, Manipur Police last date 20 Dec - Demo commit 500387a"
-}
+{"repo": "Demo", "project": "skm-lab", "dir": ".", "branch": "main", "verify_url": "https://skm-lab.pages.dev"}
