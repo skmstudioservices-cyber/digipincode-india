@@ -1,0 +1,48 @@
+name: Sitemap Bot Probe (Googlebot UA, from a real runner)
+
+# WHY: the sandbox that runs the agent cannot reach *.pages.dev, so every claim
+# about "Google can't fetch the sitemap" was indirect. This runs from a GitHub
+# runner (US) and asks the question directly, with a Googlebot user-agent:
+# does the sitemap come back 200 + XML, or does the platform answer 403/HTML?
+#
+# Reads: http code, content-type, x-robots-tag, cf-mitigated, first bytes.
+# Owner rule: no fix is planned off a guess again.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/sitemap-bot-probe.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe 10 sitemaps as Googlebot
+        run: |
+          UA='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          BOT='Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Googlebot/2.1; +http://www.google.com/bot.html) Chrome/120.0.0.0 Safari/537.36'
+          echo "| site | bot UA | browser UA | content-type | cf-mitigated | x-robots-tag | first bytes |"
+          echo "|---|---|---|---|---|---|---|"
+          for s in tirenearme toiletsnearme evchargersnearme mapsnearme karvachauth skmtools floodsnearme banksnearme templesnearme petrolpumpsnearme; do
+            a=$(curl -s -m 25 -o /tmp/a.out -D /tmp/a.hdr -w '%{http_code}' -A "$BOT" "https://$s.pages.dev/sitemap.xml")
+            b=$(curl -s -m 25 -o /tmp/b.out -w '%{http_code}' -A "$UA" "https://$s.pages.dev/sitemap.xml")
+            ct=$(grep -i '^content-type' /tmp/a.hdr | head -1 | tr -d '\r' | cut -d' ' -f2-)
+            cm=$(grep -i '^cf-mitigated' /tmp/a.hdr | head -1 | tr -d '\r' | cut -d' ' -f2-)
+            xr=$(grep -i '^x-robots-tag' /tmp/a.hdr | head -1 | tr -d '\r' | cut -d' ' -f2-)
+            head=$(head -c 40 /tmp/a.out | tr -d '\n' | tr '|' '/')
+            echo "| $s | $a | $b | ${ct:-none} | ${cm:-none} | ${xr:-none} | \`$head\` |"
+          done | tee /tmp/table.md
+          echo
+          echo "--- the same test against a workers.dev sitemap Google DID fetch ---"
+          curl -s -m 25 -o /dev/null -D /tmp/w.hdr -w 'karvachauth worker sitemap http=%{http_code}\n' -A "$BOT" https://karvachauth.india-in.workers.dev/sitemap.xml
+          grep -iE '^content-type|^cf-mitigated' /tmp/w.hdr | tr -d '\r'
+          echo
+          echo "--- body of one pages.dev sitemap, first 300 bytes ---"
+          curl -s -m 25 -A "$BOT" https://tirenearme.pages.dev/sitemap.xml | head -c 300
+          echo
+          { echo "## Sitemap bot probe"; cat /tmp/table.md; } >> "$GITHUB_STEP_SUMMARY"
