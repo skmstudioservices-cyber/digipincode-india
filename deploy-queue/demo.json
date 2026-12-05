@@ -1,1 +1,1 @@
-{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev","queued_at":"2026-12-05T13:06:00Z","queued_by":"newsjack-radar","build":"builds/trackers/repo-rate-forecaster-scoreboard"}
+{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev","queued_at":"2026-12-05T13:16:00Z","queued_by":"newsjack-radar","build":"builds/trackers/repo-rate-forecaster-scoreboard","note":"re-deploy after static-table pre-render fix (79180b1)"}
