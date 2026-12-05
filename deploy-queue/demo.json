@@ -1,1 +1,1 @@
-{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev","queued_at":"2026-12-05T19:12:00Z","queued_by":"newsjack-radar","build":"builds/tools/us-tariff-landed-cost/","commit":"1430ce9","tag":"build/us-tariff-landed-cost-2026-12-06","note":"refresh the US tariff landed-cost calculator to 6 Dec (Federal Register 3 Dec, docket numbers, margin-vs-rival line); design preview re-cut; three new ideas records"}
+{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev"}
