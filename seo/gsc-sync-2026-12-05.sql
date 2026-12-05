@@ -1,7 +1,7 @@
 -- GSC keyword sync 2026-12-05 | trailing 28 days 2026-11-05..2026-12-02
 -- latest day Google returned (data_state=all): 2026-12-04 (partial); latest complete day (data_state=final): 2026-12-02
 -- source: GSC search analytics, dimension=query, search_type=web, data_state=final
--- rows: 3288 across 77 sites | upsert position, impressions, clicks, tier
+-- rows: 3288 across 30 sites (77 GSC properties checked; 47 returned no queries) | upsert position, impressions, clicks, tier
 
 INSERT INTO keywords (site, keyword, position, impressions, clicks, tier, status) VALUES ('aadhaarcenternearme','aadhaar card services near me',6.0,1,0,'T1','ranking') ON CONFLICT(site, keyword) DO UPDATE SET position=excluded.position, impressions=excluded.impressions, clicks=excluded.clicks, tier=excluded.tier, updated_at=datetime('now');
 INSERT INTO keywords (site, keyword, position, impressions, clicks, tier, status) VALUES ('aadhaarcenternearme','aadhaar center near me',18.67,3,0,'T2','ranking') ON CONFLICT(site, keyword) DO UPDATE SET position=excluded.position, impressions=excluded.impressions, clicks=excluded.clicks, tier=excluded.tier, updated_at=datetime('now');
