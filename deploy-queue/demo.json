@@ -1,1 +1,9 @@
-{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev","requested_at":"2026-12-06T06:50:00Z","reason":"ideas library 428 records — 2 new parked briefs (Section 234C companion, 8th CPC blocked) from the 12:01 IST radar run, commits 24ebe24 + d0e157c"}
+{
+"repo": "Demo",
+"project": "skm-lab",
+"dir": ".",
+"branch": "main",
+"verify_url": "https://skm-lab.pages.dev",
+"requested_at": "2026-12-06T07:05:00Z",
+"reason": "ideas library 429 records \u2014 CBSE CWSN portal 2027 filed as WEAK (revival 2) from the 12:05 IST forward-calendar refresh, Demo commit 6f2e2ba"
+}
