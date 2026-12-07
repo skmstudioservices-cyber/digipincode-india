@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-07T09:05:00+05:30",
- "note": "weekly portfolio audit 2026-12-07 — new audits/2026-12-07/{weekly.md,data.json} + rebuilt audits/index.html"
+ "queued_at": "2026-12-07T09:12:00+05:30",
+ "note": "weekly portfolio audit 2026-12-07 — audits/2026-12-07/{weekly.md,data.json} + rebuilt audits/index.html (includes rounding-note commit b80e80b)"
 }
