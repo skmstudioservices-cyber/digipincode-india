@@ -4,7 +4,7 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-08T00:12:00Z",
-  "requested_by": "newsjack-radar / forward-calendar refresh",
-  "note": "rebuild /ideas/ at 483 records: adds the e-way bill 12->14 digit change (1 Jan 2027, WEAK, revival 3). Picks up the 4 records committed earlier tonight."
+  "requested_at": "2026-12-08T00:40:00Z",
+  "requested_by": "newsjack-radar / build-the-winner",
+  "note": "Deploy bf6ec99: new tracker builds/trackers/pq-deadline-board/ (post-quantum deadline board), design designs/layouts/pq-deadline-board/, builds + designs galleries updated, 4 new parked-idea records in ideas/ (487 total)."
 }
