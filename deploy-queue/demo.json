@@ -4,7 +4,7 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-08T00:40:00Z",
+  "requested_at": "2026-12-08T00:55:00Z",
   "requested_by": "newsjack-radar / build-the-winner",
-  "note": "Deploy bf6ec99: new tracker builds/trackers/pq-deadline-board/ (post-quantum deadline board), design designs/layouts/pq-deadline-board/, builds + designs galleries updated, 4 new parked-idea records in ideas/ (487 total)."
+  "note": "Deploy bf6ec99: new tracker builds/trackers/pq-deadline-board/ (post-quantum deadline board), design designs/layouts/pq-deadline-board/, builds + designs galleries updated, 4 new parked-idea records in ideas/ (487 total). Retrigger: the first push of this queue file (24127cf) did not produce a Net Deploy Queue run."
 }
