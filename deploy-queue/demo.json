@@ -4,7 +4,7 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-07T13:12:00Z",
-  "requested_by": "newsjack-radar / geminids-90-minute-window",
-  "note": "deploy builds/tools/geminids-90-minute-window + designs layout + ideas row"
+  "requested_at": "2026-12-07T18:40:00Z",
+  "requested_by": "newsjack-radar / 8-december-sweep",
+  "note": "publish 4 new parked-idea records to /ideas/ (WEF jobs, M365 dependency, DoorDash breach, January airfare switch); ideas.json and index.html array rebuilt to 482 records"
 }
