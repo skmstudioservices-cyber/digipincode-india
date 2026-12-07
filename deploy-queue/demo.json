@@ -3,5 +3,8 @@
   "project": "skm-lab",
   "dir": ".",
   "branch": "main",
-  "verify_url": "https://skm-lab.pages.dev"
+  "verify_url": "https://skm-lab.pages.dev",
+  "requested_at": "2026-12-07T13:12:00Z",
+  "requested_by": "newsjack-radar / geminids-90-minute-window",
+  "note": "deploy builds/tools/geminids-90-minute-window + designs layout + ideas row"
 }
