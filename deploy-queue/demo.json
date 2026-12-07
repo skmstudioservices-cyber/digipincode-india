@@ -4,7 +4,7 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-07T18:40:00Z",
-  "requested_by": "newsjack-radar / 8-december-sweep",
-  "note": "publish 4 new parked-idea records to /ideas/ (WEF jobs, M365 dependency, DoorDash breach, January airfare switch); ideas.json and index.html array rebuilt to 482 records"
+  "requested_at": "2026-12-08T00:12:00Z",
+  "requested_by": "newsjack-radar / forward-calendar refresh",
+  "note": "rebuild /ideas/ at 483 records: adds the e-way bill 12->14 digit change (1 Jan 2027, WEAK, revival 3). Picks up the 4 records committed earlier tonight."
 }
