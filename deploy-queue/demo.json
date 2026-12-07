@@ -1,9 +1,1 @@
-{
- "repo": "Demo",
- "project": "skm-lab",
- "dir": ".",
- "branch": "main",
- "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-07T09:16:00+05:30",
- "note": "weekly portfolio audit 2026-12-07 — audits/2026-12-07/{weekly.md,data.json} + rebuilt audits/index.html (Demo commit 4ce7bc2)"
-}
+{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev"}
