@@ -263,7 +263,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
         // IMMUTABLE headers. Returning it raw made Astro's RenderContext
         // throw "TypeError: Can't modify immutable headers" -> 500 on every
         // cache HIT. Re-wrap with a mutable Headers copy.
-        return new Response(hit.body, { status: hit.status, headers: new Headers(hit.headers) });
+        //
+        // 8 Dec 2026 (phase 1.2/1.3 of the D1 -> JSON checklist): re-assert the
+        // Cache-Control contract on every HIT. A stored copy keeps the header it
+        // was cached with for up to PAGE_TTL (7 days), so after a header change
+        // the edge kept serving the OLD contract — live check at 22:06 IST showed
+        // `public, max-age=3600, s-maxage=604800` with the stale-* rungs missing.
+        // Setting it here fixes every hit immediately, with NO cache purge (a
+        // purge is the D1 read storm this whole migration exists to avoid).
+        const hh = new Headers(hit.headers);
+        hh.set('Cache-Control', `public, max-age=3600, s-maxage=${PAGE_TTL}, stale-while-revalidate=86400, stale-if-error=86400`);
+        return new Response(hit.body, { status: hit.status, headers: hh });
       }
     } catch {}
   }
