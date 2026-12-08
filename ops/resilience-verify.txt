@@ -1,3 +1,3 @@
 # Push to this file to run the Resilience Gate (phase 1 rungs).
 # The GitHub app cannot press "Run workflow"; this file is the hand-run trigger.
-run: 2026-12-08T17:45:00Z  # post-deploy check of bde1938 (phase 2.3 pre-run hardening)
+run: 2026-12-08T22:31:31Z  # post-deploy check of 489d4a7 (chunks exporter hardening, 9 Dec 04:05 IST)
