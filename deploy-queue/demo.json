@@ -4,7 +4,7 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-08T01:15:00Z",
+  "requested_at": "2026-12-08T01:22:00Z",
   "requested_by": "newsjack-radar / build the winner",
-  "note": "Deploy 6b45770: new build builds/tools/rest-stop-planner/ (index.html, spec.md, draft.md, meta.json) plus its gallery card in builds/index.html; design frozen to designs/layouts/rest-stop-planner/ with a card in designs/index.html; ideas/ gains rest-stop-spacing-gap-map.md and its record in ideas.json and the embedded IDEAS array (492 records)."
+  "note": "Deploy 6eb681a: rest-stop-planner now bakes its default computation (arrival 10:30, stop at 140 km / 08:30, rest deficit 100/100) into the static HTML so crawlers and AI answers read the same numbers a browser does; FAQ meal window corrected to 07:30-09:00. Includes the build, its gallery card, the frozen design and the idea record."
 }
