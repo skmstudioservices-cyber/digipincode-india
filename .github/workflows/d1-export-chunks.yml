@@ -106,7 +106,9 @@ jobs:
           set -euo pipefail
           git config user.name "skm-export-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/data ops/last-export.json
+          # public/data only: ops/last-export.json carries a wall-clock stamp and
+          # would commit on every run even when the data is unchanged.
+          git add public/data
           if git diff --cached --quiet; then
             echo "no change — chunks already match D1"
             exit 0

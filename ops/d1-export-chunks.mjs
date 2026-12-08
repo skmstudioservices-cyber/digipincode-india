@@ -116,14 +116,18 @@ export async function exportChunks({ q, outDir = OUT, log = () => {} }) {
   // 3. Pincodes — keyset pagination on the TEXT primary key
   const pinsByState = new Map();
   let lastPin = '';
+  // Data timestamp, not a wall clock: keeps manifest.json byte-identical when
+  // D1 has not changed, so a re-run produces no commit and no deploy.
+  let dataUpdatedAt = null;
   for (;;) {
     const page = await q(
-      `SELECT p.pincode, p.office_name, p.office_type, p.state_id, p.district_id, p.taluk, p.lat, p.lon
+      `SELECT p.pincode, p.office_name, p.office_type, p.state_id, p.district_id, p.taluk, p.lat, p.lon, p.updated_at
          FROM pincodes p WHERE p.pincode > ? ORDER BY p.pincode LIMIT ${PAGE}`,
       [lastPin]
     );
     if (!page.length) break;
     for (const r of page) {
+      if (r.updated_at && (dataUpdatedAt === null || r.updated_at > dataUpdatedAt)) dataUpdatedAt = r.updated_at;
       const st = stateById.get(r.state_id);
       const key = st ? st.slug : 'unknown';
       if (!pinsByState.has(key)) pinsByState.set(key, { state: st ?? null, rows: [] });
@@ -186,7 +190,7 @@ export async function exportChunks({ q, outDir = OUT, log = () => {} }) {
     v: V,
     source: `d1:${DB_NAME}`,
     databaseId: DB_ID,
-    generatedAt: new Date().toISOString(),
+    dataUpdatedAt,
     fields: { village: VILLAGE_FIELDS, pincode: PINCODE_FIELDS },
     counts: { ...counts, orphanVillages: orphans.length, tehsilChunks: tehsilFiles, pincodeChunks: pincodeIndex.length },
     states: states.map((s) => ({ slug: s.slug, name: s.name, code: s.code })),
@@ -253,7 +257,8 @@ if (process.argv.includes('--selftest')) {
   const report = {
     ok: true,
     database: DB_NAME,
-    generatedAt: res.manifest.generatedAt,
+    generatedAt: new Date().toISOString(),
+    dataUpdatedAt: res.manifest.dataUpdatedAt,
     counts: res.counts,
     tehsilChunks: res.tehsilFiles,
     pincodeChunks: res.pincodeFiles,

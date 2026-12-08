@@ -58,6 +58,17 @@ So the export workflow (`d1-export-chunks.yml`):
 4. Costs ≈ 813,000 rows: 404,000 for the before-count + 409,000 for the export
    (every row read exactly once, keyset-paged at 1,000 rows per request).
 
+**Probe, 8 Dec 2026 17:37 UTC:** account had read 4,703,724 of 5,000,000 rows
+(94.1%) — 3,528,336 of it `seo-keywords-db`. The export was therefore not run by
+hand; it stays on its 00:10 UTC schedule. The 40% guard in the workflow is what
+enforces this, not discipline.
+
+**Determinism (8 Dec 2026):** `manifest.json` now carries `dataUpdatedAt` (the max
+`pincodes.updated_at` in the export, currently `2026-09-17 05:12:18`) instead of a
+wall-clock `generatedAt`. Two exports of unchanged data are byte-identical, so a
+re-run produces no commit and no deploy. `ops/last-export.json` keeps the wall
+clock but is no longer committed.
+
 ## Verification (2.7)
 
 Two independent methods, both in `ops/verify-chunks.mjs`:
