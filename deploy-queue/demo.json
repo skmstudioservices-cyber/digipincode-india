@@ -4,7 +4,7 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-08T00:35:00Z",
-  "requested_by": "newsjack-radar / forward-calendar (90-day refresh)",
-  "note": "Deploy 1aafd70: ideas/ library gains one PARK record (telangana-inter-ipe-2027-ap-sibling-already-carded, revival 6), ideas.json and the embedded IDEAS array in ideas/index.html now carry 489 records, README count corrected. No other pages changed."
+  "requested_at": "2026-12-08T01:15:00Z",
+  "requested_by": "newsjack-radar / build the winner",
+  "note": "Deploy 6b45770: new build builds/tools/rest-stop-planner/ (index.html, spec.md, draft.md, meta.json) plus its gallery card in builds/index.html; design frozen to designs/layouts/rest-stop-planner/ with a card in designs/index.html; ideas/ gains rest-stop-spacing-gap-map.md and its record in ideas.json and the embedded IDEAS array (492 records)."
 }
