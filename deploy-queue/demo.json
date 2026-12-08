@@ -4,7 +4,7 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-08T00:55:00Z",
-  "requested_by": "newsjack-radar / build-the-winner",
-  "note": "Deploy bf6ec99: new tracker builds/trackers/pq-deadline-board/ (post-quantum deadline board), design designs/layouts/pq-deadline-board/, builds + designs galleries updated, 4 new parked-idea records in ideas/ (487 total). Retrigger: the first push of this queue file (24127cf) did not produce a Net Deploy Queue run."
+  "requested_at": "2026-12-08T00:35:00Z",
+  "requested_by": "newsjack-radar / forward-calendar (90-day refresh)",
+  "note": "Deploy 1aafd70: ideas/ library gains one PARK record (telangana-inter-ipe-2027-ap-sibling-already-carded, revival 6), ideas.json and the embedded IDEAS array in ideas/index.html now carry 489 records, README count corrected. No other pages changed."
 }
