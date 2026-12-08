@@ -1,9 +1,1 @@
-{
-  "repo": "Demo",
-  "project": "skm-lab",
-  "dir": ".",
-  "branch": "main",
-  "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-08T13:05:00Z",
-  "requested_for": "builds/tools/pucc-validity-clock/ + designs/layouts/pucc-validity-clock/ + 2 parked ideas (8 Dec build run, commit ad9fa8d)"
-}
+{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev"}
