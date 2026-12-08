@@ -1,0 +1,99 @@
+name: Resilience Gate (stop-the-bleeding rungs)
+
+# Phase 1 of the D1 -> JSON migration checklist (docs/D1-READ-PATHS.md neighbours).
+# Read-only: GETs the live site and checks the four rungs that must survive
+# EVERY deploy:
+#   1.1  bot policy still enforced at the edge (Googlebot 200, scrapers 403)
+#   1.2  HTML edge cache wide open   (s-maxage + stale-while-revalidate)
+#   1.3  stale-if-error present      (a failed origin serves the cached page)
+#   1.4  a cached copy exists to fall back to, and the page is real content
+# Also guards the three things that must never disappear: the GSC verification
+# token, the analytics beacon and the ad/analytics tags.
+#
+# Trigger: push that touches ops/resilience-verify.txt (the GitHub app cannot
+# press "Run workflow"), or workflow_dispatch.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ops/resilience-verify.txt"
+
+concurrency:
+  group: resilience-verify
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe the live site
+        run: |
+          set -uo pipefail
+          BASE="https://digipincode.india-in.workers.dev"
+          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          MON='skm-site-monitor/1.0 (+https://skmstudio.pages.dev)'
+          TS=$(date +%s)
+          FAIL=0
+          ok()   { echo "PASS  $1"; }
+          bad()  { echo "FAIL  $1"; FAIL=$((FAIL+1)); }
+          code() { curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$@"; }
+
+          echo "== 1.2 / 1.3 header contract (HTML edge cache + stale rungs) =="
+          for P in "/?cb=$TS" "/states?cb=$TS"; do
+            H=$(curl -sS -D - -o /tmp/body.html --max-time 30 -A "$GB" "$BASE$P" | tr -d '\r')
+            ST=$(printf '%s' "$H" | sed -n '1s/.* \([0-9][0-9][0-9]\).*/\1/p')
+            CC=$(printf '%s' "$H" | grep -i '^cache-control:' | head -1)
+            echo "  $P -> HTTP $ST | $CC"
+            [ "$ST" = "200" ] || bad "$P status $ST (expected 200)"
+            printf '%s' "$CC" | grep -q 's-maxage=604800'           || bad "$P missing s-maxage=604800"
+            printf '%s' "$CC" | grep -q 'stale-while-revalidate=86400' || bad "$P missing stale-while-revalidate=86400"
+            printf '%s' "$CC" | grep -q 'stale-if-error=86400'      || bad "$P missing stale-if-error=86400"
+          done
+
+          echo "== 1.1 bot policy at the edge =="
+          for UA in \
+            "googlebot|$GB|200" \
+            "bingbot|Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)|200" \
+            "monitor|$MON|200" \
+            "gptbot|Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.2; +https://openai.com/gptbot|403" \
+            "ahrefsbot|Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)|403" \
+            "ccbot|CCBot/2.0 (https://commoncrawl.org/faq/)|403"; do
+            N=${UA%%|*}; REST=${UA#*|}; U=${REST%|*}; WANT=${REST##*|}
+            GOT=$(code -A "$U" "$BASE/?cb=$TS")
+            echo "  $N -> $GOT (want $WANT)"
+            [ "$GOT" = "$WANT" ] && ok "bot $N = $GOT" || bad "bot $N = $GOT, want $WANT"
+          done
+          GOT=$(code -H 'User-Agent:' "$BASE/?cb=$TS")
+          echo "  empty-ua -> $GOT (want 403)"
+          [ "$GOT" = "403" ] && ok "empty UA refused" || bad "empty UA = $GOT, want 403"
+
+          echo "== 1.4 a cached copy exists + the page is real content =="
+          curl -sS -o /tmp/body.html --max-time 30 -A "$MON" "$BASE/?cb=$TS"
+          B=$(wc -c < /tmp/body.html)
+          echo "  body bytes: $B"
+          [ "$B" -gt 4000 ] && ok "homepage body is real ($B bytes)" || bad "homepage body only $B bytes"
+          for M in 'google-site-verification' 'analytics.ahrefs.com' '/api/collect'; do
+            if grep -q "$M" /tmp/body.html; then ok "marker present: $M"; else bad "marker MISSING: $M"; fi
+          done
+          for M in 'Cities setup in progress' 'Coming soon</h1>'; do
+            if grep -qi "$M" /tmp/body.html; then bad "placeholder text found: $M"; else ok "no placeholder: $M"; fi
+          done
+          LINKS=$(grep -o 'href="/[a-z]' /tmp/body.html | wc -l)
+          echo "  internal links on homepage: $LINKS"
+          [ "$LINKS" -ge 15 ] && ok "homepage links a real hierarchy ($LINKS)" || bad "only $LINKS internal links"
+
+          echo "== cache hit: second request served from the edge =="
+          A=$(curl -s -o /tmp/a.html -w '%{time_total} %{size_download}' --max-time 30 -A "$MON" "$BASE/?cb=$TS")
+          B2=$(curl -s -o /tmp/b.html -w '%{time_total} %{size_download}' --max-time 30 -A "$MON" "$BASE/?cb=$TS")
+          echo "  first: $A  second: $B2"
+          S1=$(echo "$B2" | cut -d' ' -f2)
+          [ "$S1" -gt 4000 ] && ok "repeat request still returns full page (fallback has something to serve)" || bad "repeat request returned $S1 bytes"
+
+          echo "== canonical host: pages.dev 301 -> workers.dev =="
+          LOC=$(curl -sS -o /dev/null -D - --max-time 30 "https://digipincode.pages.dev/?cb=$TS" | tr -d '\r' | grep -i '^location:' | head -1)
+          echo "  $LOC"
+          printf '%s' "$LOC" | grep -q 'digipincode.india-in.workers.dev' && ok "pages.dev redirects to the canonical host" || bad "pages.dev does not redirect to workers.dev"
+
+          echo
+          if [ "$FAIL" -eq 0 ]; then echo "RESULT: all rungs hold"; else echo "RESULT: $FAIL check(s) failed"; exit 1; fi
