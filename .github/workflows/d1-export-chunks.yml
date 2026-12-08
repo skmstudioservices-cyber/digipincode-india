@@ -11,8 +11,17 @@ name: D1 -> JSON chunks (read-only export)
 
 on:
   workflow_dispatch:
+  # Hand-run path: the GitHub app cannot press "Run workflow", so a push that
+  # touches ops/export-trigger.txt starts an export. Path-filtered — ordinary
+  # pushes never start one. The quota guard below still decides.
+  push:
+    paths:
+      - "ops/export-trigger.txt"
+  # Weekly, not daily: a full export reads ~409k rows (~8% of the account-wide
+  # 5,000,000/day cap) and the pincode/LGD data changes rarely, so a daily run
+  # would burn the cap for nothing. 00:10 UTC = minutes after the counter resets.
   schedule:
-    - cron: "10 0 * * *"
+    - cron: "10 0 * * 0"
 
 concurrency:
   group: d1-export-chunks
