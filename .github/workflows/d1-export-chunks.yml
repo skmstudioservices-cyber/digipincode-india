@@ -17,11 +17,12 @@ on:
   push:
     paths:
       - "ops/export-trigger.txt"
-  # Weekly, not daily: a full export reads ~409k rows (~8% of the account-wide
-  # 5,000,000/day cap) and the pincode/LGD data changes rarely, so a daily run
-  # would burn the cap for nothing. 00:10 UTC = minutes after the counter resets.
+  # Daily for now, so the FIRST export lands tonight (00:10 UTC = 05:40 IST,
+  # minutes after the daily counter resets). A full export reads ~409k rows
+  # (~8% of the account-wide 5,000,000/day cap). Once chunks are live and verified,
+  # move this to weekly ("10 0 * * 0") — the pincode/LGD data rarely changes.
   schedule:
-    - cron: "10 0 * * 0"
+    - cron: "10 0 * * *"
 
 concurrency:
   group: d1-export-chunks
