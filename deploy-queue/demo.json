@@ -1,10 +1,1 @@
-{
-  "repo": "Demo",
-  "project": "skm-lab",
-  "dir": ".",
-  "branch": "main",
-  "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-08T01:22:00Z",
-  "requested_by": "newsjack-radar / build the winner",
-  "note": "Deploy 6eb681a: rest-stop-planner now bakes its default computation (arrival 10:30, stop at 140 km / 08:30, rest deficit 100/100) into the static HTML so crawlers and AI answers read the same numbers a browser does; FAQ meal window corrected to 07:30-09:00. Includes the build, its gallery card, the frozen design and the idea record."
-}
+{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev"}
