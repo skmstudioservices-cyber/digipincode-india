@@ -1,0 +1,133 @@
+name: D1 -> JSON chunks (read-only export)
+
+# Phase 2 of the D1 -> JSON migration (docs/D1-CHUNK-MAP.md).
+# READ-ONLY against D1: SELECT only. No INSERT, UPDATE, DELETE or DDL anywhere.
+# Additive: it writes public/data/** and never removes a D1 row.
+#
+# Why 00:10 UTC: the free-tier cap is 5,000,000 rows read per DAY, ACCOUNT-WIDE
+# (all databases together, not per database). On 8 Dec 2026 the account had used
+# 85.7% of it by 14:35 UTC, so the export cannot run during the day without
+# taking the live site dark. The counter resets at 00:00 UTC = 05:30 IST.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "10 0 * * *"
+
+concurrency:
+  group: d1-export-chunks
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Quota guard — account-wide D1 reads today
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          D=$(date -u +%F)
+          Q=$(printf 'query { viewer { accounts(filter: {accountTag: "%s"}) { d1AnalyticsAdaptiveGroups(limit: 50, filter: {date_geq: "%s", date_leq: "%s"}) { sum { rowsRead } } } } }' "$CF_ACC" "$D" "$D")
+          USED=$(jq -n --arg q "$Q" '{query:$q}' \
+            | curl -s -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" --data @- https://api.cloudflare.com/client/v4/graphql \
+            | jq '[.data.viewer.accounts[0].d1AnalyticsAdaptiveGroups[]?.sum.rowsRead] | add // 0')
+          echo "account rows read today: $USED of 5,000,000"
+          echo "USED=$USED" >> "$GITHUB_ENV"
+          if [ "$USED" -gt 2000000 ]; then
+            echo "::error::account is past 40% of the daily D1 read cap — export skipped, nothing was changed"
+            exit 1
+          fi
+
+      - name: Self-test the exporter (no network)
+        run: node ops/d1-export-chunks.mjs --selftest
+
+      - name: Baseline row counts (before the export)
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          DB=74274a3f-9fca-42ec-9fbf-c707ffbc56a4
+          Q() {
+            curl -s -X POST "https://api.cloudflare.com/client/v4/accounts/$CF_ACC/d1/database/$DB/query" \
+              -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
+              --data "{\"sql\":\"$1\"}" | jq -r '.result[0].results[0].n'
+          }
+          V=$(Q "SELECT COUNT(*) AS n FROM villages;")
+          P=$(Q "SELECT COUNT(*) AS n FROM pincodes;")
+          S=$(Q "SELECT COUNT(*) AS n FROM states;")
+          D2=$(Q "SELECT COUNT(*) AS n FROM districts;")
+          SD=$(Q "SELECT COUNT(*) AS n FROM sub_districts;")
+          echo "before: states=$S districts=$D2 sub_districts=$SD villages=$V pincodes=$P"
+          {
+            echo "V=$V"
+            echo "P=$P"
+            echo "S=$S"
+            echo "D2=$D2"
+            echo "SD=$SD"
+          } >> "$GITHUB_ENV"
+
+      - name: Export D1 to JSON chunks
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node ops/d1-export-chunks.mjs
+
+      - name: Verify rows in D1 = rows in chunks
+        run: |
+          set -euo pipefail
+          node ops/verify-chunks.mjs "$V" "$P"
+
+      - name: Commit chunks
+        run: |
+          set -euo pipefail
+          git config user.name "skm-export-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data ops/last-export.json
+          if git diff --cached --quiet; then
+            echo "no change — chunks already match D1"
+            exit 0
+          fi
+          git commit -m "data(chunks): D1 read-only export -> public/data (rows in = rows out)"
+          git push
+
+      # A push made with GITHUB_TOKEN does not trigger other workflows, so the
+      # bridge needs a PAT. Without one, Cloudflare Workers Builds still picks
+      # the push up through its own webhook.
+      - name: Queue the bridge deploy
+        continue-on-error: true
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_PAT:-}" ]; then
+            echo "::notice::GH_PAT not set — bridge not queued; Cloudflare Workers Builds deploys the push instead"
+            exit 0
+          fi
+          printf '{"note":"digipincode chunk publish","repos":["digipincode-india"],"requested_at":"%s"}\n' "$(date -u +%FT%TZ)" > deploy-queue.json
+          git add deploy-queue.json
+          git commit -m "deploy: digipincode (bridge, chunk publish)"
+          git push
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### D1 -> JSON chunks"
+            echo "- account rows read today before export: ${USED:-unknown} of 5,000,000"
+            echo "- before: states=${S:-?} districts=${D2:-?} sub_districts=${SD:-?} villages=${V:-?} pincodes=${P:-?}"
+            [ -f ops/last-export.json ] && echo '```' && cat ops/last-export.json && echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

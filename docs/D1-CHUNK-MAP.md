@@ -1,0 +1,78 @@
+# D1 → JSON chunk map (phase 2.2 decision)
+
+Decided 8 Dec 2026. Chunk key: **state → district → tehsil**, one JSON file per
+tehsil for villages, one file per state for pincodes. Hierarchy tables live in a
+single manifest so the client can resolve a URL without touching D1.
+
+## Layout
+
+```
+public/data/
+  manifest.json                          ~300 KB raw / ~50 KB gzip
+  tehsil/<state>--<district>--<tehsil>.json     one per sub_district (4,203)
+  tehsil/_orphans.json                   only when a village's parent chain is broken
+  pincode/<state>.json                   one per state (37)
+```
+
+`--` separates slug levels because a hyphen is legal inside a slug.
+
+## File shapes
+
+Village chunk — rows as arrays, field order fixed by `fields`:
+
+```json
+{
+  "v": 1,
+  "state":    { "slug": "punjab", "name": "Punjab", "code": "PB" },
+  "district": { "slug": "ludhiana", "name": "Ludhiana" },
+  "tehsil":   { "slug": "ludhiana-east", "name": "Ludhiana East", "id": 100 },
+  "fields":   ["name", "slug", "pincode", "population", "lat", "lon"],
+  "count": 312,
+  "villages": [["Alamgir", "alamgir", "141001", 1204, 30.91, 75.84]]
+}
+```
+
+Pincode chunk — `fields: ["pincode","office","type","district","taluk","lat","lon"]`.
+
+Manifest — counts, field orders, all 37 states, all 805 districts, all 4,203 tehsil
+chunk paths, all 37 pincode chunk paths.
+
+## Why arrays, not objects
+
+A village object costs ~110 bytes; the array form costs ~55. On 384,479 rows that is
+~21 MB instead of ~42 MB, and the largest single tehsil chunk stays under 40 KB — one
+small fetch on a 3G phone instead of a D1 round trip.
+
+## Budget rule (learned the hard way, 8 Dec 2026)
+
+The free-tier **5,000,000 rows read/day is an account-wide cap**, not per database.
+On 8 Dec 2026 at 14:35 UTC the account had already read 4,286,037 rows (85.7%),
+of which `seo-keywords-db` was 3,528,336 — the export could not run that day
+without taking the live site dark.
+
+So the export workflow (`d1-export-chunks.yml`):
+
+1. Reads today's account total from the GraphQL analytics endpoint first.
+2. **Aborts if the account is already past 40%** (2,000,000 rows).
+3. Runs at 00:10 UTC (05:40 IST), minutes after the counter resets.
+4. Costs ≈ 813,000 rows: 404,000 for the before-count + 409,000 for the export
+   (every row read exactly once, keyset-paged at 1,000 rows per request).
+
+## Verification (2.7)
+
+Two independent methods, both in `ops/verify-chunks.mjs`:
+
+| Method | Proves |
+|---|---|
+| D1 `COUNT(*)` before the export vs the exporter's paged row count | every row D1 holds was visited |
+| Re-reading the written chunk files and summing `count` / array lengths | every visited row landed in a file |
+
+Any mismatch exits non-zero and the workflow stops before committing. Orphan
+villages (broken parent chain) are written to `_orphans.json` and counted, never
+dropped — rows in = rows out still holds.
+
+## What this does not do yet
+
+Phase 2.5 (client-side search over a loaded chunk) and 2.6 (D1 as fallback only) are
+code changes to `/search` and the hierarchy router. They land after the chunks are
+published and verified live, so the fallback has something real to fall back to.
