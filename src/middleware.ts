@@ -268,21 +268,56 @@ export const onRequest = defineMiddleware(async (context, next) => {
     } catch {}
   }
 
-  // D1-resilience (18 Oct 2026): never return a 500 when D1 is over-quota/slow.
-  // Serve a graceful 200 page (with the verification tags) instead.
+  // D1-resilience. Rewritten 8 Dec 2026.
+  //
+  // The old behaviour served a 200 "we're busy" page with noindex. That is the
+  // worst of both worlds: the searcher gets nothing useful AND noindex tells
+  // Google to drop the URL. On a quota block that would quietly de-index the
+  // whole site over a few crawls.
+  //
+  // New order, best to worst:
+  //   1. the last good copy of THIS page from the edge cache  -> 200
+  //   2. a 503 with Retry-After                              -> Google keeps the
+  //      URL, retries later, and does not treat it as a removal
+  // A 503 is the correct signal for "temporarily unavailable". A 200 with
+  // noindex is not.
   let res: Response;
   try {
     res = await next();
   } catch (e) {
+    // 1. last-known-good for this exact URL
+    try {
+      if (cache) {
+        const cached = await cache.match(cacheKey());
+        if (cached) {
+          const h = new Headers(cached.headers);
+          h.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=86400, stale-if-error=86400');
+          h.set('X-Digipincode-Fallback', 'stale-cache');
+          return new Response(cached.body, { status: 200, headers: h });
+        }
+      }
+    } catch {
+      /* fall through to the 503 */
+    }
+
+    // 2. nothing cached: tell Google this is temporary, do not tell it to drop the page
     const fallback = `<!doctype html><html lang="en"><head><meta charset="utf-8">`
       + `<meta name="viewport" content="width=device-width, initial-scale=1">`
       + `<meta name="google-site-verification" content="GlkDu5ZL-CyyKjwPSj9d9X3Y2qsHUj_qAwRwxiLr7nI" />`
       + `<meta name="google-site-verification" content="Y_eKs_NNxezM-xRutg7oqy5Ga7qwl1W_ZbIPLGmn3pI" />`
-      + `<title>Digipincode — temporarily busy</title>`
-      + `<meta name="robots" content="noindex"></head><body style="font-family:system-ui;max-width:640px;margin:60px auto;padding:0 20px">`
-      + `<h1>We're briefly busy</h1><p>Our data service is catching up. Please refresh in a moment — or use search below.</p>`
+      + `<title>Digipincode — briefly busy</title>`
+      + `<meta name="robots" content="noindex, follow"></head><body style="font-family:system-ui;max-width:640px;margin:60px auto;padding:0 20px">`
+      + `<h1>Briefly busy</h1><p>Our data service is catching up. Refresh in a moment, or browse by state.</p>`
       + `<p><a href="/">← Home</a> · <a href="/states">All states</a></p></body></html>`;
-    return new Response(fallback, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+    return new Response(fallback, {
+      status: 503,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Retry-After': '120',
+        'X-Digipincode-Fallback': 'busy-503',
+      },
+    });
   }
 
   if (cacheable && cache && res.status === 200 && (res.headers.get('content-type') || '').includes('text/html')) {
@@ -299,7 +334,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
     // headers.set() below threw "TypeError: Can't modify immutable headers" and
     // every cache-MISS HTML page returned a 500. Copy into a fresh Headers.
     const headers = new Headers(res.headers);
-    headers.set('Cache-Control', `public, max-age=3600, s-maxage=${PAGE_TTL}`);
+    // stale-while-revalidate keeps serving instantly while a fresh copy builds;
+    // stale-if-error keeps the page up if the origin starts failing.
+    headers.set('Cache-Control', `public, max-age=3600, s-maxage=${PAGE_TTL}, stale-while-revalidate=86400, stale-if-error=86400`);
     const fresh = new Response(html, { status: res.status, headers });
     try {
       const ctx = (context.locals as any).runtime?.ctx;
