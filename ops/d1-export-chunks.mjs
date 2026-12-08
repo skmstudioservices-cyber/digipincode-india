@@ -147,9 +147,15 @@ export async function exportChunks({ q, outDir = OUT, log = () => {} }) {
   await mkdir(join(outDir, 'tehsil'), { recursive: true });
   await mkdir(join(outDir, 'pincode'), { recursive: true });
 
+  // One chunk per sub_district — INCLUDING tehsils that hold no village rows.
+  // An empty chunk is what keeps a known tehsil URL off D1 (phase 2.6): the
+  // client resolves tehsil/<chunk> and gets an honest "0 villages" file instead
+  // of a 404 that would send the request back to the database.
   const tehsilIndex = [];
   let tehsilFiles = 0;
-  for (const [subId, rows] of [...villagesBySub.entries()].sort((a, b) => a[0] - b[0])) {
+  const allSubIds = [...new Set([...subs.map((s) => s.id), ...villagesBySub.keys()])].sort((a, b) => a - b);
+  for (const subId of allSubIds) {
+    const rows = villagesBySub.get(subId) ?? [];
     const { sd, d, s } = subChain(subId);
     const name = chunkName(s.slug, d.slug, sd.slug);
     const doc = {
@@ -209,7 +215,12 @@ export async function exportChunks({ q, outDir = OUT, log = () => {} }) {
 async function selftest() {
   const states = [{ id: 1, code: 'PB', name: 'Punjab', slug: 'punjab' }];
   const districts = [{ id: 10, state_id: 1, name: 'Ludhiana', slug: 'ludhiana' }];
-  const subs = [{ id: 100, district_id: 10, name: 'Ludhiana East', slug: 'ludhiana-east' }];
+  const subs = [
+    { id: 100, district_id: 10, name: 'Ludhiana East', slug: 'ludhiana-east' },
+    // A tehsil with zero village rows: it must still get a chunk (count 0), or the
+    // client would fall back to D1 for a URL that is already fully known.
+    { id: 101, district_id: 10, name: 'Ludhiana West', slug: 'ludhiana-west' },
+  ];
   const villages = [];
   for (let i = 1; i <= 2500; i++) {
     villages.push({ id: i, sub_district_id: 100, name: `Village ${i}`, slug: `village-${i}`, pincode: '141001', population: i, lat: 30.9, lon: 75.8 });
@@ -242,9 +253,11 @@ async function selftest() {
   const written = await readdir(join(dir, 'tehsil'));
   const chunk = JSON.parse(await readFile(join(dir, 'tehsil', 'punjab--ludhiana--ludhiana-east.json'), 'utf8'));
   const okChunkRows = chunk.count === 2500;
+  const empty = JSON.parse(await readFile(join(dir, 'tehsil', 'punjab--ludhiana--ludhiana-west.json'), 'utf8'));
+  const okEmptyChunk = empty.count === 0 && empty.villages.length === 0;
   await rm(dir, { recursive: true, force: true });
-  const pass = okVillages && okPins && okOrphans && okChunkRows && written.length === 2;
-  console.log(JSON.stringify({ selftest: pass ? 'PASS' : 'FAIL', okVillages, okPins, okOrphans, okChunkRows, files: written }, null, 1));
+  const pass = okVillages && okPins && okOrphans && okChunkRows && okEmptyChunk && written.length === 3;
+  console.log(JSON.stringify({ selftest: pass ? 'PASS' : 'FAIL', okVillages, okPins, okOrphans, okChunkRows, okEmptyChunk, files: written }, null, 1));
   if (!pass) process.exit(1);
 }
 

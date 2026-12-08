@@ -87,3 +87,27 @@ dropped — rows in = rows out still holds.
 Phase 2.5 (client-side search over a loaded chunk) and 2.6 (D1 as fallback only) are
 code changes to `/search` and the hierarchy router. They land after the chunks are
 published and verified live, so the fallback has something real to fall back to.
+
+## Readiness check — 9 Dec 2026, 03:15 IST (phase 2.3 pre-flight)
+
+The export itself could not run in this window: the account-wide D1 read counter
+was already at **4,698,993 of 5,000,000 (94%)** when the 8 Dec trigger fired at
+15:39 UTC, and the UTC day only resets at 00:00 UTC (05:30 IST). The guard aborted
+the run and nothing was read or changed
+([run 48096159362](https://github.com/skmstudioservices-cyber/digipincode-india/actions/runs/48096159362)).
+The first export is therefore the scheduled **00:10 UTC = 05:40 IST, 9 Dec 2026** run.
+
+What was proven instead, without spending read budget:
+
+| Check | Result |
+|---|---|
+| `node ops/d1-export-chunks.mjs --selftest` | PASS (rows in = rows out, orphan kept, empty chunk written) |
+| Every column the exporter selects exists in live `pincode-india-db` | 🟢 verified on one row per table (2 rows read) |
+| Keyset columns are unique (no page-boundary row loss) | 🟢 `villages.id` INTEGER PK, `pincodes.pincode` TEXT PRIMARY KEY, read from live `sqlite_master` |
+| Slug columns cannot be NULL (no `unknown--unknown--unknown` collision) | 🟢 `states.slug`, `districts.slug`, `sub_districts.slug` all NOT NULL |
+
+**Fix shipped with this check:** the exporter used to write a chunk only for tehsils
+that held villages, so a tehsil with zero village rows had no file and its URL would
+have fallen back to D1 — the exact read phase 2.6 exists to remove. It now writes one
+chunk per `sub_districts` row (4,203 files), `count: 0` where empty. The self-test
+covers that case.
