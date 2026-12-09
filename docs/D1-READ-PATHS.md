@@ -54,3 +54,31 @@ Not indexed: `villages.name`, `villages.sub_district_id`, `pincodes.office_name`
    tables) reads far more than this database on a normal day. Any export must be
    budgeted against the account total, not this one database. See
    `docs/D1-CHUNK-MAP.md` for the export budget rule.
+
+## Correction — live index list, 9 Dec 2026 08:30 IST (phase 2.3 pre-flight)
+
+The table above was written from `schema.sql`. The **live** database carries more
+indexes than the schema file records, read from `sqlite_master` on
+`pincode-india-db` this morning (65 rows read):
+
+| Index | Table | In `schema.sql`? |
+|---|---|---|
+| `idx_villages_subdistrict` | villages(`sub_district_id`) | **no — live only** |
+| `idx_villages_lgd` | villages(`lgd_code`) | **no — live only** |
+| `idx_lgd_panchayats_code` | lgd_panchayats(`lgd_code`) | no |
+| `idx_lgd_state`, `idx_lgd_district` | lgd_panchayats | no |
+| `idx_url_index_path` | url_index(`url_path`) | yes |
+| `idx_meta_k` | meta(`k`) | yes |
+
+Consequences:
+
+- Rows 10 and 11 of the read-path table ("none on `sub_district_id`") are **wrong**.
+  Village-list and village-detail pages do have an index to use; their real cost is
+  the row count of the tehsil, not a table scan. Phase 3.1 has less to do than the
+  table implies — re-measure before adding anything.
+- `.github/workflows/db-indexes.yml` runs `CREATE INDEX IF NOT EXISTS` for all five
+  indexes daily at 00:10 UTC. Since every one of them already exists, that job is a
+  near-zero-read no-op and does **not** compete with the chunk export in the same
+  minute on 10 Dec. Confirmed, not assumed.
+- `schema.sql` should be brought in line with the live index set in phase 3, so a
+  fresh database is built with the same indexes the live one actually uses.
