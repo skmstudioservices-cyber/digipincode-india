@@ -30,6 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Force each rung and assert 200 + content
+        shell: bash {0}
         run: |
           set -uo pipefail
           BASE="https://digipincode.india-in.workers.dev"
@@ -44,15 +45,21 @@ jobs:
           # one request: status, body bytes, fallback header, markers
           probe() { # $1=label $2=UA $3=url
             local LABEL="$1" UA="$2" URL="$3"
-            local OUT ST B FB
-            OUT=$(curl -sS -D /tmp/h.txt -o /tmp/b.html -w '%{http_code}' --max-time 40 -A "$UA" "$URL" 2>/dev/null)
+            local OUT ST B FB RC
+            : > /tmp/b.html
+            OUT=$(curl -sS -D /tmp/h.txt -o /tmp/b.html -w '%{http_code}' --max-time 40 -A "$UA" "$URL" 2>/tmp/cerr.txt); RC=$?
+            if [ "$RC" -ne 0 ]; then
+              echo "  [$LABEL] curl exit $RC: $(head -2 /tmp/cerr.txt | tr '\n' ' ')"
+              bad "$LABEL curl failed (exit $RC)"
+              return 0
+            fi
             ST="$OUT"; B=$(wc -c < /tmp/b.html)
             FB=$(grep -i '^x-digipincode-fallback:' /tmp/h.txt | tr -d '\r' | cut -d' ' -f2-)
             echo "  [$LABEL] HTTP $ST · ${B}b · fallback=${FB:-none}"
-            [ "$ST" = "200" ] || { bad "$LABEL status $ST (must be 200)"; return; }
-            [ "$B" -gt 1200 ] || { bad "$LABEL body only ${B}b"; return; }
-            grep -q 'id="dpc-fallback-banner"' /tmp/b.html || { bad "$LABEL missing the saved-copy banner"; return; }
-            grep -qE 'href="/states"|href="/search"' /tmp/b.html || { bad "$LABEL has no working navigation"; return; }
+            [ "$ST" = "200" ] || { bad "$LABEL status $ST (must be 200)"; return 0; }
+            [ "$B" -gt 1200 ] || { bad "$LABEL body only ${B}b"; return 0; }
+            grep -q 'id="dpc-fallback-banner"' /tmp/b.html || { bad "$LABEL missing the saved-copy banner"; return 0; }
+            grep -qE 'href="/states"|href="/search"' /tmp/b.html || { bad "$LABEL has no working navigation"; return 0; }
             ok "$LABEL 200 + banner + navigation"
           }
 
