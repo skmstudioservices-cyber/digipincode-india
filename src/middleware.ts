@@ -315,7 +315,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 <style>body{font:16px/1.6 system-ui,sans-serif;max-width:720px;margin:0 auto;padding:0 20px 48px;color:#0f172a}
 .b{background:#fef3c7;color:#78350f;border-bottom:1px solid #fcd34d;padding:10px 16px;text-align:center;margin:0 -20px 32px}
 h1{font-size:1.6rem}a{color:#2563eb}</style></head><body>
-<div class="b" role="status">Showing a saved copy — live data is briefly unavailable. <a href="">Reload</a></div>
+<div id="dpc-fallback-banner" class="b" role="status">Showing a saved copy — live data is briefly unavailable. <a href="">Reload</a></div>
 <h1>Digipincode India</h1>
 <p>Our pincode directory is catching up on a burst of traffic. This page will be back in a moment.</p>
 <p>Everything below still works right now:</p>

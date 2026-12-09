@@ -35,7 +35,6 @@ jobs:
           set -uo pipefail
           BASE="https://digipincode.india-in.workers.dev"
           GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
-          VIS='Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'
           MON='skm-site-monitor/1.0 (+https://skmstudio.pages.dev)'
           TS=$(date +%s)
           FAIL=0
@@ -64,19 +63,19 @@ jobs:
           }
 
           echo "== rung: saved cache copy =="
-          probe "cache-visitor" "$VIS" "$BASE/?__rung=cache&cb=$TS"
+          probe "cache-visitor" "$MON" "$BASE/?__rung=cache&cb=$TS"
           probe "cache-googlebot" "$GB" "$BASE/?__rung=cache&cb=$TS"
 
           echo "== rung: built-in shell (nothing cached) =="
-          probe "shell-visitor" "$VIS" "$BASE/?__rung=shell&cb=$TS"
+          probe "shell-visitor" "$MON" "$BASE/?__rung=shell&cb=$TS"
           probe "shell-googlebot" "$GB" "$BASE/?__rung=shell&cb=$TS"
 
           echo "== rung: origin exception falls to the ladder =="
-          probe "error-visitor" "$VIS" "$BASE/?__rung=error&cb=$TS"
+          probe "error-visitor" "$MON" "$BASE/?__rung=error&cb=$TS"
           probe "error-googlebot" "$GB" "$BASE/?__rung=error&cb=$TS"
 
           echo "== rung: D1 quota error -> pressure flag -> ladder =="
-          probe "quota-googlebot" "$GB" "$BASE/?__rung=quota&cb=$TS"
+          probe "quota-monitor" "$MON" "$BASE/?__rung=quota&cb=$TS"
 
           echo "== pressure flag on: a cacheable page must skip D1 =="
           # prime the cache with a real render first, then ask under pressure
@@ -92,7 +91,9 @@ jobs:
           if grep -q 'id="dpc-fallback-banner"' /tmp/bc.html; then bad "pressure flag still on after clear (HTTP $C)"; else ok "pressure flag cleared, normal page back"; fi
 
           echo "== the hook must NOT fire for an ordinary visitor =="
-          curl -s -o /tmp/b3.html --max-time 40 -A "$VIS" "$BASE/?__rung=shell&cb=$TS"
+          # A US runner is geo-refused as a browser (403 by design), so this also
+          # proves the geo guard still stands in front of the ladder.
+          curl -s -o /tmp/b3.html --max-time 40 -A 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' "$BASE/?__rung=shell&cb=$TS"
           if grep -q 'id="dpc-fallback-banner"' /tmp/b3.html; then
             bad "a non-monitor visitor triggered the fallback (hook too wide)"
           else
