@@ -2,21 +2,21 @@ name: Search fallback rate (phase 3.5)
 
 # Phase 3.5 — make the fallback rate a measured number, not an assumption.
 #
-# /search now records WHICH path answered each search in
+# /search records WHICH path answered each search in
 # seo-keywords-db.internal_search.source:
 #   chunk = static JSON index (zero D1 rows read)
 #   d1    = the one indexed fallback query (probePincode, PK + LIMIT 1)
 #   none  = no result
-#   NULL  = row written before the column existed, or the 3-column fallback insert
+#   NULL  = row written before the column existed, or the three-column fallback
+#           insert ran because the four-column insert was refused
 #
-# This job reads that distribution once a day and publishes it on the run page.
-# It is a READ ONLY query: no DDL, no write, no drop.
+# The job runs read-only queries against the D1 HTTP API and publishes the
+# numbers on the run page. No DDL, no write, no drop.
 #
-# Cost: one scan of a small table (a few hundred rows), once a day — well inside
-# the 5M rows/day free-tier read cap.
+# Cost: three small reads a day — well inside the 5M rows/day free-tier cap.
 #
-# Trigger: daily at 01:20 UTC (06:50 IST), 80 minutes after the 00:00 UTC reset
-# of the D1 read quota, plus workflow_dispatch and a push that touches this file.
+# Trigger: daily at 01:20 UTC (06:50 IST, 80 minutes after the read quota
+# resets), workflow_dispatch, and a push that touches this file.
 
 on:
   schedule:
@@ -41,51 +41,82 @@ jobs:
       CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       SEO_DB_ID: b3d0300d-7362-489e-91e9-d2dfece64b63
     steps:
-      - name: Fallback rate from internal_search (read only)
+      - name: Answering-path distribution + per-day labels (read only)
         run: |
           set -uo pipefail
-          SQL="SELECT count(*) AS searches, sum(source='chunk') AS answered_static, sum(source='d1') AS answered_fallback, sum(source='none') AS no_result, sum(source IS NULL) AS unlabelled, round(100.0*sum(source='d1')/count(*),2) AS fallback_rate_pct, round(100.0*sum(source='chunk')/count(*),2) AS static_rate_pct FROM internal_search WHERE site='digipincode'"
+          FAIL=0
+          DEFERRED=0
 
-          BODY=$(jq -n --arg sql "$SQL" '{sql:$sql}')
-          OUT=$(curl -sS --max-time 60 -X POST \
+          # $1 = title, $2 = sql. Prints the rows; sets DEFERRED on error 7500.
+          q() {
+            local title="$1" sql="$2" body out ok err
+            body=$(jq -n --arg sql "$sql" '{sql:$sql}')
+            out=$(curl -sS --max-time 60 -X POST \
+              "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/d1/database/${SEO_DB_ID}/query" \
+              -H "Authorization: Bearer ${CF_TOKEN}" \
+              -H "Content-Type: application/json" --data "$body")
+            ok=$(echo "$out" | jq -r '.success // false')
+            if [ "$ok" != "true" ]; then
+              err=$(echo "$out" | jq -r '[.errors[]? | "\(.code): \(.message)"] | join(" | ")')
+              echo "== $title"
+              echo "QUERY REFUSED — $err"
+              case "$err" in
+                7500:*) DEFERRED=1 ;;   # daily row-read cap: wait for 00:00 UTC reset
+                *) FAIL=1 ;;
+              esac
+              return 0
+            fi
+            echo "== $title"
+            echo "$out" | jq -c '.result[0].results'
+            echo "$out" | jq -c '.result[0].results[0] // {}'
+          }
+
+          # 1. All-time distribution — the fallback rate itself.
+          q "answering path (all time)" "SELECT count(*) AS searches, sum(source='chunk') AS answered_static, sum(source='d1') AS answered_fallback, sum(source='none') AS no_result, sum(source IS NULL) AS unlabelled, round(100.0*sum(source='d1')/count(*),2) AS fallback_rate_pct, round(100.0*sum(source='chunk')/count(*),2) AS static_rate_pct FROM internal_search WHERE site='digipincode'"
+
+          # 2. Per-day labels — proves NEW rows carry a source, and dates the
+          #    unlabelled backlog. A NULL count that keeps growing after the
+          #    column shipped means the four-column insert is being refused and
+          #    the three-column fallback is silently taking over.
+          q "per-day labels (last 5 days)" "SELECT date(searched_at) AS day, count(*) AS n, sum(source='chunk') AS chunk, sum(source='d1') AS d1, sum(source='none') AS none_result, sum(source IS NULL) AS unlabelled FROM internal_search WHERE site='digipincode' GROUP BY day ORDER BY day DESC LIMIT 5"
+
+          # 3. The five most recent rows, so a silent write failure is visible.
+          q "last 5 rows" "SELECT id, term, results, source, searched_at FROM internal_search WHERE site='digipincode' ORDER BY id DESC LIMIT 5"
+
+          # 4. Verdict — read the all-time row again for the rate.
+          body=$(jq -n --arg sql "SELECT count(*) AS searches, round(100.0*sum(source='d1')/count(*),2) AS fallback_rate_pct, sum(source='chunk') AS answered_static FROM internal_search WHERE site='digipincode'" '{sql:$sql}')
+          out=$(curl -sS --max-time 60 -X POST \
             "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/d1/database/${SEO_DB_ID}/query" \
             -H "Authorization: Bearer ${CF_TOKEN}" \
-            -H "Content-Type: application/json" \
-            --data "$BODY")
-
-          OK=$(echo "$OUT" | jq -r '.success // false')
-          if [ "$OK" != "true" ]; then
-            ERR=$(echo "$OUT" | jq -r '[.errors[]? | "\(.code): \(.message)"] | join(" | ")')
-            echo "QUERY REFUSED — $ERR"
-            if echo "$ERR" | grep -q "^7500:"; then
-              # Account-level daily row-read cap. Nothing is broken; the measurement
-              # simply has to wait for the 00:00 UTC reset. The scheduled run picks it up.
-              echo "RESULT: DEFERRED (D1 daily row-read cap exhausted; retrying on the next scheduled run)"
-              exit 0
+            -H "Content-Type: application/json" --data "$body")
+          if [ "$(echo "$out" | jq -r '.success // false')" = "true" ]; then
+            N=$(echo "$out" | jq -r '.result[0].results[0].searches // 0')
+            RATE=$(echo "$out" | jq -r '.result[0].results[0].fallback_rate_pct // 0')
+            CHUNK=$(echo "$out" | jq -r '.result[0].results[0].answered_static // 0')
+            {
+              echo "### digipincode /search — answering path"
+              echo ""
+              echo "| metric | value |"
+              echo "|---|---|"
+              echo "| searches logged | $N |"
+              echo "| answered from the static index | $CHUNK |"
+              echo "| fallback rate | ${RATE}% |"
+              echo ""
+              echo "Fallback = searches answered by the D1 fallback query. Under 5% means the shards are doing the job."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "fallback_rate_pct=$RATE over $N searches (chunk=$CHUNK)"
+            if awk -v r="$RATE" 'BEGIN { exit (r > 5) ? 1 : 0 }'; then
+              echo "RESULT: PASS — fallback rate ${RATE}%"
+            else
+              echo "RESULT: FAIL — fallback rate ${RATE}% over ${N} searches"
+              FAIL=1
             fi
-            exit 1
+          else
+            DEFERRED=1
           fi
 
-          ROW=$(echo "$OUT" | jq -c '.result[0].results[0] // {}')
-          echo "$ROW" | jq .
-          {
-            echo "### digipincode internal search — answering path"
-            echo ""
-            echo "| metric | value |"
-            echo "|---|---|"
-            echo "$ROW" | jq -r 'to_entries[] | "| \(.key) | \(.value) |"'
-            echo ""
-            echo "Fallback = searches answered by the D1 fallback query (should stay near 0)."
-          } >> "$GITHUB_STEP_SUMMARY"
-
-          N=$(echo "$ROW" | jq -r '.searches // 0')
-          if [ "$N" -lt 20 ]; then
-            echo "RESULT: PASS (sample too small to judge — $N searches logged; the rate becomes meaningful from ~20)"
+          if [ "$DEFERRED" = "1" ] && [ "$FAIL" = "0" ]; then
+            echo "RESULT: DEFERRED (D1 daily row-read cap exhausted; the next scheduled run measures it)"
             exit 0
           fi
-
-          RATE=$(echo "$ROW" | jq -r '.fallback_rate_pct // 0')
-          echo "fallback_rate_pct=$RATE over $N searches"
-          awk -v r="$RATE" 'BEGIN { exit (r > 5) ? 1 : 0 }' \
-            && echo "RESULT: PASS — chunks are doing the job (fallback under 5%)" \
-            || { echo "RESULT: FAIL — fallback rate ${RATE}% over ${N} searches"; exit 1; }
+          [ "$FAIL" = "0" ] || exit 1
