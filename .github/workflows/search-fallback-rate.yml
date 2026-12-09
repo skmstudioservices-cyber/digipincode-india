@@ -10,10 +10,29 @@ name: Search fallback rate (phase 3.5)
 #   NULL  = row written before the column existed, or the three-column fallback
 #           insert ran because the four-column insert was refused
 #
+# COST — rewritten 9 Dec 2026, 16:20 IST.
+# The first version ran three unbounded `GROUP BY` aggregates over the whole
+# internal_search table. Each one read every row (~870k), so one run cost
+# ~3.5M rows read — 70% of the free-tier 5M rows/day cap, spent on a number
+# that barely moves. On 9 Dec the account crossed the cap and D1 went dark
+# for the rest of the UTC day.
+#
+# This version bounds every query to a rowid range — the last WINDOW rows by
+# primary key. `id > $FLOOR` is a rowid range, and the `+site` unary operator
+# stops SQLite from preferring the (site, term) index, which would scan every
+# digipincode row instead. Verified with EXPLAIN QUERY PLAN:
+#   SEARCH internal_search USING INTEGER PRIMARY KEY (rowid>?)
+# Cost per run: WINDOW rows for the distribution, WINDOW for the per-day
+# labels, WINDOW for the last-5-rows query, plus one row for max(id).
+# At WINDOW=50000 that is ~150k rows = 3% of the daily cap.
+#
+# The trade: the headline rate is now a ROLLING WINDOW over the last 50,000
+# searches, not all time. That is the better number anyway — the all-time
+# figure is diluted forever by the pre-migration backlog, where every row is
+# unlabelled or fell back to D1.
+#
 # The job runs read-only queries against the D1 HTTP API and publishes the
 # numbers on the run page. No DDL, no write, no drop.
-#
-# Cost: three small reads a day — well inside the 5M rows/day free-tier cap.
 #
 # Trigger: daily at 01:20 UTC (06:50 IST, 80 minutes after the read quota
 # resets), workflow_dispatch, and a push that touches this file.
@@ -40,8 +59,9 @@ jobs:
       CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       SEO_DB_ID: b3d0300d-7362-489e-91e9-d2dfece64b63
+      WINDOW: 50000
     steps:
-      - name: Answering-path distribution + per-day labels (read only)
+      - name: Answering-path distribution + per-day labels (read only, bounded)
         run: |
           set -uo pipefail
           FAIL=0
@@ -68,23 +88,43 @@ jobs:
             fi
             echo "== $title"
             echo "$out" | jq -c '.result[0].results'
-            echo "$out" | jq -c '.result[0].results[0] // {}'
+            return 0
           }
 
-          # 1. All-time distribution — the fallback rate itself.
-          q "answering path (all time)" "SELECT count(*) AS searches, sum(source='chunk') AS answered_static, sum(source='d1') AS answered_fallback, sum(source='none') AS no_result, sum(source IS NULL) AS unlabelled, round(100.0*sum(source='d1')/count(*),2) AS fallback_rate_pct, round(100.0*sum(source='chunk')/count(*),2) AS static_rate_pct FROM internal_search WHERE site='digipincode'"
+          # 0. The rowid boundary. One row: an INTEGER PRIMARY KEY max().
+          body=$(jq -n --arg sql "SELECT max(id) AS max_id FROM internal_search" '{sql:$sql}')
+          out=$(curl -sS --max-time 60 -X POST \
+            "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/d1/database/${SEO_DB_ID}/query" \
+            -H "Authorization: Bearer ${CF_TOKEN}" \
+            -H "Content-Type: application/json" --data "$body")
+          if [ "$(echo "$out" | jq -r '.success // false')" != "true" ]; then
+            echo "== rowid boundary"
+            echo "QUERY REFUSED — $(echo "$out" | jq -r '[.errors[]? | "\(.code): \(.message)"] | join(" | ")')"
+            echo "RESULT: DEFERRED (cannot read the rowid boundary; the next scheduled run measures it)"
+            exit 0
+          fi
+          MAX_ID=$(echo "$out" | jq -r '.result[0].results[0].max_id // 0')
+          FLOOR=$(( MAX_ID - WINDOW ))
+          [ "$FLOOR" -lt 0 ] && FLOOR=0
+          echo "rowid window: id > $FLOOR (last ${WINDOW} rows of ${MAX_ID})"
 
-          # 2. Per-day labels — proves NEW rows carry a source, and dates the
-          #    unlabelled backlog. A NULL count that keeps growing after the
-          #    column shipped means the four-column insert is being refused and
-          #    the three-column fallback is silently taking over.
-          q "per-day labels (last 5 days)" "SELECT date(searched_at) AS day, count(*) AS n, sum(source='chunk') AS chunk, sum(source='d1') AS d1, sum(source='none') AS none_result, sum(source IS NULL) AS unlabelled FROM internal_search WHERE site='digipincode' GROUP BY day ORDER BY day DESC LIMIT 5"
+          # 1. Answering-path distribution over the window — the fallback rate.
+          #    `+site` keeps the plan on the rowid range instead of the
+          #    (site, term) index, which would read every digipincode row.
+          q "answering path (last ${WINDOW} rows)" "SELECT sum(site='digipincode') AS searches, sum(site='digipincode' AND source='chunk') AS answered_static, sum(site='digipincode' AND source='d1') AS answered_fallback, sum(site='digipincode' AND source='none') AS no_result, sum(site='digipincode' AND source IS NULL) AS unlabelled, round(100.0*sum(site='digipincode' AND source='d1')/nullif(sum(site='digipincode'),0),2) AS fallback_rate_pct, round(100.0*sum(site='digipincode' AND source='chunk')/nullif(sum(site='digipincode'),0),2) AS static_rate_pct, min(id) AS from_id, max(id) AS to_id FROM internal_search WHERE id > ${FLOOR}"
 
-          # 3. The five most recent rows, so a silent write failure is visible.
-          q "last 5 rows" "SELECT id, term, results, source, searched_at FROM internal_search WHERE site='digipincode' ORDER BY id DESC LIMIT 5"
+          # 2. Per-day labels inside the window — proves NEW rows carry a source,
+          #    and dates the unlabelled backlog. A NULL count that keeps growing
+          #    after the column shipped means the four-column insert is being
+          #    refused and the three-column fallback is silently taking over.
+          q "per-day labels (window)" "SELECT date(searched_at) AS day, count(*) AS n, sum(source='chunk') AS chunk, sum(source='d1') AS d1, sum(source='none') AS none_result, sum(source IS NULL) AS unlabelled FROM internal_search WHERE id > ${FLOOR} AND +site='digipincode' GROUP BY day ORDER BY day DESC LIMIT 5"
 
-          # 4. Verdict — read the all-time row again for the rate.
-          body=$(jq -n --arg sql "SELECT count(*) AS searches, round(100.0*sum(source='d1')/count(*),2) AS fallback_rate_pct, sum(source='chunk') AS answered_static FROM internal_search WHERE site='digipincode'" '{sql:$sql}')
+          # 3. The five most recent digipincode rows, so a silent write failure
+          #    is visible.
+          q "last 5 rows (window)" "SELECT id, term, results, source, searched_at FROM internal_search WHERE id > ${FLOOR} AND +site='digipincode' ORDER BY id DESC LIMIT 5"
+
+          # 4. Verdict — same bounded window, one row.
+          body=$(jq -n --arg sql "SELECT sum(site='digipincode') AS searches, round(100.0*sum(site='digipincode' AND source='d1')/nullif(sum(site='digipincode'),0),2) AS fallback_rate_pct, sum(site='digipincode' AND source='chunk') AS answered_static FROM internal_search WHERE id > ${FLOOR}" '{sql:$sql}')
           out=$(curl -sS --max-time 60 -X POST \
             "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/d1/database/${SEO_DB_ID}/query" \
             -H "Authorization: Bearer ${CF_TOKEN}" \
@@ -98,13 +138,14 @@ jobs:
               echo ""
               echo "| metric | value |"
               echo "|---|---|"
-              echo "| searches logged | $N |"
+              echo "| searches in the window | $N |"
+              echo "| window | last ${WINDOW} rows (id > ${FLOOR}) |"
               echo "| answered from the static index | $CHUNK |"
               echo "| fallback rate | ${RATE}% |"
               echo ""
               echo "Fallback = searches answered by the D1 fallback query. Under 5% means the shards are doing the job."
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "fallback_rate_pct=$RATE over $N searches (chunk=$CHUNK)"
+            echo "fallback_rate_pct=$RATE over $N searches in the window (chunk=$CHUNK)"
             if awk -v r="$RATE" 'BEGIN { exit (r > 5) ? 1 : 0 }'; then
               echo "RESULT: PASS — fallback rate ${RATE}%"
             else

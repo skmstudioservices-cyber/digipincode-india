@@ -42,11 +42,15 @@ jobs:
             && echo "VERIFIED: internal_search.source exists" \
             || { echo "FAILED: internal_search.source is missing"; exit 1; }
 
-      - name: Fallback rate (7 days)
+      # Bounded to the last 50,000 rows by rowid. The first version filtered on
+      # searched_at, which has no index, so it read the whole table (~870k rows)
+      # every run. `+site` keeps the plan on the rowid range instead of the
+      # (site, term) index. See the header of search-fallback-rate.yml.
+      - name: Fallback rate (last 50,000 rows)
         continue-on-error: true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           npx --yes wrangler d1 execute seo-keywords-db --remote --command \
-            "SELECT count(*) AS searches, sum(source='chunk') AS answered_static, sum(source='d1') AS answered_fallback, sum(source='none') AS no_result, round(100.0*sum(source='d1')/count(*),2) AS fallback_rate_pct FROM internal_search WHERE site='digipincode' AND searched_at >= date('now','-7 days')"
+            "SELECT count(*) AS searches, sum(source='chunk') AS answered_static, sum(source='d1') AS answered_fallback, sum(source='none') AS no_result, round(100.0*sum(source='d1')/nullif(count(*),0),2) AS fallback_rate_pct FROM internal_search WHERE id > (SELECT max(id)-50000 FROM internal_search) AND +site='digipincode'"
