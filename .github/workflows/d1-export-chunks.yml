@@ -17,12 +17,16 @@ on:
   push:
     paths:
       - "ops/export-trigger.txt"
-  # Daily for now, so the FIRST export lands tonight (00:10 UTC = 05:40 IST,
+  # Daily. Moved 9 Dec 2026 from 00:10 to 00:45 UTC: the GSC keyword sync runs at
+  # 00:00 UTC and read 3,483,257 rows inside that hour, so the export used to start
+  # with 70% of the day already spent. Running 45 minutes later gives the sync time
+  # to finish and the guard a fair reading.
+  # Daily, so the FIRST export lands tonight (00:45 UTC = 06:15 IST,
   # minutes after the daily counter resets). A full export reads ~409k rows
   # (~8% of the account-wide 5,000,000/day cap). Once chunks are live and verified,
   # move this to weekly ("10 0 * * 0") — the pincode/LGD data rarely changes.
   schedule:
-    - cron: "10 0 * * *"
+    - cron: "45 0 * * *"
 
 concurrency:
   group: d1-export-chunks
@@ -66,9 +70,44 @@ jobs:
           GQ "$QD" | jq -r '.data.viewer.accounts[0].d1AnalyticsAdaptiveGroups[]? | "\(.sum.rowsRead)\t\(.dimensions.databaseId)"' \
             | sort -nr | while IFS=$'\t' read -r n id; do echo "  rows read today: $n  db $id"; done
           echo "USED=$USED" >> "$GITHUB_ENV"
-          if [ "$USED" -gt 2000000 ]; then
-            echo "::error::account is past 40% of the daily D1 read cap — export skipped, nothing was changed"
-            exit 1
+
+          # ── Guard, rewritten 9 Dec 2026 ────────────────────────────────────
+          # The old rule was "skip above 2,000,000 rows" — a flat 40% of the cap.
+          # That blocked an export that only needs ~409,000 rows even when
+          # 3,480,000 were already used and 1,520,000 were still free. It failed
+          # the job instead of doing the work that comfortably fitted.
+          #
+          # New rule: allow the export whenever used + estimated cost still lands
+          # under 85% of the daily cap. 85% leaves 750,000 rows of headroom for
+          # the live sites, which is roughly a full day of their traffic.
+          #
+          # If it does not fit, the job exits 0 with a notice — a deliberate skip
+          # is not a failure, and a red run in the dashboard is a false alarm that
+          # costs more attention than the skip saves.
+          CAP=5000000
+          EST=409000          # measured cost of one full export
+          SAFE=$(( CAP * 85 / 100 ))
+          HEAD=$(( CAP - USED ))
+          if [ "$USED" -lt 0 ]; then USED=0; fi
+          if [ $(( USED + EST )) -le "$SAFE" ]; then
+            echo "::notice::guard passed — used $USED + estimated $EST = $(( USED + EST )) is under the $SAFE safe line"
+          else
+            RESET=$(( (24 - $(date -u +%H)) % 24 ))
+            echo "::notice::export skipped by design — used $USED, estimated $EST, safe line $SAFE. $HEAD rows remain today; the counter resets in about ${RESET}h at 00:00 UTC."
+            {
+              echo "### D1 export skipped (by design)"
+              echo ""
+              echo "| | |"
+              echo "|---|---|"
+              echo "| Rows read today | $USED |"
+              echo "| Estimated export cost | $EST |"
+              echo "| Safe line (85%) | $SAFE |"
+              echo "| Rows left today | $HEAD |"
+              echo "| Counter resets in | ~${RESET}h |"
+              echo ""
+              echo "Nothing was changed. The next scheduled run will retry automatically."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
 
       - name: Self-test the exporter (no network)
