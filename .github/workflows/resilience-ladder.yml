@@ -62,6 +62,12 @@ jobs:
             ok "$LABEL 200 + banner + navigation"
           }
 
+          echo "== prime the edge cache with one real render =="
+          # A fresh deploy starts with an empty HTML cache, so the saved-copy rung
+          # needs a real page in it first — otherwise it correctly falls to the shell.
+          for i in 1 2; do curl -s -o /dev/null --max-time 40 -A "$MON" "$BASE/?cb=$TS"; done
+          echo "  primed"
+
           echo "== rung: saved cache copy =="
           probe "cache-visitor" "$MON" "$BASE/?__rung=cache&cb=$TS"
           probe "cache-googlebot" "$GB" "$BASE/?__rung=cache&cb=$TS"
