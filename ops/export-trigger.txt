@@ -1,1 +1,1 @@
-hand-run 2026-12-09T00:32Z — verifying the new guard output (expected: refuse, zero reads)
+trigger at 2026-12-09T05:12:01Z
