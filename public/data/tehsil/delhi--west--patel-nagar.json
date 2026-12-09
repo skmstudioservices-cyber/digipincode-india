@@ -1,0 +1,1 @@
+{"v":1,"state":{"slug":"delhi","name":"Delhi","code":"7"},"district":{"slug":"west","name":"West"},"tehsil":{"slug":"patel-nagar","name":"Patel Nagar","id":1870},"fields":["name","slug","pincode","population","lat","lon"],"count":2,"villages":[["Hastsal (Ct)","hastsal-ct","110059",null,null,null],["Raja Pur Khurd (Ct)","raja-pur-khurd-ct","110043",null,null,null]]}

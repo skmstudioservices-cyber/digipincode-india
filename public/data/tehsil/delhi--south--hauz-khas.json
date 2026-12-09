@@ -1,0 +1,1 @@
+{"v":1,"state":{"slug":"delhi","name":"Delhi","code":"7"},"district":{"slug":"south","name":"South"},"tehsil":{"slug":"hauz-khas","name":"Hauz Khas","id":1863},"fields":["name","slug","pincode","population","lat","lon"],"count":2,"villages":[["Deoli (Ct)","deoli-ct","110080",null,null,null],["Saidul Azaib (Ct)","saidul-azaib-ct","110030",null,null,null]]}

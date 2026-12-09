@@ -1,0 +1,1 @@
+{"v":1,"state":{"slug":"haryana","name":"Haryana","code":"6"},"district":{"slug":"hisar","name":"Hisar"},"tehsil":{"slug":"bass","name":"Bass","id":2332},"fields":["name","slug","pincode","population","lat","lon"],"count":2,"villages":[["Bass Ajamshahpur","bass-ajamshahpur","125042",null,null,null],["Bass Khurd Bajan","bass-khurd-bajan","125042",null,null,null]]}

@@ -1,0 +1,1 @@
+{"v":1,"state":{"slug":"andhra-pradesh","name":"Andhra Pradesh","code":"28"},"district":{"slug":"kakinada","name":"Kakinada"},"tehsil":{"slug":"kakinada-urban","name":"Kakinada (Urban)","id":201},"fields":["name","slug","pincode","population","lat","lon"],"count":2,"villages":[["Kakinada","kakinada","533002",null,null,null],["Medalinu","medalinu","533004",null,null,null]]}

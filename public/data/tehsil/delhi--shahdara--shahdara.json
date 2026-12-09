@@ -1,0 +1,1 @@
+{"v":1,"state":{"slug":"delhi","name":"Delhi","code":"7"},"district":{"slug":"shahdara","name":"Shahdara"},"tehsil":{"slug":"shahdara","name":"Shahdara","id":1875},"fields":["name","slug","pincode","population","lat","lon"],"count":2,"villages":[["Babar Pur (Ct)","babar-pur-ct","110032",null,null,null],["Jaffrabad (Ct)","jaffrabad-ct","110053",null,null,null]]}
