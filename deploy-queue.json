@@ -1,1 +1,1 @@
-{"note":"phase 5.4 baseline shipped - bot blocklist baseline, reason and rollback (no policy change)","repos":["digipincode-india"],"requested_at":"2026-12-09T19:40:54Z"}
+{"note":"phase 5 gate: known-maintenance COUNT(*) classified, so the gate alarm fires on unexpected scans only (CI-only, no site file changed)","repos":["digipincode-india"],"requested_at":"2026-12-09T22:50:00Z"}

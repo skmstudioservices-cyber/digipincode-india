@@ -85,6 +85,19 @@ jobs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| database | statement | runs | rows read | rows/run |" >> "$GITHUB_STEP_SUMMARY"
           echo "|---|---|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          # Known maintenance statements — added 10 Dec 2026.
+          # A full-table COUNT(*) is the only honest way to prove rows-in = rows-out,
+          # so the daily read-only export (d1-export-chunks.yml, 00:45 UTC) reads one
+          # row per table row by design: villages alone is 384,479 rows in a single
+          # execution. Without this list the phase-5 gate would go RED every day on a
+          # statement that is a proof, not a regression — a false alarm that hides the
+          # real signal the gate exists to measure.
+          # Rules: one entry per real proof query, matched on the FULL statement, and
+          # anything not listed that reads >100,000 rows per run still fails the gate.
+          is_maintenance() {
+            printf '%s' "$1" | grep -qE '^SELECT COUNT\(\*\) AS n FROM (villages|pincodes|states|districts|sub_districts);$'
+          }
+
           ALARM=0
           for PAIR in pincode-india-db:74274a3f-9fca-42ec-9fbf-c707ffbc56a4 seo-keywords-db:b3d0300d-7362-489e-91e9-d2dfece64b63; do
             NAME="${PAIR%%:*}"
@@ -92,9 +105,14 @@ jobs:
             curl -s -H "Authorization: Bearer $CF_TOKEN" \
               "https://api.cloudflare.com/client/v4/accounts/$CF_ACC/d1/insights/queries?database_id=$ID&order_by=rows_read&since=$SINCE&until=$UNTIL&limit=10" \
               -o "/tmp/ins-$NAME.json"
-            jq -r '.result[]? | [.executions, .rows_read, (.query | gsub("[\n\r\t]+"; " ") | .[0:80])] | @tsv' "/tmp/ins-$NAME.json" 2>/dev/null \
-              | while IFS=$'\t' read -r RUNS READ Q; do
+            jq -r '.result[]? | [.executions, .rows_read, (.query | gsub("[\n\r\t]+"; " ") | .[0:80]), (.query | gsub("[\n\r\t]+"; " "))] | @tsv' "/tmp/ins-$NAME.json" 2>/dev/null \
+              | while IFS=$'\t' read -r RUNS READ Q FULL; do
                   PER=$(( READ / (RUNS > 0 ? RUNS : 1) ))
+                  if is_maintenance "$FULL"; then
+                    echo "| $NAME | \`$Q\` (known maintenance) | $RUNS | $READ | $PER |" >> "$GITHUB_STEP_SUMMARY"
+                    echo "$NAME  runs=$RUNS  read=$READ  per_run=$PER  [known maintenance]  :: $Q"
+                    continue
+                  fi
                   echo "| $NAME | \`$Q\` | $RUNS | $READ | $PER |" >> "$GITHUB_STEP_SUMMARY"
                   echo "$NAME  runs=$RUNS  read=$READ  per_run=$PER  :: $Q"
                   if [ "$PER" -gt 100000 ]; then
@@ -103,6 +121,17 @@ jobs:
                   fi
                 done || ALARM=1
           done
+          # Known-maintenance total, so the gate day can be read two ways: the cap
+          # total (what Cloudflare enforces) and the same total minus the daily
+          # integrity proof (what the site and the crawlers actually cost).
+          MAINT=$(jq -r '.result[]? | [.rows_read, (.query | gsub("[\n\r\t]+"; " "))] | @tsv' \
+            /tmp/ins-pincode-india-db.json /tmp/ins-seo-keywords-db.json 2>/dev/null \
+            | awk -F'\t' '$2 ~ /^SELECT COUNT\(\*\) AS n FROM (villages|pincodes|states|districts|sub_districts);$/ {s+=$1} END {print s+0}')
+          MAINT=${MAINT:-0}
+          echo "known-maintenance rows read on the gate day: $MAINT (full-table COUNT proof in d1-export-chunks.yml)"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Known maintenance on the gate day: **$MAINT** rows — the daily full-table \`COUNT(*)\` proof. Counted in the cap total, excluded from the per-run scan alarm." >> "$GITHUB_STEP_SUMMARY"
+
           if [ "$ALARM" -ne 0 ]; then
             echo "::error::a statement above reads more than 100,000 rows per run — find it before relaxing any bot (phase 5.3)"
             exit 1
