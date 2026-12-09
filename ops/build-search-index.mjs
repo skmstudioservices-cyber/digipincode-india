@@ -81,6 +81,36 @@ function main() {
     }
   }
 
+  // ---- villages: word-prefix shards (phase 3) -----------------------------
+  // The v- shards are keyed on the FIRST word of a name, so a query carrying a
+  // later word ("ludhiana" -> "New Ludhiana") missed the shard and fell through
+  // to a `LIKE '%q%'` scan over all 384,479 villages — the last big D1 read path
+  // on the site. These shards key each village by the first two characters of
+  // every later word as well, so the same query is answered by one small static
+  // file and the D1 fallback is never reached. Additive: no v- file changes.
+  const wsh = new Map();
+  let wTotal = 0;
+  for (const [, rows] of vsh) {
+    for (const r of rows) {
+      const parts = String(r[0]).toLowerCase().split(/[^a-z0-9]+/);
+      const own = k2(r[0]);
+      const seen = new Set();
+      // i starts at 1 on the UNFILTERED split: the first element is the name's
+      // first word, which the v- shard already covers. Filtering before the
+      // index would skip a real later word in names like "J.G.Khandrika".
+      for (let i = 1; i < parts.length; i++) {
+        const word = parts[i];
+        if (word.length < 3) continue;
+        const wk = word.slice(0, 2);
+        if (wk === own || seen.has(wk)) continue;
+        seen.add(wk);
+        if (!wsh.has(wk)) wsh.set(wk, []);
+        wsh.get(wk).push({ w: word, r });
+        wTotal++;
+      }
+    }
+  }
+
   const writeShard = (prefix, key, rows) => {
     writeFileSync(join(OUT, `${prefix}${key}.json`), JSON.stringify({ v: 1, k: `${prefix}${key}`, count: rows.length, rows }));
     return rows.length;
@@ -117,6 +147,38 @@ function main() {
     if (d === 2) { writeShard('v-', k, rows); vFiles++; continue; }
     for (const [kk, rr] of [...groupsAt(rows, d).entries()].sort()) { writeShard('v-', kk, rr); vFiles++; }
     depth[k] = d;
+  }
+
+  // Word-prefix shards use the same split rule, but grouped on the WORD rather
+  // than the whole name, so the reader gets the depth for the bucket it asked for.
+  const groupsAtWord = (rows, d) => {
+    const m = new Map();
+    for (const x of rows) {
+      const kk = kn(x.w, d);
+      if (!m.has(kk)) m.set(kk, []);
+      m.get(kk).push(x);
+    }
+    return m;
+  };
+  const pickDepthWord = (rows) => {
+    if (rows.length <= SPLIT_ABOVE) return 2;
+    for (let d = 3; d <= MAX_DEPTH; d++) {
+      let mx = 0;
+      for (const [, rr] of groupsAtWord(rows, d)) mx = Math.max(mx, rr.length);
+      if (mx <= SPLIT_ABOVE) return d;
+    }
+    return MAX_DEPTH;
+  };
+  const wordDepth = {};
+  let wFiles = 0;
+  for (const [k, rows] of [...wsh.entries()].sort()) {
+    const d = pickDepthWord(rows);
+    if (d === 2) { writeShard('w-', k, rows.map((x) => x.r)); wFiles++; continue; }
+    for (const [kk, rr] of [...groupsAtWord(rows, d).entries()].sort()) {
+      writeShard('w-', kk, rr.map((x) => x.r));
+      wFiles++;
+    }
+    wordDepth[k] = d;
   }
 
   // ---- places: states, districts, tehsils --------------------------------
@@ -174,22 +236,25 @@ function main() {
     v: 1,
     kind: 'search-index',
     dataUpdatedAt: manifest.dataUpdatedAt,
-    counts: { villages: vTotal, places: [...psh.values()].reduce((a, r) => a + r.length, 0), pincodes: pinTotal, tehsilPrefixes: prefixList.length },
-    shards: { villages: vFiles, places: pFiles, pincodes: pinFiles, prefixes: prefixFiles },
+    counts: { villages: vTotal, villageWordPostings: wTotal, places: [...psh.values()].reduce((a, r) => a + r.length, 0), pincodes: pinTotal, tehsilPrefixes: prefixList.length },
+    shards: { villages: vFiles, villageWords: wFiles, places: pFiles, pincodes: pinFiles, prefixes: prefixFiles },
     prefixShardSize: PREFIX_SHARD,
     // 2-char village buckets that need more characters before a file can be picked
     depth,
+    // same rule for the word-prefix buckets (w-<xy>.json)
+    wordDepth,
     shape: {
       village: ['name', 'slug', 'pincode', 'prefixIdx'],
+      villageWord: ['name', 'slug', 'pincode', 'prefixIdx'],
       place: ['kind', 'name', 'url', 'label'],
       pincode: ['pincode', 'office', 'districtSlug', 'stateSlug', 'taluk'],
     },
-    covers: ['state', 'district', 'tehsil', 'pincode', 'village-name'],
+    covers: ['state', 'district', 'tehsil', 'pincode', 'village-name', 'village-name-any-word'],
   }));
 
   console.log(JSON.stringify({
     ok: true, villages: vTotal, pincodes: pinTotal,
-    villageShards: vFiles, placeShards: pFiles, pincodeShards: pinFiles,
+    villageShards: vFiles, villageWordShards: wFiles, placeShards: pFiles, pincodeShards: pinFiles,
     prefixShards: prefixFiles, tehsilPrefixes: prefixList.length,
   }));
 }

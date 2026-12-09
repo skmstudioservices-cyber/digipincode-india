@@ -103,6 +103,17 @@ CREATE TABLE IF NOT EXISTS feedback (
 
 CREATE INDEX IF NOT EXISTS idx_villages_pincode ON villages(pincode);
 CREATE INDEX IF NOT EXISTS idx_villages_slug ON villages(slug);
+-- Live-only indexes, added to this file on 9 Dec 2026 (phase 3.1) so a fresh
+-- database is built with the same set the running one actually uses. Both were
+-- created by .github/workflows/db-indexes.yml and confirmed present on
+-- pincode-india-db. Without them every village-list page scanned the table.
+CREATE INDEX IF NOT EXISTS idx_villages_subdistrict ON villages(sub_district_id);
+CREATE INDEX IF NOT EXISTS idx_villages_lgd ON villages(lgd_code);
+CREATE INDEX IF NOT EXISTS idx_lgd_panchayats_code ON lgd_panchayats(lgd_code);
+-- url_index is read on every catch-all path and every sitemap part; without
+-- this index each hit was a ~500k-row scan.
+CREATE INDEX IF NOT EXISTS idx_url_index_path ON url_index(url_path);
+CREATE INDEX IF NOT EXISTS idx_meta_k ON meta(k);
 CREATE INDEX IF NOT EXISTS idx_districts_state ON districts(state_id);
 CREATE INDEX IF NOT EXISTS idx_subdistricts_district ON sub_districts(district_id);
 CREATE INDEX IF NOT EXISTS idx_pincodes_state ON pincodes(state_id);

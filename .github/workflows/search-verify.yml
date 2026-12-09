@@ -62,6 +62,27 @@ jobs:
           C4=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -A "$UA" "$B/data/search/v-lu.json?cb=$CB")
           echo "http=$C4"; [ "$C4" = "200" ] || FAIL=1
 
+          # ---- phase 3: later-word village search, no database ---------------
+          # "yorda" is a LATER word: Khoru Yorda, Paa Yorda, Talo Yorda. The old
+          # index was keyed on the first word only, so this query used to fall
+          # through to a 384,479-row D1 scan. It must now come from w-ya.json.
+          echo "== /search?q=yorda (later word, static only)"
+          H4=$(curl -s --max-time 30 -A "$UA" "$B/search?q=yorda&cb=$CB")
+          for m in "Yorda" "answered from the static index" "/india-IN-state-"; do
+            if echo "$H4" | grep -qF "$m"; then echo "  OK   $m"; else echo "  MISS $m"; FAIL=1; fi
+          done
+          echo "$H4" | grep -qF "village-name fallback" && { echo "  FAIL old D1 fallback label still present"; FAIL=1; } || echo "  OK   no D1 fallback label"
+
+          echo "== /search?q=karket (later word, static only)"
+          H5=$(curl -s --max-time 30 -A "$UA" "$B/search?q=karket&cb=$CB")
+          echo "$H5" | grep -qF "Karket" && echo "  OK   Milang Karket" || { echo "  MISS later-word village"; FAIL=1; }
+
+          echo "== the word-prefix shards are published"
+          C6=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -A "$UA" "$B/data/search/w-ya.json?cb=$CB")
+          echo "http=$C6"; [ "$C6" = "200" ] || FAIL=1
+          IDX2=$(curl -s --max-time 30 -A "$UA" "$B/data/search/index.json?cb=$CB")
+          echo "$IDX2" | grep -qF '"villageWords"' && echo "  OK   index.json publishes villageWords" || { echo "  MISS villageWords"; FAIL=1; }
+
           if [ "$FAIL" = "0" ]; then echo "RESULT: PASS"; else echo "RESULT: FAIL"; exit 1; fi
 
       - name: The tags that must survive every deploy

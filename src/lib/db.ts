@@ -264,27 +264,22 @@ export async function searchAll(db: DB, q: string) {
 }
 
 // ---------------------------------------------------------------------------
-// searchVillages — the D1 FALLBACK used by /search (phase 2.6).
-// The JSON chunk index in public/data/search answers states, districts, tehsils
-// and pincodes with ZERO D1 reads. Village names are the one query type the
-// index does not carry (384,479 names would cost ~15 MB and a several-hundred-KB
-// fetch per search), so they fall back to this single LIKE query. It is the
-// village query ONLY — searchAll's pincode and panchayat scans are dropped so
-// the fallback reads one table instead of three.
-// Phase 3 replaces this with an indexed, single-digit-row query.
+// probePincode — the ONLY D1 read left on /search (phase 3).
+// It fires only when the static pincode shard (/data/search/p-<xy>.json) is
+// missing, which is a deploy or asset fault, not a search case. It is a
+// primary-key equality lookup with a hard LIMIT 1, so it reads one row and can
+// never become a scan:
+//   EXPLAIN QUERY PLAN
+//     -> SEARCH pincodes USING INDEX sqlite_autoindex_pincodes_1 (pincode=?)
+//
+// No new index is created for this, on purpose. A B-tree index on
+// villages(name) would cost ~384,479 row-writes — about four days of the
+// account's 100,000 write/day budget — and it still could not serve the old
+// `LIKE '%q%'` form, because a leading wildcard defeats every B-tree. Village
+// name search is answered by the static word-prefix shards instead.
 // ---------------------------------------------------------------------------
-export async function searchVillages(db: DB, q: string, limit = 25) {
-  const like = `%${q}%`;
-  const { results } = await withRetry(() =>
-    db.prepare(`
-    SELECT v.name, v.slug, v.pincode, sd.slug AS sd_slug, d.slug AS d_slug, s.slug AS s_slug,
-           d.name AS district_name, s.name AS state_name, sd.name AS sd_name
-    FROM villages v
-    LEFT JOIN sub_districts sd ON sd.id = v.sub_district_id
-    LEFT JOIN districts d ON d.id = sd.district_id
-    LEFT JOIN states s ON s.id = d.state_id
-    WHERE v.name LIKE ? LIMIT ?
-  `).bind(like, limit).all()
-  );
-  return results || [];
+export async function probePincode(db: DB, pincode: string) {
+  return withRetry(() =>
+    db.prepare('SELECT pincode, office_name FROM pincodes WHERE pincode = ? LIMIT 1').bind(pincode).first()
+  ) as Promise<{ pincode: string; office_name: string | null } | null>;
 }
