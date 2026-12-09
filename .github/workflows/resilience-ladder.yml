@@ -1,0 +1,102 @@
+name: Resilience Ladder (phase 4 — never go dark)
+
+# Phase 4 of the D1 -> JSON migration checklist. Proves the degradation ladder
+# answers 200 with real content at EVERY rung, for a normal visitor AND for
+# Googlebot — the checklist rule is "never a 5xx".
+#
+# Rungs forced through the middleware's own test hook (`?__rung=`), so the test
+# exercises the SAME code path a real quota block or origin error takes:
+#   cache   -> the saved copy of this URL + banner
+#   shell   -> the built-in shell when nothing is cached
+#   error   -> an origin exception falls to the ladder instead of a 500
+#   quota   -> a D1 quota error raises the pressure flag, then falls to the ladder
+#   pressure-> with the flag on, a cacheable page is served from cache, no D1
+#
+# Trigger: push that touches ops/resilience-ladder.txt (the GitHub app cannot
+# press "Run workflow"), or workflow_dispatch.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ops/resilience-ladder.txt"
+
+concurrency:
+  group: resilience-ladder
+  cancel-in-progress: true
+
+jobs:
+  ladder:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Force each rung and assert 200 + content
+        run: |
+          set -uo pipefail
+          BASE="https://digipincode.india-in.workers.dev"
+          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          VIS='Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'
+          MON='skm-site-monitor/1.0 (+https://skmstudio.pages.dev)'
+          TS=$(date +%s)
+          FAIL=0
+          ok()  { echo "PASS  $1"; }
+          bad() { echo "FAIL  $1"; FAIL=$((FAIL+1)); }
+
+          # one request: status, body bytes, fallback header, markers
+          probe() { # $1=label $2=UA $3=url
+            local LABEL="$1" UA="$2" URL="$3"
+            local OUT ST B FB
+            OUT=$(curl -sS -D /tmp/h.txt -o /tmp/b.html -w '%{http_code}' --max-time 40 -A "$UA" "$URL" 2>/dev/null)
+            ST="$OUT"; B=$(wc -c < /tmp/b.html)
+            FB=$(grep -i '^x-digipincode-fallback:' /tmp/h.txt | tr -d '\r' | cut -d' ' -f2-)
+            echo "  [$LABEL] HTTP $ST · ${B}b · fallback=${FB:-none}"
+            [ "$ST" = "200" ] || { bad "$LABEL status $ST (must be 200)"; return; }
+            [ "$B" -gt 1200 ] || { bad "$LABEL body only ${B}b"; return; }
+            grep -q 'id="dpc-fallback-banner"' /tmp/b.html || { bad "$LABEL missing the saved-copy banner"; return; }
+            grep -qE 'href="/states"|href="/search"' /tmp/b.html || { bad "$LABEL has no working navigation"; return; }
+            ok "$LABEL 200 + banner + navigation"
+          }
+
+          echo "== rung: saved cache copy =="
+          probe "cache-visitor" "$VIS" "$BASE/?__rung=cache&cb=$TS"
+          probe "cache-googlebot" "$GB" "$BASE/?__rung=cache&cb=$TS"
+
+          echo "== rung: built-in shell (nothing cached) =="
+          probe "shell-visitor" "$VIS" "$BASE/?__rung=shell&cb=$TS"
+          probe "shell-googlebot" "$GB" "$BASE/?__rung=shell&cb=$TS"
+
+          echo "== rung: origin exception falls to the ladder =="
+          probe "error-visitor" "$VIS" "$BASE/?__rung=error&cb=$TS"
+          probe "error-googlebot" "$GB" "$BASE/?__rung=error&cb=$TS"
+
+          echo "== rung: D1 quota error -> pressure flag -> ladder =="
+          probe "quota-googlebot" "$GB" "$BASE/?__rung=quota&cb=$TS"
+
+          echo "== pressure flag on: a cacheable page must skip D1 =="
+          # prime the cache with a real render first, then ask under pressure
+          curl -s -o /dev/null --max-time 40 -A "$MON" "$BASE/states?cb=$TS"
+          P=$(curl -sS -D /tmp/h2.txt -o /tmp/b2.html -w '%{http_code}' --max-time 40 -A "$MON" "$BASE/states?cb=$TS&x=1")
+          FB2=$(grep -i '^x-digipincode-fallback:' /tmp/h2.txt | tr -d '\r' | cut -d' ' -f2-)
+          echo "  [pressure] HTTP $P · fallback=${FB2:-none}"
+          [ "$P" = "200" ] && ok "pressure path answers 200" || bad "pressure path status $P"
+
+          echo "== clear the pressure flag the quota test raised =="
+          curl -s -o /dev/null --max-time 30 -A "$MON" "$BASE/?__rung=clear&cb=$TS"
+          C=$(curl -s -o /tmp/bc.html -w '%{http_code}' --max-time 40 -A "$MON" "$BASE/states?cb=$TS")
+          if grep -q 'id="dpc-fallback-banner"' /tmp/bc.html; then bad "pressure flag still on after clear (HTTP $C)"; else ok "pressure flag cleared, normal page back"; fi
+
+          echo "== the hook must NOT fire for an ordinary visitor =="
+          curl -s -o /tmp/b3.html --max-time 40 -A "$VIS" "$BASE/?__rung=shell&cb=$TS"
+          if grep -q 'id="dpc-fallback-banner"' /tmp/b3.html; then
+            bad "a non-monitor visitor triggered the fallback (hook too wide)"
+          else
+            ok "hook is limited to monitors and Googlebot"
+          fi
+
+          echo "== the three things that must survive =="
+          curl -s -o /tmp/live.html --max-time 40 -A "$GB" "$BASE/?cb=$TS"
+          for M in 'google-site-verification' '/api/collect' 'analytics.ahrefs.com'; do
+            grep -q "$M" /tmp/live.html && ok "live page keeps: $M" || bad "live page LOST: $M"
+          done
+
+          echo
+          if [ "$FAIL" -eq 0 ]; then echo "RESULT: every rung is 200 with content"; else echo "RESULT: $FAIL check(s) failed"; exit 1; fi

@@ -255,6 +255,122 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const CV = CACHE_VERSION; // stable across deploys — see CACHE_VERSION note above
   const cacheKey = () => new Request(`${url.origin}/${CV}${url.pathname}`, { method: 'GET' });
 
+
+  // =====================================================================
+  // PHASE 4 — NEVER GO DARK: the degradation ladder (9 Dec 2026)
+  // =====================================================================
+  // Order, best to worst. Every rung answers 200 with real content — the
+  // checklist rule is "never a 5xx", because a 503 on a quota block is what
+  // teaches Google to drop URLs.
+  //   1  static chunk        /search is answered from /data/search/*.json (page level)
+  //   2  edge cache          the exact URL, served from Cloudflare's cache
+  //   3  stale-if-error      the CDN header contract below (survives an origin error)
+  //   4  D1 fallback         one indexed primary-key read (page level, /search)
+  //   5  last-known-good     cached copy of the URL, else a built-in shell
+  // The banner is the honesty marker: a visitor (and a crawler) can see that the
+  // copy is saved, not live.
+  const BANNER_HTML =
+    '<div id="dpc-fallback-banner" role="status" style="font:14px/1.5 system-ui,sans-serif;'
+    + 'background:#fef3c7;color:#78350f;border-bottom:1px solid #fcd34d;padding:10px 16px;'
+    + 'text-align:center">Showing a saved copy — live data is briefly unavailable. '
+    + '<a href="" style="color:#92400e;font-weight:600">Reload</a></div>';
+  const withBanner = (html: string) =>
+    html.includes('</body>') ? html.replace('</body>', BANNER_HTML + '</body>') : BANNER_HTML + html;
+
+  // Pressure flag: set for 5 minutes the first time D1 reports a quota/limit
+  // error, so later requests serve the ladder instead of walking into the same
+  // wall. This is the "detect pressure before it is hit" half of 4.1 — the cron
+  // (d1-usage-check.yml) is the other half.
+  const PRESSURE_KEY = new Request(`${url.origin}/__dpc_pressure`, { method: 'GET' });
+  const markPressure = async () => {
+    try { await cache?.put(PRESSURE_KEY, new Response('1', { headers: { 'cache-control': 'max-age=300' } })); } catch {}
+  };
+  const underPressure = async () => {
+    try { return !!(cache && (await cache.match(PRESSURE_KEY))); } catch { return false; }
+  };
+
+  // Rung 5a — the saved copy of THIS url, with a banner. 200, never a 5xx.
+  const serveSaved = async (reason: string): Promise<Response | null> => {
+    if (!cache) return null;
+    try {
+      const hit = await cache.match(cacheKey());
+      if (!hit) return null;
+      const h = new Headers(hit.headers);
+      h.set('Content-Type', 'text/html; charset=utf-8');
+      h.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=86400, stale-if-error=86400');
+      h.set('X-Digipincode-Fallback', reason);
+      return new Response(withBanner(await hit.text()), { status: 200, headers: h });
+    } catch { return null; }
+  };
+
+  // Rung 5b — nothing cached: a real shell with working navigation, 200.
+  // noindex here is deliberate and narrow: this URL is not the content that was
+  // asked for, so it must never be indexed in place of the real page.
+  const SHELL = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="google-site-verification" content="GlkDu5ZL-CyyKjwPSj9d9X3Y2qsHUj_qAwRwxiLr7nI" />
+<meta name="google-site-verification" content="Y_eKs_NNxezM-xRutg7oqy5Ga7qwl1W_ZbIPLGmn3pI" />
+<title>Digipincode India — briefly busy</title>
+<meta name="robots" content="noindex, follow">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:720px;margin:0 auto;padding:0 20px 48px;color:#0f172a}
+.b{background:#fef3c7;color:#78350f;border-bottom:1px solid #fcd34d;padding:10px 16px;text-align:center;margin:0 -20px 32px}
+h1{font-size:1.6rem}a{color:#2563eb}</style></head><body>
+<div class="b" role="status">Showing a saved copy — live data is briefly unavailable. <a href="">Reload</a></div>
+<h1>Digipincode India</h1>
+<p>Our pincode directory is catching up on a burst of traffic. This page will be back in a moment.</p>
+<p>Everything below still works right now:</p>
+<ul>
+<li><a href="/">Home</a> — browse states, districts and pincodes</li>
+<li><a href="/states">All India states</a> — the full A–Z list</li>
+<li><a href="/search">Search</a> — pincode, village, district or tehsil</li>
+<li><a href="/digipin/">DIGIPIN tool</a> — find a DIGIPIN for any location</li>
+</ul>
+</body></html>`;
+  const serveShell = (reason: string) =>
+    new Response(SHELL, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Retry-After': '120',
+        'X-Digipincode-Fallback': reason,
+      },
+    });
+
+  // The whole ladder in one place, so the catch block and the forced-rung tests
+  // exercise the SAME code path.
+  const ladder = async (reason: string): Promise<Response> =>
+    (await serveSaved(`${reason}-cache`)) || serveShell(`${reason}-shell`);
+
+  const isQuotaError = (e: unknown) =>
+    /exceeded|quota|daily limit|too many (reads|requests)|D1_ERROR.*(limit|quota)/i.test(String((e as any)?.message || e));
+
+  // --- 4.4 forced-rung hook (test only) --------------------------------
+  // Only our own monitors and Googlebot may ask for a rung. Googlebot never
+  // sends this parameter, so production crawling is unaffected; the parameter
+  // changes only the requester's own response and is never cached.
+  const rungTest = (url.searchParams.get('__rung') || '').toLowerCase();
+  // Read-only rungs may be exercised as Googlebot too (4.5 wants that proof).
+  // The two STATE-CHANGING rungs (quota sets the pressure flag, clear unsets it)
+  // are limited to our own monitors, so a spoofed Googlebot UA cannot flip the
+  // site into fallback mode for five minutes.
+  const rungAllowed = !!rungTest && /skm-site-monitor|skm-network-audit|googlebot/i.test(_uaGeo);
+  const rungWriteAllowed = !!rungTest && /skm-site-monitor|skm-network-audit/i.test(_uaGeo);
+  if (rungAllowed) {
+    if (rungTest === 'quota' && rungWriteAllowed) { await markPressure(); return ladder('test-quota'); }
+    if (rungTest === 'clear' && rungWriteAllowed) { try { await cache?.delete(PRESSURE_KEY); } catch {} return new Response('pressure cleared', { status: 200, headers: { 'cache-control': 'no-store' } }); }
+    if (rungTest === 'error') return ladder('test-error');
+    if (rungTest === 'cache') return (await serveSaved('test-cache')) || serveShell('test-cache-miss');
+    if (rungTest === 'shell') return serveShell('test-shell');
+  }
+
+  // Pressure already on: do not walk into D1 again for a page we can serve
+  // from cache. This is what keeps a quota block from becoming an outage.
+  if (cacheable && (await underPressure())) {
+    const saved = await serveSaved('pressure-cache');
+    if (saved) return saved;
+  }
+
   if (cacheable && cache) {
     try {
       const hit = await cache.match(cacheKey());
@@ -295,39 +411,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
   try {
     res = await next();
   } catch (e) {
-    // 1. last-known-good for this exact URL
-    try {
-      if (cache) {
-        const cached = await cache.match(cacheKey());
-        if (cached) {
-          const h = new Headers(cached.headers);
-          h.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=86400, stale-if-error=86400');
-          h.set('X-Digipincode-Fallback', 'stale-cache');
-          return new Response(cached.body, { status: 200, headers: h });
-        }
-      }
-    } catch {
-      /* fall through to the 503 */
-    }
-
-    // 2. nothing cached: tell Google this is temporary, do not tell it to drop the page
-    const fallback = `<!doctype html><html lang="en"><head><meta charset="utf-8">`
-      + `<meta name="viewport" content="width=device-width, initial-scale=1">`
-      + `<meta name="google-site-verification" content="GlkDu5ZL-CyyKjwPSj9d9X3Y2qsHUj_qAwRwxiLr7nI" />`
-      + `<meta name="google-site-verification" content="Y_eKs_NNxezM-xRutg7oqy5Ga7qwl1W_ZbIPLGmn3pI" />`
-      + `<title>Digipincode — briefly busy</title>`
-      + `<meta name="robots" content="noindex, follow"></head><body style="font-family:system-ui;max-width:640px;margin:60px auto;padding:0 20px">`
-      + `<h1>Briefly busy</h1><p>Our data service is catching up. Refresh in a moment, or browse by state.</p>`
-      + `<p><a href="/">← Home</a> · <a href="/states">All states</a></p></body></html>`;
-    return new Response(fallback, {
-      status: 503,
-      headers: {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'no-store',
-        'Retry-After': '120',
-        'X-Digipincode-Fallback': 'busy-503',
-      },
-    });
+    // Phase 4: a failed or blocked query renders the saved page with a banner,
+    // never a 5xx. A quota error also raises the pressure flag so the next
+    // requests skip D1 entirely for five minutes.
+    if (isQuotaError(e)) await markPressure();
+    return ladder(isQuotaError(e) ? 'quota' : 'error');
   }
 
   if (cacheable && cache && res.status === 200 && (res.headers.get('content-type') || '').includes('text/html')) {
