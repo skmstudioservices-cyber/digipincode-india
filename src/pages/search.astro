@@ -1,58 +1,241 @@
 ---
-import Layout from '../layouts/Base.astro';
-// Search — SSR, queries D1; logs internal searches to seo-keywords-db (internal_search table)
+// /search — phase 2.5 + 2.6 of the D1 -> JSON migration.
+//
+// Before: three D1 queries, two of them `LIKE '%q%'` over villages (384,479 rows)
+// and pincodes (19,586 rows) — ≈404,000 rows read for ONE search, the single
+// largest read path on the site (docs/D1-READ-PATHS.md row 7).
+//
+// After: states, districts, tehsils and pincodes are answered from the JSON chunk
+// index in /data/search/ — ZERO D1 rows, one small file per search. Village-name
+// search falls back to ONE D1 query (searchVillages) because the name index would
+// cost ~15 MB; phase 3 turns that fallback into a single-digit row read.
+//
+// The index is built by ops/build-search-index.mjs from the committed chunks, so
+// the page reads static assets, never D1, for everything it can.
 export const prerender = false;
-import { searchAll } from '../lib/db';
+import Layout from '../layouts/Base.astro';
+import { searchVillages } from '../lib/db';
 
-const q = Astro.url.searchParams.get('q')?.trim() || '';
-let results = [];
-// Only query for 3+ chars - avoids full-scan cost on tiny inputs (D1 rows-read guard)
-if (q.length >= 3) results = await searchAll(Astro.locals.runtime.env.DB, q);
+const qRaw = Astro.url.searchParams.get('q')?.trim() || '';
+const q = qRaw.slice(0, 60);
+const norm = q.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-// Never let crawlers index search result pages (thin + D1 quota)
+type Hit = { title: string; sub: string; url: string; kind: string };
+let hits: Hit[] = [];
+let source: 'chunk' | 'chunk+d1' | 'd1' | 'none' = 'none';
+let note = '';
+
+// Static JSON, cached per isolate: same bytes for every visitor, never per-user.
+const g = globalThis as any;
+const assetCache: Map<string, any> = (g.__dpcAssetCache ||= new Map<string, any>());
+
+const env = (Astro.locals as any)?.runtime?.env || {};
+const origin = new URL(Astro.url).origin;
+
+async function loadJson(path: string): Promise<any | null> {
+  if (assetCache.has(path)) return assetCache.get(path);
+  let data: any = null;
+  try {
+    const url = new URL(path, origin).toString();
+    let res: Response | null = null;
+    // The Worker's own static-asset binding first; a same-origin fetch second.
+    if (env?.ASSETS?.fetch) {
+      try { res = await env.ASSETS.fetch(new Request(url)); } catch { res = null; }
+    }
+    if (!res || !res.ok) res = await fetch(url);
+    if (res && res.ok) data = await res.json();
+  } catch { data = null; }
+  if (data) assetCache.set(path, data);
+  return data;
+}
+
+const stateUrl = (s: string) => `/india-IN-state-${s}/`;
+const districtUrl = (s: string, d: string) => `/india-IN-state-${s}-district-${d}/`;
+const villagePrefix = (s: string, d: string, t: string) =>
+  `/india-IN-state-${s}-district-${d}-subdistrict-${t}-tehsil-${t}-village-`;
+const pincodeUrl = (s: string, d: string, p: string) =>
+  `/india-IN-state-${s}-district-${d}-pincode-${p}/`;
+const pretty = (slug: string) =>
+  slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
+const isDigits = norm.length > 0 && /^[0-9]+$/.test(norm);
+
+if (q && norm.length < 2) note = 'Type at least 2 characters — a pincode, a district, a tehsil or the start of a village name.';
+
+if (norm.length >= 2) {
+  if (isDigits) {
+    // ---- pincode: one shard, zero D1 ------------------------------------
+    const shard = await loadJson(`/data/search/p-${norm.slice(0, 2)}.json`);
+    if (shard?.rows) {
+      source = 'chunk';
+      for (const r of shard.rows) {
+        const [pin, office, distSlug, stateSlug, taluk] = r;
+        if (!String(pin).startsWith(norm)) continue;
+        hits.push({
+          kind: 'pincode',
+          title: `${pin}${office ? ` — ${office}` : ''}`,
+          sub: [taluk ? pretty(taluk) : '', pretty(distSlug), pretty(stateSlug)].filter(Boolean).join(', '),
+          url: pincodeUrl(stateSlug, distSlug, pin),
+        });
+      }
+      if (!hits.length) note = `No pincode starts with ${q}. Try the full 6 digits, or search a district or village name.`;
+    }
+  } else {
+    // ---- places: state / district / tehsil ------------------------------
+    const places = await loadJson(`/data/search/places-${norm.slice(0, 2)}.json`);
+    if (places?.rows) {
+      source = 'chunk';
+      const scored: Array<{ h: Hit; rank: number }> = [];
+      for (const [kind, name, url, label] of places.rows) {
+        const n = String(name).toLowerCase();
+        if (!n.includes(norm)) continue;
+        scored.push({
+          rank: n.startsWith(norm) ? 0 : 1,
+          h: { kind, title: name, sub: label, url },
+        });
+      }
+      scored.sort((a, b) => a.rank - b.rank || a.h.title.localeCompare(b.h.title));
+      hits.push(...scored.slice(0, 25).map((x) => x.h));
+    }
+
+    // ---- villages: chunk first, D1 only as the fallback (phase 2.6) -----
+    const meta = await loadJson('/data/search/index.json');
+    const depth = meta?.depth?.[norm.slice(0, 2)] || 2;
+    let vHits: Hit[] = [];
+    if (norm.length >= depth) {
+      const shard = await loadJson(`/data/search/v-${norm.slice(0, depth)}.json`);
+      if (shard?.rows) {
+        const scored: Array<{ r: any; rank: number }> = [];
+        for (const r of shard.rows) {
+          const n = String(r[0]).toLowerCase();
+          if (!n.includes(norm)) continue;
+          scored.push({ r, rank: n.startsWith(norm) ? 0 : 1 });
+        }
+        scored.sort((a, b) => a.rank - b.rank || String(a.r[0]).localeCompare(String(b.r[0])));
+        const picked = scored.slice(0, 25);
+        if (picked.length) {
+          // Resolve the tehsil URL prefixes the picked rows actually need —
+          // one small prefix shard, never the whole table.
+          const shardSize = meta?.prefixShardSize || 600;
+          const need = new Set(picked.map((x) => Math.floor(x.r[3] / shardSize)));
+          const tables = new Map<number, any>();
+          for (const n of need) {
+            const t = await loadJson(`/data/search/prefixes-${n}.json`);
+            if (t?.rows) tables.set(n, t);
+          }
+          for (const { r } of picked) {
+            const [name, slug, pin, pIdx] = r;
+            const n = Math.floor(pIdx / shardSize);
+            const t = tables.get(n);
+            if (!t) continue;
+            const entry = t.rows[pIdx - t.base];
+            if (!entry) continue;
+            const [urlPrefix, label] = entry;
+            vHits.push({
+              kind: 'village',
+              title: pin ? `${name} (${pin})` : name,
+              sub: label,
+              url: `${urlPrefix}${slug}${pin ? `-pincode-${pin}` : ''}/`,
+            });
+          }
+        }
+      }
+    } else if (meta?.depth?.[norm.slice(0, 2)]) {
+      note = `Type ${depth} characters or more to search village names starting with “${norm}”.`;
+    }
+
+    if (vHits.length) {
+      hits.push(...vHits);
+      source = 'chunk';
+    } else if (norm.length >= 3) {
+      // Fallback: the one query the index cannot answer. One D1 read path.
+      try {
+        const rows = await searchVillages(env.DB, norm, 25);
+        for (const v of rows as any[]) {
+          const url = v.s_slug && v.d_slug && v.sd_slug
+            ? `${villagePrefix(v.s_slug, v.d_slug, v.sd_slug)}${v.slug}${v.pincode ? `-pincode-${v.pincode}` : ''}/`
+            : `/village/${v.slug}`;
+          hits.push({
+            kind: 'village',
+            title: v.pincode ? `${v.name} (${v.pincode})` : v.name,
+            sub: [v.sd_name, v.district_name, v.state_name].filter(Boolean).join(', '),
+            url,
+          });
+        }
+        if (rows.length) source = hits.length > rows.length ? 'chunk+d1' : 'd1';
+      } catch {
+        note = note || 'Village-name search is temporarily unavailable. District, tehsil and pincode search is unaffected.';
+      }
+    }
+  }
+}
+
+hits = hits.slice(0, 50);
+
 Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
 Astro.response.headers.set('Cache-Control', 'public, max-age=1800');
 
-// Log every internal search — free keyword research (SEO intelligence loop)
-if (q.length >= 3) {
+// Log every internal search — free keyword research (SEO intelligence loop).
+// The index answers most searches without D1, so this INSERT is often the only
+// database work a search does.
+if (norm.length >= 3) {
   try {
-    const seo = (Astro.locals.runtime.env as any).SEO_DB;
+    const seo = (env as any).SEO_DB;
     if (seo?.prepare) {
       await seo
         .prepare('INSERT INTO internal_search (site, term, results) VALUES (?, ?, ?)')
-        .bind('digipincode', q.slice(0, 120), results.length)
+        .bind('digipincode', q.slice(0, 120), hits.length)
         .run();
     }
   } catch {
     /* logging must never break search */
   }
 }
+
+const groupLabel: Record<string, string> = {
+  state: 'State', district: 'District', tehsil: 'Tehsil', village: 'Village', pincode: 'Pincode',
+};
 ---
 <Layout title={q ? `Search: ${q}` : 'Search'}>
-  <h1>Search</h1>
-  <form action="/search" method="get">
-    <input type="search" name="q" value={q} />
+  <h1>Search pincodes, villages, districts and tehsils</h1>
+
+  <form action="/search" method="get" class="searchform">
+    <input type="search" name="q" value={q} placeholder="Pincode, village, district or tehsil" autocomplete="off" />
     <button type="submit">Search</button>
   </form>
 
   {q && (
     <>
-      {results.length > 0 && (
-        <ul>
-          {results.map(r => (
-            <li><a href={r.url}>{r.title}</a></li>
+      <p class="meta">
+        {hits.length > 0
+          ? `${hits.length} result${hits.length === 1 ? '' : 's'} for “${q}”`
+          : `No match for “${q}”.`}
+        {source === 'chunk' && ' · answered from the static index, no database query'}
+        {source === 'd1' && ' · village-name fallback'}
+        {source === 'chunk+d1' && ' · index + village-name fallback'}
+      </p>
+      {note && <p class="note">{note}</p>}
+
+      {hits.length > 0 && (
+        <ul class="results" id="results">
+          {hits.map((h) => (
+            <li data-kind={h.kind}>
+              <a href={h.url}>{h.title}</a>
+              <span class="kind">{groupLabel[h.kind] || h.kind}</span>
+              <p class="d">{h.sub}</p>
+            </li>
           ))}
         </ul>
       )}
-      {results.length === 0 && (
+
+      {hits.length === 0 && (
         <div>
-          <p>No exact match for “{q}”. Here are nearby and popular pages to explore:</p>
+          <p>Try a pincode (6 digits), a district name, a tehsil name, or the start of a village name.</p>
           <ul>
             <li><a href="/states">All states of India</a></li>
-            <li><a href="/pincode/110001">Pincode 110001 — Delhi</a></li>
-            <li><a href="/pincode/400001">Pincode 400001 — Mumbai</a></li>
-            <li><a href="/pincode/560001">Pincode 560001 — Bengaluru</a></li>
-            <li><a href="/pincode/700001">Pincode 700001 — Kolkata</a></li>
+            <li><a href="/india-IN-state-delhi-district-new-delhi-pincode-110001/">Pincode 110001 — Delhi</a></li>
+            <li><a href="/india-IN-state-maharashtra-district-mumbai-pincode-400001/">Pincode 400001 — Mumbai</a></li>
+            <li><a href="/india-IN-state-karnataka-district-bengaluru-urban-pincode-560001/">Pincode 560001 — Bengaluru</a></li>
             <li><a href="/digipin/">DIGIPIN — India Post digital address</a></li>
           </ul>
         </div>
@@ -60,3 +243,31 @@ if (q.length >= 3) {
     </>
   )}
 </Layout>
+
+<style>
+  .searchform { display: flex; gap: .5rem; margin: 1rem 0; }
+  .searchform input { flex: 1; min-height: 44px; padding: .6rem .75rem; font-size: 1rem; }
+  .searchform button { min-height: 44px; padding: 0 1.25rem; }
+  .meta { color: #555; font-size: .9rem; }
+  .note { background: #fff7e6; border-left: 3px solid #f0a500; padding: .5rem .75rem; }
+  .results { list-style: none; padding: 0; }
+  .results li { padding: .6rem 0; border-bottom: 1px solid #eee; }
+  .results .kind { font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: #777; margin-left: .5rem; }
+  .results .d { margin: .15rem 0 0; color: #555; font-size: .85rem; }
+</style>
+
+<script is:inline>
+  // Instant narrowing of the results already on the page — no request, no query.
+  (function () {
+    var box = document.querySelector('.searchform input[name="q"]');
+    var list = document.getElementById('results');
+    if (!box || !list) return;
+    var items = Array.prototype.slice.call(list.children);
+    box.addEventListener('input', function () {
+      var v = box.value.trim().toLowerCase();
+      items.forEach(function (li) {
+        li.style.display = !v || li.textContent.toLowerCase().indexOf(v) !== -1 ? '' : 'none';
+      });
+    });
+  })();
+</script>

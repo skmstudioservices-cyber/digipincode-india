@@ -150,6 +150,11 @@ jobs:
           set -euo pipefail
           node ops/verify-chunks.mjs "$V" "$P"
 
+      # Phase 2.5: the /search index is derived from the chunks, never from D1.
+      # Runs here so it can never drift from the data it describes.
+      - name: Build the /search index from the chunks
+        run: node ops/build-search-index.mjs .
+
       - name: Commit chunks
         run: |
           set -euo pipefail

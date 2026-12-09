@@ -262,3 +262,29 @@ export async function searchAll(db: DB, q: string) {
 
   return [...pincodes.results, ...villages.results, ...panchayats.results].slice(0, 50);
 }
+
+// ---------------------------------------------------------------------------
+// searchVillages — the D1 FALLBACK used by /search (phase 2.6).
+// The JSON chunk index in public/data/search answers states, districts, tehsils
+// and pincodes with ZERO D1 reads. Village names are the one query type the
+// index does not carry (384,479 names would cost ~15 MB and a several-hundred-KB
+// fetch per search), so they fall back to this single LIKE query. It is the
+// village query ONLY — searchAll's pincode and panchayat scans are dropped so
+// the fallback reads one table instead of three.
+// Phase 3 replaces this with an indexed, single-digit-row query.
+// ---------------------------------------------------------------------------
+export async function searchVillages(db: DB, q: string, limit = 25) {
+  const like = `%${q}%`;
+  const { results } = await withRetry(() =>
+    db.prepare(`
+    SELECT v.name, v.slug, v.pincode, sd.slug AS sd_slug, d.slug AS d_slug, s.slug AS s_slug,
+           d.name AS district_name, s.name AS state_name, sd.name AS sd_name
+    FROM villages v
+    LEFT JOIN sub_districts sd ON sd.id = v.sub_district_id
+    LEFT JOIN districts d ON d.id = sd.district_id
+    LEFT JOIN states s ON s.id = d.state_id
+    WHERE v.name LIKE ? LIMIT ?
+  `).bind(like, limit).all()
+  );
+  return results || [];
+}
