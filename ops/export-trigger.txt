@@ -1,1 +1,1 @@
-hand-run 2026-12-09T00:27Z — 00:10 UTC cron is 17 min late; exporting on the reset counter
+hand-run 2026-12-09T00:32Z — verifying the new guard output (expected: refuse, zero reads)
