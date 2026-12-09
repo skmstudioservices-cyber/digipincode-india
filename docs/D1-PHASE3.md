@@ -123,7 +123,30 @@ curl -s "https://digipincode.india-in.workers.dev/search?q=yorda" | grep -o "Yor
 
 ## Fallback rate (3.5)
 
-`source === 'd1'` is now reachable only through the missing-shard probe. The page
-already logs every internal search to `seo-keywords-db.internal_search`; the
-follow-up in phase 4 is to persist `source` alongside the term so the fallback rate
-is a query (`SELECT source, COUNT(*) … GROUP BY source`) rather than an assumption.
+`source === 'd1'` is now reachable only through the missing-shard probe.
+
+**Shipped 9 Dec 2026:** `/search` now persists the answering path in
+`seo-keywords-db.internal_search.source` — `chunk` (static index), `d1` (the
+`probePincode` fallback) or `none` (no result). One nullable column, added by
+`migrations/2026-12-09-internal-search-source.sql`; the insert keeps a 3-column
+fallback so a missing column can never stop search logging.
+
+```sql
+-- fallback rate, last 7 days
+SELECT count(*) AS searches,
+       sum(source = 'chunk') AS answered_static,
+       sum(source = 'd1')    AS answered_fallback,
+       sum(source = 'none')  AS no_result,
+       round(100.0 * sum(source = 'd1') / count(*), 2) AS fallback_rate_pct
+FROM internal_search
+WHERE site = 'digipincode' AND searched_at >= date('now', '-7 days');
+```
+
+Read it this way: **under 1% fallback = the shards are doing their job.** Over 5%
+means a shard is missing from the deploy and the D1 probe is carrying traffic —
+check `/data/search/p-<xx>.json` for the failing prefix before anything else.
+
+`.github/workflows/seo-db-migrate.yml` runs on a push that touches the SEO schema,
+applies the ALTER (tolerating "duplicate column"), asserts the column with
+`PRAGMA table_info` — which costs 0 rows read — and prints the rate query.
+

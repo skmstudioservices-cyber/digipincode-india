@@ -220,10 +220,21 @@ if (norm.length >= 3) {
   try {
     const seo = (env as any).SEO_DB;
     if (seo?.prepare) {
-      await seo
-        .prepare('INSERT INTO internal_search (site, term, results) VALUES (?, ?, ?)')
-        .bind('digipincode', q.slice(0, 120), hits.length)
-        .run();
+      // Phase 3.5: persist WHICH path answered, so the fallback rate is a query
+      // (`SELECT source, COUNT(*) … GROUP BY source`) and not an assumption.
+      // The 3-column insert stays as a fallback so logging can never break a
+      // search if the `source` column has not been applied yet.
+      try {
+        await seo
+          .prepare('INSERT INTO internal_search (site, term, results, source) VALUES (?, ?, ?, ?)')
+          .bind('digipincode', q.slice(0, 120), hits.length, source)
+          .run();
+      } catch {
+        await seo
+          .prepare('INSERT INTO internal_search (site, term, results) VALUES (?, ?, ?)')
+          .bind('digipincode', q.slice(0, 120), hits.length)
+          .run();
+      }
     }
   } catch {
     /* logging must never break search */

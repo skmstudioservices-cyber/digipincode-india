@@ -50,7 +50,11 @@ CREATE TABLE IF NOT EXISTS internal_search (
   site TEXT NOT NULL,
   term TEXT NOT NULL,
   results INTEGER,
-  searched_at TEXT DEFAULT (datetime('now'))
+  searched_at TEXT DEFAULT (datetime('now')),
+  -- phase 3.5: which path answered — chunk (static index) | d1 (fallback) | none.
+  -- Added to the live table by migrations/2026-12-09-internal-search-source.sql;
+  -- CREATE TABLE IF NOT EXISTS does not alter an existing table, hence both.
+  source TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_internal_search_term ON internal_search(site, term);
 
