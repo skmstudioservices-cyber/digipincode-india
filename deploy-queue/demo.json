@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-09T13:15:00Z",
-  "reason": "gold-quote-band-checker build published to builds/tools/"
+  "requested_at": "2026-12-09T13:20:00Z",
+  "reason": "gold-quote-band-checker v2: static tables for no-JS readers (Demo 04d54d8)"
 }
