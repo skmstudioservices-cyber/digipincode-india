@@ -5,3 +5,4 @@
 --- 2026-12-09 19:25 IST - post-deploy content gate (D1 read attribution, commit f382671).
 --- 2026-12-10 00:10 IST - health-mode content gate (phase 5 gate re-measure, no site change).
 --- 2026-12-10 00:12 IST - post-deploy content gate (bundle 7811ea3c, identical assets, no site change).
+phase 5.4 baseline verification · 2026-12-10 01:22 IST · docs/BOT-BLOCKLIST-BASELINE.md
