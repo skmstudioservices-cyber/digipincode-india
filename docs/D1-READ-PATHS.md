@@ -82,3 +82,36 @@ Consequences:
   minute on 10 Dec. Confirmed, not assumed.
 - `schema.sql` should be brought in line with the live index set in phase 3, so a
   fresh database is built with the same indexes the live one actually uses.
+
+## Verified attribution — 9 Dec 2026, 19:10 IST (phase 5 gate)
+
+Source: Cloudflare D1 Insights, `GET /accounts/{id}/d1/insights/queries`, window
+9 Dec 00:00–13:45 UTC. This replaces guesswork with the statement that actually
+read the rows.
+
+| database | rows read | top statement | runs | rows per run |
+|---|---|---|---|---|
+| pincode-india-db | 3,544,025 | `searchAll` villages scan — `WHERE v.name LIKE ? LIMIT 20` | 6 | 384,480 |
+| seo-keywords-db | 3,483,448 | `keywords` tier aggregates | 1 | 11,299 |
+| examstatus-db | 14,110 | — | — | — |
+| analytics-db | 35 | — | — | — |
+
+Total 7,041,618 = 140.8% of the 5,000,000/day cap.
+
+What it means:
+
+- 2,306,880 rows — 65% of `pincode-india-db` — came from **one** statement read
+  **six** times, 384,480 rows each: the whole `villages` table per run. Bisected by
+  window: 4 runs in 00:00–06:00 UTC, 2 runs in 06:00–06:45 UTC, **zero after
+  06:45 UTC** (the phase-3 deploy at 06:40 UTC). `searchAll` has no caller in `src/`
+  today; the statement survives only as dead code in `src/lib/db.ts`.
+- The rest of `pincode-india-db` was one-off: `d1-export-chunks` (389 keyset runs,
+  1,000 rows each) and the COUNT verification (409,110 rows).
+- `seo-keywords-db`'s 3.48M was the pre-fix `gsc-keyword-sync`; its top statement
+  after the fix reads 11,299 rows.
+
+So both daily burn sources are closed in code, and the 140.8% is the tail of
+statements that no longer run. The gate can only be measured on a fresh UTC day
+(00:00 UTC = 05:30 IST). `.github/workflows/d1-usage-check.yml` now prints the
+per-statement attribution and fails above 100,000 rows per run, so the next
+regression names itself.
