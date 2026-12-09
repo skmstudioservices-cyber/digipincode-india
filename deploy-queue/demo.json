@@ -1,9 +1,1 @@
-{
-  "repo": "Demo",
-  "project": "skm-lab",
-  "dir": ".",
-  "branch": "main",
-  "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-09T19:05:00Z",
-  "reason": "fd-rate-ladder tool build + design + 1 parked idea - Demo 44ad9d6"
-}
+{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev"}
