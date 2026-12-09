@@ -1,0 +1,77 @@
+name: Search Index Verify
+
+# Content-level check for /search after the phase 2.5 change.
+# A 200 is not proof: this asserts the actual names, the canonical flat URLs and
+# the "answered from the static index" marker on the rendered page, then checks
+# that the index counts still match the chunks.
+#
+# Trigger: push that touches ops/search-verify.txt (the GitHub app cannot press
+# "Run workflow"), or workflow_dispatch.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ops/search-verify.txt"
+
+concurrency:
+  group: search-verify
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: /search renders real results from the index
+        run: |
+          set -uo pipefail
+          B="https://digipincode.india-in.workers.dev"
+          UA="Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+          CB=$(date +%s)
+          FAIL=0
+          get() { curl -s --max-time 30 -A "$UA" "$B$1${1/\\?/?cb=$CB&}"; }
+
+          echo "== /search?q=110001"
+          H=$(curl -s --max-time 30 -A "$UA" "$B/search?q=110001&cb=$CB")
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -A "$UA" "$B/search?q=110001&cb=$CB")
+          echo "http=$CODE bytes=${#H}"
+          for m in "Baroda House" "/india-IN-state-delhi-district-new-delhi-pincode-110001/" "answered from the static index"; do
+            if echo "$H" | grep -qF "$m"; then echo "  OK   $m"; else echo "  MISS $m"; FAIL=1; fi
+          done
+          [ "$CODE" = "200" ] || FAIL=1
+
+          echo "== /search?q=ludhiana"
+          H2=$(curl -s --max-time 30 -A "$UA" "$B/search?q=ludhiana&cb=$CB")
+          for m in "Ludhiana" "/india-IN-state-punjab-district-ludhiana/" "District"; do
+            if echo "$H2" | grep -qF "$m"; then echo "  OK   $m"; else echo "  MISS $m"; FAIL=1; fi
+          done
+
+          echo "== /search?q=zzzzqqq (no match, must not 5xx)"
+          C3=$(curl -s -o /tmp/h3 -w '%{http_code}' --max-time 30 -A "$UA" "$B/search?q=zzzzqqq&cb=$CB")
+          echo "http=$C3"
+          [ "$C3" = "200" ] || FAIL=1
+          grep -qF "No match for" /tmp/h3 && echo "  OK   empty-state message" || { echo "  MISS empty-state message"; FAIL=1; }
+
+          echo "== index.json counts"
+          IDX=$(curl -s --max-time 30 -A "$UA" "$B/data/search/index.json?cb=$CB")
+          echo "$IDX" | grep -qF '"villages":384479' && echo "  OK   villages 384479" || { echo "  MISS village count"; FAIL=1; }
+          echo "$IDX" | grep -qF '"pincodes":19586' && echo "  OK   pincodes 19586" || { echo "  MISS pincode count"; FAIL=1; }
+
+          echo "== one village shard is fetchable"
+          C4=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -A "$UA" "$B/data/search/v-lu.json?cb=$CB")
+          echo "http=$C4"; [ "$C4" = "200" ] || FAIL=1
+
+          if [ "$FAIL" = "0" ]; then echo "RESULT: PASS"; else echo "RESULT: FAIL"; exit 1; fi
+
+      - name: The three things that must survive every deploy
+        run: |
+          set -uo pipefail
+          B="https://digipincode.india-in.workers.dev"
+          UA="Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+          H=$(curl -s --max-time 30 -A "$UA" "$B/?cb=$(date +%s)")
+          FAIL=0
+          echo "$H" | grep -q 'google-site-verification' && echo "OK   verification token" || { echo "MISS verification token"; FAIL=1; }
+          echo "$H" | grep -qiE 'beacon|/api/collect' && echo "OK   beacon script" || { echo "MISS beacon script"; FAIL=1; }
+          echo "$H" | grep -qiE 'monetag|zone' && echo "OK   ad tags" || { echo "MISS ad tags"; FAIL=1; }
+          [ "$FAIL" = "0" ] || exit 1
