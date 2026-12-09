@@ -173,3 +173,46 @@ Still open (durable fix, needs an owner go because it is DDL on a large table):
 a unique index on the `keywords` conflict target would cut each upsert from ~500
 rows read to ~1 and drop the sync from ~3.5M to ~7k rows a day. That is phase 3
 territory, not phase 2, and it must be budgeted against the 100k/day write cap.
+
+## Corrected site-demand baseline — 9 Dec 2026, 08:20 IST
+
+The 8 Dec note used "the live site read 1.17M on 8 Dec" as its demand figure. That
+number overstates page traffic: 846,894 of 8 Dec's 1,168,768 reads were the two
+hand-run `COUNT(*)` baselines (08:00 UTC 437,645 and 14:00 UTC 409,249), not requests.
+
+| Day | Total rows read (`pincode-india-db`) | Hand-run baseline spikes | Real site demand |
+|---|---|---|---|
+| 6 Dec | 947,220 | 424,167 (04:00) + 163,918 (08:00) | ~359,000 |
+| 7 Dec | 974,581 | 430,615 (04:00) + 170,562 (18:00) | ~373,000 |
+| 8 Dec | 1,168,768 | 437,645 (08:00) + 409,249 (14:00) | ~322,000 |
+
+The site's own demand is therefore **~320k–375k rows/day**, not 1.17M. Use this figure
+in any future budget decision; the 1.17M number must not be reused.
+
+### Why the export still waits for the 10 Dec window
+
+Measured 9 Dec 2026, 02:32 UTC, account-wide split:
+
+| Database | Rows read today |
+|---|---|
+| `seo-keywords-db` | 3,483,257 |
+| `pincode-india-db` | 203 |
+| third DB | 3,706 |
+| **account total** | **3,487,166 of 5,000,000 (69.7%)** |
+
+The full export costs ~818k (404k `COUNT(*)` baseline + 409k paged read). Running it
+now would put the day at 4,305,386 (86.1%) with 694,614 left for 21.5 more hours of
+site traffic plus ~135k from the other two databases — a 1.6× margin on a hard
+account-wide cap. Not taken: the 00:10 UTC run on 10 Dec starts from a near-empty
+counter (16% of the cap) because the GSC sync is paused that day by
+`ops/gsc-sync-pause.txt`. The flat 40% guard stays as it is; a guard that only passes
+on a fresh day is the correct design, and loosening it to a headroom rule would let
+the export run at 86% on any normal day.
+
+### Side observation for phase 4
+
+Site reads collapsed after the phase-1 edge-cache work: 8 Dec 16:00–23:59 averaged
+10.7k rows/hour (85,592 over 8 hours) and 9 Dec 00:00–02:30 read 203 rows in total,
+against a ~21k/hour baseline earlier on 8 Dec. Confirm in phase 4 that Googlebot is
+still being served a 200 with content at that cache hit rate — a cache that serves
+crawlers stale forever would hide a real regression.
