@@ -12,13 +12,20 @@ on:
       - "seo/gsc-sync-*.sql"
 
 jobs:
-  # One-day, self-expiring pause. Reason (9 Dec 2026): this sync reads ~3.5M rows
-  # of the ACCOUNT-WIDE 5M/day D1 read cap (each upsert scans ~500 rows because the
-  # keywords conflict target has no usable index), which starves the read-only
-  # chunk export scheduled at 00:10 UTC. Pausing for one day lets the export run
+  # One-day, self-expiring pause. Reason (9 Dec 2026): this sync read ~3.5M rows
+  # of the ACCOUNT-WIDE 5M/day D1 read cap, which starved the read-only chunk
+  # export scheduled at 00:10 UTC. Pausing for one day lets the export run
   # against a near-empty counter. The pause expires on its own: it only applies
   # when the date on line 1 of ops/gsc-sync-pause.txt equals today's UTC date, so
   # the sync resumes by itself the next day and there is nothing to clean up.
+  #
+  # CORRECTED 9 Dec 2026, 17:30 IST: the cause was NOT a missing index. PRAGMA
+  # index_list('keywords') shows sqlite_autoindex_keywords_1 UNIQUE(site, keyword)
+  # already on the live table. The cause was the generated SQL wrapping the key
+  # in lower(trim(keyword)), which no B-tree can seek on, so every statement
+  # fell back to site=? and read a whole site's rows. The Apply step below now
+  # rewrites that predicate to plain equality before running and fails if any
+  # survives. No DDL, no new index.
   pause-check:
     runs-on: ubuntu-latest
     outputs:
@@ -75,9 +82,26 @@ jobs:
       - name: Apply upserts in chunks
         run: |
           python3 - "${{ steps.sql.outputs.file }}" <<'PY'
-          import subprocess, sys
+          import json, re, subprocess, sys
           path = sys.argv[1]
           raw = open(path, encoding="utf-8").read()
+
+          # ---- sargable rewrite (9 Dec 2026) --------------------------------
+          # Plans measured on seo-keywords-db, both matching the same row:
+          #   ... WHERE site='x' AND lower(trim(keyword))=lower('y')
+          #     -> SEARCH keywords USING COVERING INDEX idx_keywords_site_kw (site=?)
+          #   ... WHERE site='x' AND keyword='y'
+          #     -> SEARCH keywords USING COVERING INDEX sqlite_autoindex_keywords_1
+          #        (site=? AND keyword=?)
+          # So the literal stays exactly as generated; only the wrapper goes.
+          NON_SARG = re.compile(r"lower\(trim\(keyword\)\)\s*=\s*lower\(\s*('(?:[^']|'')*')\s*\)", re.I)
+          raw, n = NON_SARG.subn(lambda m: "keyword=" + m.group(1), raw)
+          left = len(re.findall(r"lower\(trim\(keyword\)\)", raw, re.I))
+          print(f"predicates_rewritten={n} non_sargable_left={left}")
+          if left:
+              print("::error::a non-sargable keyword predicate survived the rewrite - refusing to run")
+              sys.exit(1)
+
           stmts = []
           for block in raw.split(";\n"):
               b = "\n".join(l for l in block.splitlines() if not l.strip().startswith("--")).strip()
@@ -86,16 +110,36 @@ jobs:
           CH = 300
           chunks = [stmts[i:i+CH] for i in range(0, len(stmts), CH)]
           print(f"statements={len(stmts)} chunks={len(chunks)}")
+
+          # Read budget: the rewritten sync costs 1-2 rows per statement, so
+          # ~7k statements land near 10k rows. 250k is a hard ceiling that a
+          # silent regression to a site scan would blow straight through.
+          READ_BUDGET = 250_000
+          total_read = 0
           for i, ch in enumerate(chunks, 1):
               f = f"/tmp/chunk_{i}.sql"
               open(f, "w", encoding="utf-8").write(";\n".join(ch) + ";\n")
               r = subprocess.run(["npx","--yes","wrangler","d1","execute","seo-keywords-db",
-                                  "--remote","--file",f], capture_output=True, text=True)
-              print(f"chunk {i}/{len(chunks)} rc={r.returncode}")
-              print((r.stdout or "")[-400:])
+                                  "--remote","--file",f,"--json"], capture_output=True, text=True)
               if r.returncode != 0:
+                  print(f"chunk {i}/{len(chunks)} rc={r.returncode}")
+                  print((r.stdout or "")[-400:])
                   print((r.stderr or "")[-1200:])
                   sys.exit(1)
+              chunk_read = 0
+              try:
+                  data = json.loads((r.stdout or "")[max(0, (r.stdout or "").find("[")):])
+                  for d in data:
+                      chunk_read += int(((d.get("meta") or {}).get("rows_read") or 0))
+              except Exception as e:
+                  print(f"chunk {i}/{len(chunks)} rows_read unparsed ({e.__class__.__name__})")
+              total_read += chunk_read
+              print(f"chunk {i}/{len(chunks)} rc=0 rows_read={chunk_read} total={total_read}")
+
+          print(f"TOTAL rows_read={total_read} budget={READ_BUDGET}")
+          if total_read > READ_BUDGET:
+              print("::error::rows_read over budget - the sync is scanning a site again")
+              sys.exit(1)
           PY
 
       - name: Verify (tier counts + top T1 sites)
