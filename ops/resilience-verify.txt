@@ -1,3 +1,1 @@
-# Push to this file to run the Resilience Gate (phase 1 rungs).
-# The GitHub app cannot press "Run workflow"; this file is the hand-run trigger.
-run: 2026-12-08T22:31:31Z  # post-deploy check of 489d4a7 (chunks exporter hardening, 9 Dec 04:05 IST)
+2026-12-09T06:40:47Z phase3 verify
