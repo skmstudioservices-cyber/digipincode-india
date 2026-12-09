@@ -32,6 +32,9 @@ jobs:
           FAIL=0
           get() { curl -s --max-time 30 -A "$UA" "$B$1${1/\\?/?cb=$CB&}"; }
 
+          echo "== asset probe (temporary)"
+          curl -s --max-time 30 -A "$UA" "$B/api/asset-probe?cb=$CB"; echo
+
           echo "== /search?q=110001"
           H=$(curl -s --max-time 30 -A "$UA" "$B/search?q=110001&cb=$CB")
           CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -A "$UA" "$B/search?q=110001&cb=$CB")
