@@ -64,7 +64,7 @@ jobs:
 
           if [ "$FAIL" = "0" ]; then echo "RESULT: PASS"; else echo "RESULT: FAIL"; exit 1; fi
 
-      - name: The three things that must survive every deploy
+      - name: The tags that must survive every deploy
         run: |
           set -uo pipefail
           B="https://digipincode.india-in.workers.dev"
@@ -73,5 +73,9 @@ jobs:
           FAIL=0
           echo "$H" | grep -q 'google-site-verification' && echo "OK   verification token" || { echo "MISS verification token"; FAIL=1; }
           echo "$H" | grep -qiE 'beacon|/api/collect' && echo "OK   beacon script" || { echo "MISS beacon script"; FAIL=1; }
-          echo "$H" | grep -qiE 'monetag|zone' && echo "OK   ad tags" || { echo "MISS ad tags"; FAIL=1; }
+          echo "$H" | grep -q 'googletagmanager.com/gtag/js' && echo "OK   GA4 tag" || { echo "MISS GA4 tag"; FAIL=1; }
+          echo "$H" | grep -q 'analytics.ahrefs.com' && echo "OK   Ahrefs analytics" || { echo "MISS Ahrefs analytics"; FAIL=1; }
+          # digipincode carries no ad network tag today (no Monetag zone on this
+          # site as of 9 Dec 2026). The ad-tag slot is the beacon + GA4 above;
+          # if an ad zone is ever added, assert it here as well.
           [ "$FAIL" = "0" ] || exit 1
