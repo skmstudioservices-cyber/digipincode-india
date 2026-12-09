@@ -1,2 +1,1 @@
-phase 2 export trigger
-requested 2026-12-08 21:12 IST by cron agent (quota probe before the weekly 00:10 UTC run)
+hand-run 2026-12-09T00:27Z — 00:10 UTC cron is 17 min late; exporting on the reset counter
