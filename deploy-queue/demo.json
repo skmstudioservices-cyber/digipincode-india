@@ -1,1 +1,7 @@
-{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev","requested_at":"2026-12-09T06:40:00Z","reason":"ideas library - 3 new parked records"}
+{
+  "repo": "Demo",
+  "project": "skm-lab",
+  "dir": ".",
+  "branch": "main",
+  "verify_url": "https://skm-lab.pages.dev"
+}
