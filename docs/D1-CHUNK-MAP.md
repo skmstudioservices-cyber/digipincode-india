@@ -151,3 +151,25 @@ Two ways out, neither of them inside phase 2:
 Instrumentation shipped with this note: the guard step now prints the per-database
 rows-read split for the day, so the next refusal names its cause in one line of log
 instead of a 40-minute forensic detour.
+
+## Unblock shipped — 9 Dec 2026, 07:10 IST (phase 2.3, third run)
+
+The 00:10 UTC window has been refused three times (8 Dec, 9 Dec 00:26, 9 Dec 05:40)
+for the same measured cause: `seo-keywords-db` spends ~3.5M of the account-wide
+5M/day read cap inside the 00:00 UTC hour, before this export reads anything.
+
+Took the plan's own option 2 — skip the sync for one day — but without depending on
+an external job's push timing:
+
+| Change | File | Effect |
+|---|---|---|
+| Self-expiring pause guard | `.github/workflows/gsc-keyword-sync.yml` (new `pause-check` job; `sync` needs it) | sync exits with a warning when line 1 of the pause file equals today's UTC date |
+| Pause date | `ops/gsc-sync-pause.txt` = `2026-12-10` | applies on 10 Dec 2026 UTC only, then resumes by itself — nothing to clean up |
+
+Budget on 10 Dec 2026 UTC: export ≈ 813k of 5M (16%) instead of 813k on top of 3.5M.
+The sync is idempotent and catches up on 11 Dec.
+
+Still open (durable fix, needs an owner go because it is DDL on a large table):
+a unique index on the `keywords` conflict target would cut each upsert from ~500
+rows read to ~1 and drop the sync from ~3.5M to ~7k rows a day. That is phase 3
+territory, not phase 2, and it must be budgeted against the 100k/day write cap.
