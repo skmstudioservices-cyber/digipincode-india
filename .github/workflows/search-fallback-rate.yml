@@ -1,0 +1,91 @@
+name: Search fallback rate (phase 3.5)
+
+# Phase 3.5 — make the fallback rate a measured number, not an assumption.
+#
+# /search now records WHICH path answered each search in
+# seo-keywords-db.internal_search.source:
+#   chunk = static JSON index (zero D1 rows read)
+#   d1    = the one indexed fallback query (probePincode, PK + LIMIT 1)
+#   none  = no result
+#   NULL  = row written before the column existed, or the 3-column fallback insert
+#
+# This job reads that distribution once a day and publishes it on the run page.
+# It is a READ ONLY query: no DDL, no write, no drop.
+#
+# Cost: one scan of a small table (a few hundred rows), once a day — well inside
+# the 5M rows/day free-tier read cap.
+#
+# Trigger: daily at 01:20 UTC (06:50 IST), 80 minutes after the 00:00 UTC reset
+# of the D1 read quota, plus workflow_dispatch and a push that touches this file.
+
+on:
+  schedule:
+    - cron: '20 1 * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/search-fallback-rate.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: search-fallback-rate
+  cancel-in-progress: true
+
+jobs:
+  rate:
+    runs-on: ubuntu-latest
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      SEO_DB_ID: b3d0300d-7362-489e-91e9-d2dfece64b63
+    steps:
+      - name: Fallback rate from internal_search (read only)
+        run: |
+          set -uo pipefail
+          SQL="SELECT count(*) AS searches, sum(source='chunk') AS answered_static, sum(source='d1') AS answered_fallback, sum(source='none') AS no_result, sum(source IS NULL) AS unlabelled, round(100.0*sum(source='d1')/count(*),2) AS fallback_rate_pct, round(100.0*sum(source='chunk')/count(*),2) AS static_rate_pct FROM internal_search WHERE site='digipincode'"
+
+          BODY=$(jq -n --arg sql "$SQL" '{sql:$sql}')
+          OUT=$(curl -sS --max-time 60 -X POST \
+            "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/d1/database/${SEO_DB_ID}/query" \
+            -H "Authorization: Bearer ${CF_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data "$BODY")
+
+          OK=$(echo "$OUT" | jq -r '.success // false')
+          if [ "$OK" != "true" ]; then
+            ERR=$(echo "$OUT" | jq -r '[.errors[]? | "\(.code): \(.message)"] | join(" | ")')
+            echo "QUERY REFUSED — $ERR"
+            if echo "$ERR" | grep -q "^7500:"; then
+              # Account-level daily row-read cap. Nothing is broken; the measurement
+              # simply has to wait for the 00:00 UTC reset. The scheduled run picks it up.
+              echo "RESULT: DEFERRED (D1 daily row-read cap exhausted; retrying on the next scheduled run)"
+              exit 0
+            fi
+            exit 1
+          fi
+
+          ROW=$(echo "$OUT" | jq -c '.result[0].results[0] // {}')
+          echo "$ROW" | jq .
+          {
+            echo "### digipincode internal search — answering path"
+            echo ""
+            echo "| metric | value |"
+            echo "|---|---|"
+            echo "$ROW" | jq -r 'to_entries[] | "| \(.key) | \(.value) |"'
+            echo ""
+            echo "Fallback = searches answered by the D1 fallback query (should stay near 0)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          N=$(echo "$ROW" | jq -r '.searches // 0')
+          if [ "$N" -lt 20 ]; then
+            echo "RESULT: PASS (sample too small to judge — $N searches logged; the rate becomes meaningful from ~20)"
+            exit 0
+          fi
+
+          RATE=$(echo "$ROW" | jq -r '.fallback_rate_pct // 0')
+          echo "fallback_rate_pct=$RATE over $N searches"
+          awk -v r="$RATE" 'BEGIN { exit (r > 5) ? 1 : 0 }' \
+            && echo "RESULT: PASS — chunks are doing the job (fallback under 5%)" \
+            || { echo "RESULT: FAIL — fallback rate ${RATE}% over ${N} searches"; exit 1; }

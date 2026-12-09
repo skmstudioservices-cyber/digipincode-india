@@ -150,3 +150,21 @@ check `/data/search/p-<xx>.json` for the failing prefix before anything else.
 applies the ALTER (tolerating "duplicate column"), asserts the column with
 `PRAGMA table_info` — which costs 0 rows read — and prints the rate query.
 
+
+### 3.5 — the rate is now measured daily, not asserted
+
+`.github/workflows/search-fallback-rate.yml` runs the query above once a day at
+01:20 UTC (06:50 IST — 80 minutes after the free-tier read quota resets at 00:00
+UTC), publishes the distribution on the run page, and fails only when the
+fallback rate is over 5% on a sample of at least 20 searches.
+
+- Refused with error 7500 (daily row-read cap) → the job prints `DEFERRED` and
+  exits 0, so a quota day never looks like a regression; the next scheduled run
+  measures it.
+- `unlabelled` counts rows written before the column existed or by the
+  three-column fallback insert. A non-zero, growing `unlabelled` means the
+  four-column insert is not reaching the table.
+- Read-only: one SELECT over a small table, no DDL, no write, no drop.
+
+Measured 9 Dec 2026: **deferred** — the account hit its 5M/day row-read cap
+before 06:30 UTC, so no row read was possible on the day the column shipped.
