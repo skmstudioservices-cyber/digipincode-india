@@ -111,3 +111,43 @@ that held villages, so a tehsil with zero village rows had no file and its URL w
 have fallen back to D1 — the exact read phase 2.6 exists to remove. It now writes one
 chunk per `sub_districts` row (4,203 files), `count: 0` where empty. The self-test
 covers that case.
+
+## Blocked — 9 Dec 2026, 05:56 IST (phase 2.3, second attempt)
+
+Both export attempts in the 00:10 UTC window were refused by the 40% guard. The
+guard is correct; the cause is measured and it is not this site.
+
+| Time (UTC) | Event | Account rows read today |
+|---|---|---|
+| 00:26:20 | hand-run trigger → guard aborts in 18s ([run 48196011078](https://github.com/skmstudioservices-cyber/digipincode-india/actions/runs/48196011078)) | 3,486,425 of 5,000,000 (69.7%) |
+| 00:26 | same hour, split by database (GraphQL `datetimeHour`) | `seo-keywords-db` 3,483,257 · `pincode-india-db` 201 · third DB 2,967 |
+
+So 3.48M rows were spent inside the **00:00 UTC hour**, by `seo-keywords-db`, before
+this export had read anything. That is the daily GSC Keyword Sync
+(`.github/workflows/gsc-keyword-sync.yml`), which applies a ~6,900-statement upsert
+file in 300-statement wrangler batches; each upsert on `keywords` reads on the order
+of 500 rows, so one sync run ≈ 3.5M rows — the same figure it read on 8 Dec
+(3,528,336). The 5M cap is account-wide, so that one job permanently consumes ~70%
+of the day before anything else runs.
+
+Arithmetic for this export: 3.49M (already spent) + 0.81M (404k COUNT baseline +
+409k paged export) = 4.30M (86%), leaving 0.70M for the live site, which read
+1.17M on 8 Dec. Running it would take the site dark by the afternoon, so the export
+stays refused. **The 00:10 schedule cannot succeed on any day while the GSC sync
+runs at 00:02.** Moving the export earlier does not help — the export takes ~6 min
+and the totals add up the same way.
+
+Two ways out, neither of them inside phase 2:
+
+1. **Cut the GSC sync's read cost** (durable). Its upserts scan because the conflict
+   target on `keywords` has no usable index. Adding one is DDL on a large table —
+   it writes ~1 row per table row, so it has to be budgeted across days
+   (see the DDL rule in Cloudflare Free-Tier Ops), and it must be measured, not
+   assumed.
+2. **Skip the GSC sync for one day** (cheap, reversible). No `seo/gsc-sync-*.sql`
+   push that day → the export runs at 00:10 against a near-empty counter and needs
+   only 813k of 5M. The sync is idempotent and catches up the next day.
+
+Instrumentation shipped with this note: the guard step now prints the per-database
+rows-read split for the day, so the next refusal names its cause in one line of log
+instead of a 40-minute forensic detour.

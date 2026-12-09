@@ -50,11 +50,21 @@ jobs:
         run: |
           set -euo pipefail
           D=$(date -u +%F)
+          GQ() {
+            jq -n --arg q "$1" '{query:$q}' \
+              | curl -s -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" --data @- https://api.cloudflare.com/client/v4/graphql
+          }
           Q=$(printf 'query { viewer { accounts(filter: {accountTag: "%s"}) { d1AnalyticsAdaptiveGroups(limit: 50, filter: {date_geq: "%s", date_leq: "%s"}) { sum { rowsRead } } } } }' "$CF_ACC" "$D" "$D")
-          USED=$(jq -n --arg q "$Q" '{query:$q}' \
-            | curl -s -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" --data @- https://api.cloudflare.com/client/v4/graphql \
-            | jq '[.data.viewer.accounts[0].d1AnalyticsAdaptiveGroups[]?.sum.rowsRead] | add // 0')
+          USED=$(GQ "$Q" | jq '[.data.viewer.accounts[0].d1AnalyticsAdaptiveGroups[]?.sum.rowsRead] | add // 0')
           echo "account rows read today: $USED of 5,000,000"
+          # Per-database split. The cap is shared, so the guard usually trips
+          # because ANOTHER database spent it: on 9 Dec 2026 seo-keywords-db read
+          # 3,483,257 rows inside the 00:00 UTC hour (the GSC keyword sync), 70%
+          # of the whole day before this export had started. Printing the split
+          # makes the cause one line of log instead of a forensic detour.
+          QD=$(printf 'query { viewer { accounts(filter: {accountTag: "%s"}) { d1AnalyticsAdaptiveGroups(limit: 100, filter: {date_geq: "%s", date_leq: "%s"}) { sum { rowsRead } dimensions { databaseId } } } } }' "$CF_ACC" "$D" "$D")
+          GQ "$QD" | jq -r '.data.viewer.accounts[0].d1AnalyticsAdaptiveGroups[]? | "\(.sum.rowsRead)\t\(.dimensions.databaseId)"' \
+            | sort -nr | while IFS=$'\t' read -r n id; do echo "  rows read today: $n  db $id"; done
           echo "USED=$USED" >> "$GITHUB_ENV"
           if [ "$USED" -gt 2000000 ]; then
             echo "::error::account is past 40% of the daily D1 read cap — export skipped, nothing was changed"
