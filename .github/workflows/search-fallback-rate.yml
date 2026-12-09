@@ -12,10 +12,13 @@ name: Search fallback rate (phase 3.5)
 #
 # COST — rewritten 9 Dec 2026, 16:20 IST.
 # The first version ran three unbounded `GROUP BY` aggregates over the whole
-# internal_search table. Each one read every row (~870k), so one run cost
-# ~3.5M rows read — 70% of the free-tier 5M rows/day cap, spent on a number
-# that barely moves. On 9 Dec the account crossed the cap and D1 went dark
-# for the rest of the UTC day.
+# internal_search table. Measured live on 9 Dec, internal_search holds only
+# ~1.7k rows (max(id) = 1715), so this job was never the big reader — the first
+# note that blamed it for the 3.5M rows/day burn was wrong. The real burn is the
+# GSC keyword sync upserting into `keywords` (see gsc-keyword-sync.yml).
+#
+# The rewrite still stands as hygiene, not as a fix for the cap: the unbounded
+# form reads the whole table every run, so the cost grows with the log forever.
 #
 # This version bounds every query to a rowid range — the last WINDOW rows by
 # primary key. `id > $FLOOR` is a rowid range, and the `+site` unary operator
@@ -24,7 +27,8 @@ name: Search fallback rate (phase 3.5)
 #   SEARCH internal_search USING INTEGER PRIMARY KEY (rowid>?)
 # Cost per run: WINDOW rows for the distribution, WINDOW for the per-day
 # labels, WINDOW for the last-5-rows query, plus one row for max(id).
-# At WINDOW=50000 that is ~150k rows = 3% of the daily cap.
+# At WINDOW=50000 that is a ceiling of ~150k rows = 3% of the daily cap, and
+# today it is far less because the table is smaller than the window.
 #
 # The trade: the headline rate is now a ROLLING WINDOW over the last 50,000
 # searches, not all time. That is the better number anyway — the all-time
