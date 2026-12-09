@@ -15,13 +15,25 @@ jobs:
           CF_ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set +e
-          FROM=$(date -u -d '1 day ago' +%F)
-          TO=$(date -u +%F)
-          echo "window: $FROM .. $TO  (free-tier limit: 5,000,000 rows read/day)"
-          Q=$(printf 'query { viewer { accounts(filter: {accountTag: "%s"}) { d1AnalyticsAdaptiveGroups(limit: 20, filter: {date_geq: "%s", date_leq: "%s"}, orderBy: [sum_rowsRead_DESC]) { dimensions { databaseId } sum { rowsRead rowsWritten } } } } }' "$CF_ACC" "$FROM" "$TO")
-          jq -n --arg q "$Q" '{query:$q}' \
-            | curl -s -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" --data @- https://api.cloudflare.com/client/v4/graphql \
-            > /tmp/d1.json
+          # 9 Dec 2026 fix: this step used to filter date_geq = yesterday .. date_leq = today,
+          # so the "24h" number was really TWO days summed, and the phase-5 gate inherited a
+          # burnt day for 24h after it ended. One date per query now: the gate reads the last
+          # COMPLETE UTC day (a partial day at 02:00 UTC proves nothing), and today-so-far is
+          # printed beside it for context only.
+          TODAY=$(date -u +%F)
+          YDAY=$(date -u -d '1 day ago' +%F)
+          run_day() {
+            Q=$(printf 'query { viewer { accounts(filter: {accountTag: "%s"}) { d1AnalyticsAdaptiveGroups(limit: 20, filter: {date_geq: "%s", date_leq: "%s"}, orderBy: [sum_rowsRead_DESC]) { dimensions { databaseId } sum { rowsRead rowsWritten } } } } }' "$CF_ACC" "$1" "$1")
+            jq -n --arg q "$Q" '{query:$q}' \
+              | curl -s -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" --data @- https://api.cloudflare.com/client/v4/graphql \
+              > "$2"
+          }
+          echo "gate day: $YDAY (last complete UTC day) · context: $TODAY so far · free-tier limit: 5,000,000 rows read/day"
+          run_day "$YDAY" /tmp/d1-yday.json
+          run_day "$TODAY" /tmp/d1.json
+          echo "gate day ($YDAY):"
+          jq -c '{errors: .errors, rows: [.data.viewer.accounts[0].d1AnalyticsAdaptiveGroups[]? | {db: .dimensions.databaseId, read: .sum.rowsRead, written: .sum.rowsWritten}]}' /tmp/d1-yday.json
+          echo "context ($TODAY, partial day):"
           jq -c '{errors: .errors, rows: [.data.viewer.accounts[0].d1AnalyticsAdaptiveGroups[]? | {db: .dimensions.databaseId, read: .sum.rowsRead, written: .sum.rowsWritten}]}' /tmp/d1.json
 
       - name: Alert percentage of the 5,000,000/day read cap (phase 4.1)
@@ -29,16 +41,21 @@ jobs:
           set -uo pipefail
           CAP=5000000
           # pincode-india-db is the only D1 the public site reads.
-          READ=$(jq -r '[.data.viewer.accounts[0].d1AnalyticsAdaptiveGroups[]?.sum.rowsRead] | add // 0' /tmp/d1.json)
+          # Gate = the last complete UTC day (see the window note in the step above).
+          DAY=$(date -u -d '1 day ago' +%F)
+          READ=$(jq -r '[.data.viewer.accounts[0].d1AnalyticsAdaptiveGroups[]?.sum.rowsRead] | add // 0' /tmp/d1-yday.json)
           READ=${READ:-0}
+          TODAYREAD=$(jq -r '[.data.viewer.accounts[0].d1AnalyticsAdaptiveGroups[]?.sum.rowsRead] | add // 0' /tmp/d1.json)
+          TODAYREAD=${TODAYREAD:-0}
           PCT=$(awk -v r="$READ" -v c="$CAP" 'BEGIN{printf "%.1f", (r/c)*100}')
-          echo "rows read (24h): $READ of $CAP = ${PCT}%"
+          echo "rows read on $DAY (gate day): $READ of $CAP = ${PCT}%"
+          echo "rows read on $(date -u +%F) so far (context): $TODAYREAD"
           {
             echo "## D1 read pressure"
             echo ""
-            echo "| rows read 24h | cap | used |"
-            echo "|---|---|---|"
-            echo "| $READ | $CAP | ${PCT}% |"
+            echo "| gate day (UTC) | rows read | cap | used | today so far |"
+            echo "|---|---|---|---|---|"
+            echo "| $DAY | $READ | $CAP | ${PCT}% | $TODAYREAD |"
           } >> "$GITHUB_STEP_SUMMARY"
           if awk -v p="$PCT" 'BEGIN{exit !(p>=85)}'; then
             echo "::error::D1 reads at ${PCT}% of the daily cap — the degradation ladder will take over soon. Relax nothing; check the top read path."
@@ -58,8 +75,10 @@ jobs:
           CF_ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -uo pipefail
-          SINCE=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
-          UNTIL=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          # Same fix: attribute reads for the gate day only, not a rolling 24h that
+          # straddles the burn day and the day after it.
+          SINCE="$(date -u -d '1 day ago' +%F)T00:00:00Z"
+          UNTIL="$(date -u +%F)T00:00:00Z"
           echo "D1 Insights window: $SINCE .. $UNTIL"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "### Top statements by rows read (24h)" >> "$GITHUB_STEP_SUMMARY"
