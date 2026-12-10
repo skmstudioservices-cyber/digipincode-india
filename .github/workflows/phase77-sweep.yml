@@ -1,0 +1,41 @@
+name: Phase 7.7 sweep (four Ahrefs patterns, all properties)
+
+# WHY (11 Dec 2026, checklist item 7.7): Ahrefs emailed about four defect
+# patterns on four sites. 7.1-7.6 fixed those four sites. This job checks the
+# SAME four patterns on EVERY public property in the network, so the next one
+# is found by us and not by an email.
+#
+#   1. sitemap URLs that redirect   (sitemap <loc> != final URL)
+#   2. canonical pages with no incoming internal links (orphans, sampled)
+#   3. meta descriptions shorter than 70 characters
+#   4. URLs answering 4XX
+#
+# Read-only: GET requests only. No deploy, no writes, no queue file.
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - '.github/workflows/phase77-sweep.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sweep every public property
+        run: python3 .github/scripts/phase77_sweep.py
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase77-sweep-report
+          path: |
+            phase77-report.md
+            phase77-report.json
+          retention-days: 14
