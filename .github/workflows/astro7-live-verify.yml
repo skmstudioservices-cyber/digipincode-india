@@ -1,0 +1,81 @@
+name: Astro7 Live Verify
+on:
+  push:
+    branches: [verify/live-astro7]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Live content checks (rendered HTML, not status codes)
+        run: |
+          set -uo pipefail
+          U="https://digipincode.india-in.workers.dev"
+          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          fail=0
+          get() { curl -s -o /tmp/p.html -w '%{http_code}' --max-time 40 -A "$GB" "$1?cb=$(date +%s)"; }
+
+          echo "--- homepage ---"
+          c=$(get "$U/"); b=$(wc -c < /tmp/p.html)
+          echo "status=$c bytes=$b"
+          echo "verify-meta=$(grep -c 'name=\"google-site-verification\"' /tmp/p.html)"
+          echo "beacon=$(grep -c '/api/collect' /tmp/p.html)"
+          echo "gtag=$(grep -c 'googletagmanager.com/gtag' /tmp/p.html)"
+          echo "ahrefs=$(grep -c 'analytics\.ahrefs\.com' /tmp/p.html)"
+          echo "ads=$(grep -ci 'monetag\|zone' /tmp/p.html)"
+          echo "h1=$(grep -c '<h1' /tmp/p.html)"
+          [ "$c" = "200" ] || fail=1
+          grep -q 'google-site-verification' /tmp/p.html || fail=1
+          grep -q '/api/collect' /tmp/p.html || fail=1
+          grep -q 'googletagmanager.com/gtag' /tmp/p.html || fail=1
+          grep -q 'analytics\.ahrefs\.com' /tmp/p.html || fail=1
+          [ "$b" -gt 20000 ] || fail=1
+
+          echo "--- sitemap index ---"
+          c=$(curl -s -o /tmp/s.xml -w '%{http_code}' --max-time 40 -A "$GB" "$U/sitemap.xml")
+          echo "status=$c bytes=$(wc -c < /tmp/s.xml) locs=$(grep -c '<loc>' /tmp/s.xml)"
+          [ "$c" = "200" ] || fail=1
+          grep -q '<sitemapindex' /tmp/s.xml || fail=1
+          grep -q '/sitemap/pages.xml' /tmp/s.xml || fail=1
+
+          echo "--- sitemap part-0 ---"
+          c=$(curl -s -o /tmp/p0.xml -w '%{http_code}' --max-time 60 -A "$GB" "$U/sitemap/part-0.xml")
+          echo "status=$c bytes=$(wc -c < /tmp/p0.xml) urls=$(grep -c '<url>' /tmp/p0.xml)"
+          [ "$c" = "200" ] || fail=1
+          grep -q '<urlset' /tmp/p0.xml || fail=1
+          [ "$(grep -c '<url>' /tmp/p0.xml)" -gt 100 ] || fail=1
+
+          echo "--- D1 page: /pincode/110001/ ---"
+          c=$(get "$U/pincode/110001/"); b=$(wc -c < /tmp/p.html)
+          echo "status=$c bytes=$b"
+          echo "has-110001=$(grep -c '110001' /tmp/p.html) has-delhi=$(grep -ci 'delhi' /tmp/p.html) notavail=$(grep -c 'Not available' /tmp/p.html)"
+          [ "$c" = "200" ] || fail=1
+          grep -q '110001' /tmp/p.html || fail=1
+          [ "$b" -gt 10000 ] || fail=1
+
+          echo "--- D1 page: /delhi/ ---"
+          c=$(get "$U/delhi/"); b=$(wc -c < /tmp/p.html)
+          echo "status=$c bytes=$b h2=$(grep -c '<h2' /tmp/p.html)"
+          [ "$c" = "200" ] || fail=1
+          [ "$b" -gt 10000 ] || fail=1
+
+          echo "--- hierarchy page: /uttar-pradesh/ ---"
+          c=$(get "$U/uttar-pradesh/"); b=$(wc -c < /tmp/p.html)
+          echo "status=$c bytes=$b"
+          [ "$c" = "200" ] || fail=1
+          [ "$b" -gt 10000 ] || fail=1
+
+          echo "--- search ---"
+          c=$(get "$U/search/?q=110001"); b=$(wc -c < /tmp/p.html)
+          echo "status=$c bytes=$b results=$(grep -c '110001' /tmp/p.html)"
+          [ "$c" = "200" ] || fail=1
+          [ "$b" -gt 5000 ] || fail=1
+
+          echo "--- 404 handling ---"
+          c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -A "$GB" "$U/this-page-should-not-exist-xyz/")
+          echo "status=$c"
+
+          echo "FAIL=$fail"
+          exit $fail
