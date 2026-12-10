@@ -7,3 +7,4 @@ fails when a 3XX lands on 4XX/5XX — the exact condition Ahrefs calls a
 
 Runs:
   11 Dec 2026 02:20 IST — baseline (before any fix)
+Run 2 — 11 Dec 2026 02:56 IST — after the R5 fix (commit e48e9e3, bridge run 48643494057).
