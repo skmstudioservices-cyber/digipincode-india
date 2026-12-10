@@ -48,6 +48,30 @@ jobs:
           sys.exit(1)
           PY
 
+      # 10 Dec 2026 (phase 5.3): the robots.txt wait above cannot see a
+      # middleware-only change, so a push that edits src/middleware.ts made this
+      # job assert against the PREVIOUS worker build (run 48559035588: claude-search
+      # 403 while the deploy carrying the fix was still building). Wait for the
+      # middleware itself to answer, then assert.
+      - name: Wait for the deployed middleware to serve the allowed agents
+        run: |
+          python3 - <<'PY'
+          import subprocess, sys, time
+          url = 'https://digipincode.india-in.workers.dev/'
+          ua = 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +claudebot@anthropic.com)'
+          for i in range(30):
+              code = subprocess.run(['curl', '-s', '-o', '/dev/null', '-w', '%{http_code}',
+                                     '-m', '20', '-A', ua, url],
+                                    capture_output=True, text=True).stdout.strip()
+              if code == '200':
+                  print(f'middleware live after ~{i*10}s: Claude-SearchBot -> 200')
+                  sys.exit(0)
+              print(f'waiting; Claude-SearchBot -> {code}')
+              time.sleep(10)
+          print('FAIL: deployed middleware still refuses Claude-SearchBot')
+          sys.exit(1)
+          PY
+
       - name: Check UA responses
         run: |
           U="https://digipincode.india-in.workers.dev/"
