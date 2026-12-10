@@ -91,3 +91,20 @@ jobs:
           done
           echo "--- sitemap sample lines ---"
           curl -s --max-time 40 -A "$GB" "$U/sitemap/pages.xml" | head -c 600
+      - name: Canonical D1 pages (follow redirects)
+        if: always()
+        run: |
+          set -uo pipefail
+          U="https://digipincode.india-in.workers.dev"
+          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          for p in /india-IN-state-delhi/ /india-IN-state-delhi-district-new-delhi-pincode-110001/ /states /digipin/; do
+            code=$(curl -sL -o /tmp/c.html -w '%{http_code}' --max-time 45 -A "$GB" "$U$p")
+            b=$(wc -c < /tmp/c.html)
+            h1=$(grep -c '<h1' /tmp/c.html)
+            na=$(grep -c 'Not available' /tmp/c.html)
+            echo "$p -> $code bytes=$b h1=$h1 notavail=$na"
+            echo "   title: $(grep -o '<title>[^<]*' /tmp/c.html | head -1 | cut -c1-90)"
+          done
+          echo "--- search results page ---"
+          curl -sL --max-time 45 -A "$GB" "$U/search/?q=110001" -o /tmp/q.html -w 'search=%{http_code} bytes=%{size_download}\n'
+          grep -o '110001' /tmp/q.html | wc -l
