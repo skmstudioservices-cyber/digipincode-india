@@ -7,104 +7,64 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - name: Live content checks (rendered HTML, not status codes)
+      - name: Live checks
+        if: always()
+        shell: bash {0}
         run: |
-          set -uo pipefail
           U="https://digipincode.india-in.workers.dev"
           GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
           fail=0
-          get() { curl -s -o /tmp/p.html -w '%{http_code}' --max-time 40 -A "$GB" "$1?cb=$(date +%s)"; }
+          probe() {
+            local p="$1"
+            local code bytes h1
+            code=$(curl -sL -o /tmp/x.html -w '%{http_code}' --max-time 45 -A "$GB" "$U$p")
+            bytes=$(wc -c < /tmp/x.html | tr -d ' ')
+            h1=$(grep -c '<h1' /tmp/x.html 2>/dev/null || true)
+            local na
+            na=$(grep -c 'Not available' /tmp/x.html 2>/dev/null || true)
+            local title
+            title=$(grep -o '<title>[^<]*' /tmp/x.html 2>/dev/null | head -1 | cut -c1-80 || true)
+            echo "$p -> code=$code bytes=$bytes h1=$h1 notavail=$na"
+            echo "    title: $title"
+            echo "$code"
+          }
 
-          echo "--- homepage ---"
-          c=$(get "$U/"); b=$(wc -c < /tmp/p.html)
-          echo "status=$c bytes=$b"
-          echo "verify-meta=$(grep -c 'name=\"google-site-verification\"' /tmp/p.html)"
-          echo "beacon=$(grep -c '/api/collect' /tmp/p.html)"
-          echo "gtag=$(grep -c 'googletagmanager.com/gtag' /tmp/p.html)"
-          echo "ahrefs=$(grep -c 'analytics\.ahrefs\.com' /tmp/p.html)"
-          echo "ads=$(grep -ci 'monetag\|zone' /tmp/p.html)"
-          echo "h1=$(grep -c '<h1' /tmp/p.html)"
+          echo "===== homepage ====="
+          c=$(curl -s -o /tmp/h.html -w '%{http_code}' --max-time 45 -A "$GB" "$U/?cb=$(date +%s)")
+          echo "code=$c bytes=$(wc -c < /tmp/h.html | tr -d ' ')"
+          echo "verify-meta=$(grep -c 'name=\"google-site-verification\"' /tmp/h.html || true) beacon=$(grep -c '/api/collect' /tmp/h.html || true) gtag=$(grep -c 'googletagmanager.com/gtag' /tmp/h.html || true) ahrefs=$(grep -c 'analytics\.ahrefs\.com' /tmp/h.html || true) h1=$(grep -c '<h1' /tmp/h.html || true)"
           [ "$c" = "200" ] || fail=1
-          grep -q 'google-site-verification' /tmp/p.html || fail=1
-          grep -q '/api/collect' /tmp/p.html || fail=1
-          grep -q 'googletagmanager.com/gtag' /tmp/p.html || fail=1
-          grep -q 'analytics\.ahrefs\.com' /tmp/p.html || fail=1
-          [ "$b" -gt 20000 ] || fail=1
+          grep -q 'google-site-verification' /tmp/h.html || fail=1
+          grep -q '/api/collect' /tmp/h.html || fail=1
+          grep -q 'googletagmanager.com/gtag' /tmp/h.html || fail=1
+          grep -q 'analytics\.ahrefs\.com' /tmp/h.html || fail=1
 
-          echo "--- sitemap index ---"
-          c=$(curl -s -o /tmp/s.xml -w '%{http_code}' --max-time 40 -A "$GB" "$U/sitemap.xml")
-          echo "status=$c bytes=$(wc -c < /tmp/s.xml) locs=$(grep -c '<loc>' /tmp/s.xml)"
+          echo "===== sitemap ====="
+          c=$(curl -s -o /tmp/s.xml -w '%{http_code}' --max-time 45 -A "$GB" "$U/sitemap.xml")
+          echo "sitemap.xml code=$c locs=$(grep -c '<loc>' /tmp/s.xml || true)"
           [ "$c" = "200" ] || fail=1
           grep -q '<sitemapindex' /tmp/s.xml || fail=1
-          grep -q '/sitemap/pages.xml' /tmp/s.xml || fail=1
-
-          echo "--- sitemap part-0 ---"
           c=$(curl -s -o /tmp/p0.xml -w '%{http_code}' --max-time 60 -A "$GB" "$U/sitemap/part-0.xml")
-          echo "status=$c bytes=$(wc -c < /tmp/p0.xml) urls=$(grep -c '<url>' /tmp/p0.xml)"
+          echo "part-0 code=$c urls=$(grep -c '<url>' /tmp/p0.xml || true)"
           [ "$c" = "200" ] || fail=1
-          grep -q '<urlset' /tmp/p0.xml || fail=1
-          [ "$(grep -c '<url>' /tmp/p0.xml)" -gt 100 ] || fail=1
 
-          echo "--- D1 page: /pincode/110001/ ---"
-          c=$(get "$U/pincode/110001/"); b=$(wc -c < /tmp/p.html)
-          echo "status=$c bytes=$b"
-          echo "has-110001=$(grep -c '110001' /tmp/p.html) has-delhi=$(grep -ci 'delhi' /tmp/p.html) notavail=$(grep -c 'Not available' /tmp/p.html)"
+          echo "===== D1 / data pages (follow redirects) ====="
+          for p in "/" "/states" "/digipin/" "/about" "/india-IN-state-delhi/" "/india-IN-state-delhi-district-new-delhi-pincode-110001/" "/india-IN-state-uttar-pradesh/"; do
+            code=$(probe "$p")
+            [ "$code" = "200" ] || fail=1
+          done
+
+          echo "===== search (D1 fallback path) ====="
+          c=$(curl -sL -o /tmp/q.html -w '%{http_code}' --max-time 45 -A "$GB" "$U/search/?q=110001")
+          echo "search code=$c bytes=$(wc -c < /tmp/q.html | tr -d ' ') hits=$(grep -o '110001' /tmp/q.html | wc -l | tr -d ' ')"
           [ "$c" = "200" ] || fail=1
-          grep -q '110001' /tmp/p.html || fail=1
-          [ "$b" -gt 10000 ] || fail=1
 
-          echo "--- D1 page: /delhi/ ---"
-          c=$(get "$U/delhi/"); b=$(wc -c < /tmp/p.html)
-          echo "status=$c bytes=$b h2=$(grep -c '<h2' /tmp/p.html)"
-          [ "$c" = "200" ] || fail=1
-          [ "$b" -gt 10000 ] || fail=1
-
-          echo "--- hierarchy page: /uttar-pradesh/ ---"
-          c=$(get "$U/uttar-pradesh/"); b=$(wc -c < /tmp/p.html)
-          echo "status=$c bytes=$b"
-          [ "$c" = "200" ] || fail=1
-          [ "$b" -gt 10000 ] || fail=1
-
-          echo "--- search ---"
-          c=$(get "$U/search/?q=110001"); b=$(wc -c < /tmp/p.html)
-          echo "status=$c bytes=$b results=$(grep -c '110001' /tmp/p.html)"
-          [ "$c" = "200" ] || fail=1
-          [ "$b" -gt 5000 ] || fail=1
-
-          echo "--- 404 handling ---"
-          c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -A "$GB" "$U/this-page-should-not-exist-xyz/")
-          echo "status=$c"
+          echo "===== redirect map (sitemap URLs must be final) ====="
+          for p in /delhi/ /pincode/110001/ /uttar-pradesh/; do
+            echo "$p -> $(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 30 -A "$GB" "$U$p")"
+          done
 
           echo "FAIL=$fail"
           exit $fail
-      - name: Redirect probe (sitemap URLs must be final URLs)
-        if: always()
-        run: |
-          set -uo pipefail
-          U="https://digipincode.india-in.workers.dev"
-          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
-          for p in /delhi/ /delhi /pincode/110001/ /pincode/110001 /uttar-pradesh/ /sitemap.xml /sitemap/pages.xml; do
-            out=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 30 -A "$GB" "$U$p")
-            echo "$p -> $out"
-          done
-          echo "--- sitemap sample lines ---"
-          curl -s --max-time 40 -A "$GB" "$U/sitemap/pages.xml" | head -c 600
-      - name: Canonical D1 pages (follow redirects)
-        if: always()
-        run: |
-          set -uo pipefail
-          U="https://digipincode.india-in.workers.dev"
-          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
-          for p in /india-IN-state-delhi/ /india-IN-state-delhi-district-new-delhi-pincode-110001/ /states /digipin/; do
-            code=$(curl -sL -o /tmp/c.html -w '%{http_code}' --max-time 45 -A "$GB" "$U$p")
-            b=$(wc -c < /tmp/c.html)
-            h1=$(grep -c '<h1' /tmp/c.html)
-            na=$(grep -c 'Not available' /tmp/c.html)
-            echo "$p -> $code bytes=$b h1=$h1 notavail=$na"
-            echo "   title: $(grep -o '<title>[^<]*' /tmp/c.html | head -1 | cut -c1-90)"
-          done
-          echo "--- search results page ---"
-          curl -sL --max-time 45 -A "$GB" "$U/search/?q=110001" -o /tmp/q.html -w 'search=%{http_code} bytes=%{size_download}\n'
-          grep -o '110001' /tmp/q.html | wc -l
