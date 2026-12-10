@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2026-12-10T01:05:00Z",
-  "reason": "builds/tools/setu-scoreboard + designs/layouts/setu-scoreboard + builds/index.html + designs/index.html"
+  "requested": "2026-12-10T01:10:00Z",
+  "reason": "designs/layouts/setu-scoreboard/{preview.html,theme.css,design.md} were untracked in the first push \u2014 deploy the design copy"
 }
