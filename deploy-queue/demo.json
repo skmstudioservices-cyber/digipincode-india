@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2026-12-10T12:40:00Z",
-  "reason": "ideas 582 -> 583 records (odha-station-block-15-18-december-2026); ideas/index.html and ideas.json updated; Demo commit 6062371"
+  "requested": "2026-12-10T12:45:00Z",
+  "reason": "ideas 582 -> 583 records (odha-station-block-15-18-december-2026); Notion link corrected to the pipeline row; ideas/index.html and ideas.json updated; Demo commits 6062371 and 16e3bcf"
 }
