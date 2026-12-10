@@ -26,8 +26,8 @@ jobs:
             na=$(grep -c 'Not available' /tmp/x.html 2>/dev/null || true)
             local title
             title=$(grep -o '<title>[^<]*' /tmp/x.html 2>/dev/null | head -1 | cut -c1-80 || true)
-            echo "$p -> code=$code bytes=$bytes h1=$h1 notavail=$na"
-            echo "    title: $title"
+            echo "$p -> code=$code bytes=$bytes h1=$h1 notavail=$na" >&2
+            echo "    title: $title" >&2
             echo "$code"
           }
 
