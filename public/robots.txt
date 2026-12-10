@@ -43,6 +43,27 @@ Disallow: /search
 Disallow: /api/
 Crawl-delay: 2
 
+# ---------- Allowed: DuckDuckBot (phase 5.3, 10 Dec 2026 — bot 2 of N) ----------
+#   Baseline before this row (CF GraphQL d1AnalyticsAdaptiveGroups, pincode-india-db):
+#     10 Dec to 02:35 UTC = 24,826 rows read in 2.6 h = 0.50% of the 5M cap and
+#     1.24% of the 2M phase-5 gate; projected full UTC day ~231k = 11.6% of the
+#     gate. Account-wide 10 Dec to 02:35 UTC = 150,105 rows = 3.0% of the cap.
+#     Bingbot (5.2, live 01:55 UTC) moved no read number in its first 40 minutes:
+#     hour 01 UTC 15,079 rows (pre-deploy) vs hour 02 UTC 9,545 in 35 min.
+#   Named reason: DuckDuckBot surfaces Bing's index, and the middleware
+#     BOT_ALLOW list has permitted it since 8 Nov 2026 — robots.txt was the only
+#     layer still refusing it, so the allowance was dead code. It is also added
+#     to the geo-guard indexer regex in the same commit: DuckDuckBot crawls from
+#     non-IN IPs, and without that the geo guard would 403 it (the exact
+#     dead-code defect that made the 8 Nov Bingbot allow a no-op for 32 days).
+#   Rollback: delete the "DuckDuckBot" group below AND remove 'duckduckbot' from
+#     the geo-guard regex in src/middleware.ts (git revert of this commit).
+User-agent: DuckDuckBot
+Allow: /
+Disallow: /search
+Disallow: /api/
+Crawl-delay: 2
+
 # ---------- Everything else: denied ----------
 User-agent: *
 Disallow: /

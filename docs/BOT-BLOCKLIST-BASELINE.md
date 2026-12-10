@@ -84,3 +84,30 @@ moves either number, that row is rolled back before the next one starts.
 - It records a defect (section 2) that will block 5.3 from producing any traffic
   even after the gate clears, unless robots.txt is brought back in line with the
   middleware.
+
+## 6. Applied rows
+
+### R1 — Bingbot · applied 10 Dec 2026, 07:25 IST · commit 80e15ff
+
+Deployed by bridge run [48450427153](https://github.com/skmstudioservices-cyber/digipincode-india/actions/runs/48450427153),
+Workers build [48450427267](https://github.com/skmstudioservices-cyber/digipincode-india/actions/runs/48450427267).
+`robots.txt` gained a `Bingbot` group (`Allow: /`, `Crawl-delay: 2`). The geo guard
+and `BOT_ALLOW` already permitted it, so no middleware change was needed.
+
+### R2 — DuckDuckBot · applied 10 Dec 2026, 08:08 IST · this run
+
+| Field | Value |
+|---|---|
+| Gate reading before the row | pincode-india-db **24,826** rows read on 10 Dec to 02:35 UTC (2.6 h) = **0.50% of the 5M cap**, **1.24% of the 2M phase-5 gate**. Projected full UTC day ≈ 231k = **11.6% of the gate** |
+| Account-wide, same instant | **150,105** rows = **3.0%** of the 5M cap (seo-keywords-db 115,387 · pincode 24,826 · others 9,892) |
+| R1 effect before this row | none measurable: hour 01 UTC 15,079 rows (pre-deploy) vs hour 02 UTC 9,545 rows in 35 min |
+| Change | `public/robots.txt` — `DuckDuckBot` group, `Allow: /`, `Crawl-delay: 2`. `src/middleware.ts` — `duckduckbot` added to the geo-guard indexer regex |
+| Named reason | in `BOT_ALLOW` since 8 Nov 2026, but **absent from the geo-guard regex** and refused by `User-agent: *`. Two of three layers already allowed it, so it never crawled — dead code, same class as the Bingbot defect |
+| Expected read cost | < 0.2% of the cap |
+| Rollback | delete the `DuckDuckBot` group and remove `duckduckbot` from the geo-guard regex (git revert of this commit) |
+
+**Caveat, stated plainly:** 10 Dec UTC is **not a closed day** (it closes 11 Dec
+05:30 IST). The row above is scored on the measured partial day plus the projection,
+the same basis R1 used. If the 11 Dec 07:30 IST run prints ≥ 40% for 10 Dec, R2 is
+rolled back before any further bot is relaxed.
+

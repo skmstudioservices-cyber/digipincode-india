@@ -88,7 +88,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // monitor logged 6 false "site DOWN" failures each cycle (03:55 IST run: all
   // six 403). Added the two monitor UAs below so a health check measures the site,
   // not the geo guard. They are matched before any render, so no D1 cost.
-  const _isGoogleIndexer = /googlebot|google-inspectiontool|adsbot-google|mediapartners-google|apis-google|googleother|storebot-google|bingbot|msnbot|adidxbot|claude-user|claude-searchbot|chatgpt-user|oai-searchbot|perplexity-user|digipincode-indexnow|google-site-verification|examstatusauditbot|skm-site-monitor|skm-network-audit/i.test(_uaGeo);
+  // 10 Dec 2026 (phase 5.3): duckduckbot added — it was in BOT_ALLOW since 8 Nov but
+  // NOT in this geo-guard regex, so every non-IN DuckDuckBot fetch was 403'd before
+  // the allowlist was ever consulted. Same dead-code defect as the 8 Nov Bingbot allow.
+  const _isGoogleIndexer = /googlebot|google-inspectiontool|adsbot-google|mediapartners-google|apis-google|googleother|storebot-google|bingbot|msnbot|adidxbot|duckduckbot|claude-user|claude-searchbot|chatgpt-user|oai-searchbot|perplexity-user|digipincode-indexnow|google-site-verification|examstatusauditbot|skm-site-monitor|skm-network-audit/i.test(_uaGeo);
   if (_country && _country !== 'IN' && !_isGoogleIndexer) {
     return new Response('Not available in your region', {
       status: 403,

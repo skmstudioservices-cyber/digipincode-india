@@ -26,6 +26,7 @@ jobs:
           echo "normal       : $(code)"
           echo "googlebot    : $(code -A 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)')"
           echo "bingbot      : $(code -A 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)')"
+          echo "duckduckbot  : $(code -A 'Mozilla/5.0 (compatible; DuckDuckBot/1.1; +https://duckduckgo.com/duckduckbot)')"
           echo "amzn-search  : $(code -A 'Mozilla/5.0 (compatible; Amzn-SearchBot/0.1)')"
           echo "reflectionbot: $(code -A 'Mozilla/5.0 (compatible; Reflectionbot/1.0; +https://reflection.ai/bot)')"
           echo "exasearchbot : $(code -A 'Mozilla/5.0 (compatible; ExaSearchBot/1.0; +https://crawler.exa.ai/)')"
@@ -35,7 +36,7 @@ jobs:
           echo "sitemap-own  : $(curl -s -o /dev/null -w '%{http_code}' --max-time 25 -A 'digipincode-indexnow/1.0 (+https://digipincode.india-in.workers.dev/)' "$U"sitemap.xml)"
           echo "empty-ua     : $(code -H 'User-Agent:')"
           echo "empty-ua-deep: $(curl -s -o /dev/null -w '%{http_code}' --max-time 25 -H 'User-Agent:' "$U"kerala)"
-          echo "EXPECTED: normal/googlebot/bingbot=200, amzn/reflection/exa/ahrefs/empty-ua=403"
+          echo "EXPECTED: normal/googlebot/bingbot/duckduckbot=200, amzn/reflection/exa/ahrefs/empty-ua=403"
 
       # Added 10 Dec 2026 (phase 5.2): the UA check above proves the middleware
       # lets a bot in; it does not prove robots.txt lets it in. Read the RENDERED
@@ -69,6 +70,7 @@ jobs:
           has_group /tmp/r_gb.txt googlebot   && echo "PASS googlebot group allows /"  || { echo "FAIL googlebot group missing"; fail=1; }
           has_group /tmp/r_bb.txt bingbot     && echo "PASS bingbot group allows /"    || { echo "FAIL bingbot group missing"; fail=1; }
           grep -qi '^crawl-delay: 2' /tmp/r_bb.txt && echo "PASS bingbot crawl-delay present" || { echo "FAIL bingbot crawl-delay missing"; fail=1; }
+          has_group /tmp/r_bb.txt duckduckbot && echo "PASS duckduckbot group allows /" || { echo "FAIL duckduckbot group missing"; fail=1; }
           star_blocks /tmp/r_bb.txt           && echo "PASS '*' group still denies everyone else" || { echo "FAIL '*' group no longer denies"; fail=1; }
           grep -qi '^sitemap: https://digipincode.india-in.workers.dev/sitemap.xml' /tmp/r_bb.txt && echo "PASS sitemap line present" || { echo "FAIL sitemap line missing"; fail=1; }
           grep -qiE '^user-agent: (gptbot|ccbot|bytespider)' /tmp/r_bb.txt && echo "FAIL AI crawler group missing" && fail=1 || echo "PASS no AI crawler group added"
