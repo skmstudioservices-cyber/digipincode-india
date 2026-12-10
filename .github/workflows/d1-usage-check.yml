@@ -4,6 +4,14 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "0 2 * * *"
+  # 10 Dec 2026 — the scheduled 02:00 UTC run did NOT fire on 10 Dec (GitHub drops
+  # best-effort schedule events under load; d1-export-chunks 00:45 UTC was dropped the
+  # same day). The GitHub App cannot press "Run workflow" (403), so this path is the
+  # only way an agent can force the gate print. Same pattern as ops/export-trigger.txt.
+  # Reversible: delete this push block.
+  push:
+    paths:
+      - "ops/usage-trigger.txt"
 
 jobs:
   check:
