@@ -37,14 +37,14 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-OPENER = urllib.request.build_opener(NoRedirect)
+OPENER = urllib.request.build_opener(NoRedirect, urllib.request.HTTPSHandler(context=CTX))
 
 
 def fetch(url, timeout=TIMEOUT):
     """Return (status, body_text, location_header, content_type)."""
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
     try:
-        with OPENER.open(req, timeout=timeout, context=CTX) as r:
+        with OPENER.open(req, timeout=timeout) as r:
             raw = r.read(400000)
             return r.status, raw.decode("utf-8", "replace"), r.headers.get("Location"), r.headers.get("Content-Type", "")
     except urllib.error.HTTPError as e:
