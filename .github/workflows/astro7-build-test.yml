@@ -33,31 +33,38 @@ jobs:
       - name: Build
         run: |
           set -o pipefail
-          npm run build 2>&1 | tail -60
+          npm run build 2>&1 | tail -40
 
       - name: Output shape
         run: |
           echo "== dist top =="
-          ls dist | head -20
+          ls dist
           echo "== dist/server =="
-          ls dist/server 2>/dev/null | head -20 || echo "NO dist/server"
-          echo "== dist/client (first 10) =="
-          ls dist/client 2>/dev/null | head -10 || echo "NO dist/client"
-          echo "== legacy _worker.js? =="
-          ls dist/_worker.js 2>/dev/null || echo "none"
-          echo "== generated wrangler.json =="
-          cat dist/server/wrangler.json 2>/dev/null || echo "NO dist/server/wrangler.json"
-          echo "== frozen assets present in client =="
-          ls dist/client/google89ab3618a1b62b6f.html 2>/dev/null || echo "MISSING gsc verify file"
-          ls -d dist/client/data 2>/dev/null || echo "no /data dir"
+          ls dist/server
+          echo "== generated wrangler.json (bindings only) =="
+          node -e "
+            const c=require('./dist/server/wrangler.json');
+            console.log('main',c.main);
+            console.log('assets',JSON.stringify(c.assets));
+            console.log('d1',JSON.stringify(c.d1_databases));
+            console.log('kv',JSON.stringify(c.kv_namespaces));
+            console.log('images',JSON.stringify(c.images));
+            console.log('obs',JSON.stringify(c.observability));
+            console.log('version_metadata',JSON.stringify(c.version_metadata));
+          "
+          echo "== frozen assets in client =="
+          ls dist/client/google89ab3618a1b62b6f.html
+          ls -d dist/client/data
+          echo "== no session / images bindings expected =="
+          grep -c SESSION dist/server/wrangler.json || true
+          grep -c '"images"' dist/server/wrangler.json || true
 
-      - name: Wrangler dry-run (proves the worker bundles)
+      - name: Dry-run with generated config
         run: |
           set -o pipefail
-          if [ -f dist/server/wrangler.json ]; then
-            npx wrangler deploy --dry-run --outdir /tmp/wout --config dist/server/wrangler.json 2>&1 | tail -25
-            echo "== bundled output =="; ls /tmp/wout | head -5
-          else
-            echo "no generated config; trying root config"
-            npx wrangler deploy --dry-run --outdir /tmp/wout 2>&1 | tail -25
-          fi
+          npx wrangler deploy --dry-run --outdir /tmp/w1 --config dist/server/wrangler.json 2>&1 | tail -20
+
+      - name: Dry-run with repo-root wrangler.jsonc
+        run: |
+          set -o pipefail
+          npx wrangler deploy --dry-run --outdir /tmp/w2 2>&1 | tail -25
