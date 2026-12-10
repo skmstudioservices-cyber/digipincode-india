@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2026-12-10T13:26:00Z",
-  "reason": "Follow-up to the gold-rate-today build: corrected the 100 g city-premium figure in the build FAQ and its design preview (Rs 5,500, not Rs 4,298). Demo commit b8ad5b5, tag build/gold-rate-today-2026-12-10 moved to b8ad5b5"
+  "requested": "2026-12-10T15:40:00Z",
+  "reason": "10 Dec radar run: ideas library now 589 records - GitHub Sponsors fee arithmetic added, Delhi construction ban / IPL 2027 squad gaps / patch week re-scored. Demo commit d288284"
 }
