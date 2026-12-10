@@ -1,4 +1,4 @@
-import { dbFor, ctxFor } from '../../lib/cf';
+import { dbFor, ctxFor } from '../lib/cf';
 // src/pages/sitemap.xml.ts — Unified root sitemap index
 // Partitions all directory URLs into 15K-URL chunks under /sitemap/part-N.xml
 // Auto-updates as url_index rows grow or shrink.
