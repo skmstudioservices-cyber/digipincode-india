@@ -95,7 +95,7 @@ def sitemap_urls(host, ua=None):
         if not out:
             note = f"index with {len(locs)} children, 0 urls read"
         locs = out
-    return status, locs, note
+    return status, locs, note, ua_used
 
 
 def pick(urls, n=SAMPLE):
