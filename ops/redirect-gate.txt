@@ -1,0 +1,9 @@
+Checklist 7.6 — broken redirects (digipincode, aadhaar-seva-kendra).
+
+Touch this file to re-run .github/workflows/redirect-gate.yml.
+The job walks every redirect chain hop by hop with the crawler's own UA and
+fails when a 3XX lands on 4XX/5XX — the exact condition Ahrefs calls a
+"broken redirect".
+
+Runs:
+  11 Dec 2026 02:20 IST — baseline (before any fix)

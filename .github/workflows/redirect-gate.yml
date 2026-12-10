@@ -1,0 +1,111 @@
+name: Redirect Gate (broken redirects)
+
+# WHY (11 Dec 2026, checklist 7.6): Ahrefs alerts every week on both hosts —
+#   Digipincode.pages         Broken redirect 1 · 4XX page 1 · 3XX redirect 1
+#   Aadhaar-seva-kendra.pages Broken redirect 1 · 4XX page 1 · 404 page 1
+# A "broken redirect" is a 3XX whose target answers 4XX/5XX. The only way to
+# prove the fix is to walk the chain hop by hop, live, with the crawler's own UA.
+# A 200 at the origin is not proof: the redirect target is what Ahrefs scores.
+#
+# Triggers: push that touches ops/redirect-gate.txt (the GitHub app cannot press
+# "Run workflow"), or workflow_dispatch.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ops/redirect-gate.txt"
+      - ".github/workflows/redirect-gate.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Walk every redirect chain (hop by hop, per UA)
+        run: |
+          set -u
+          BROKEN=0
+          FAIL=0
+
+          # chain <url> <ua-label> <ua-string> [expect_final]
+          chain() {
+            U="$1"; LBL="$2"; UA="$3"; EXP="${4:-200}"
+            echo "--- [$LBL] $U"
+            HOPS=0; HAD3XX=0
+            while [ "$HOPS" -lt 6 ]; do
+              OUT=$(curl -sS -o /dev/null -A "$UA" -m 25 \
+                    -w "%{http_code}|%{redirect_url}" "$U" 2>/dev/null) || OUT="000|"
+              CODE="${OUT%%|*}"; LOC="${OUT#*|}"
+              echo "      hop$HOPS $CODE  $U"
+              case "$CODE" in
+                30[1-8])
+                  HAD3XX=1
+                  [ -z "$LOC" ] && break
+                  echo "            -> $LOC"
+                  U="$LOC"; HOPS=$((HOPS+1)) ;;
+                *) break ;;
+              esac
+            done
+            if [ "$HAD3XX" = "1" ] && [ "$CODE" -ge 400 ] 2>/dev/null; then
+              echo "      🔴 BROKEN REDIRECT: chain ends $CODE (expected $EXP)"
+              BROKEN=$((BROKEN+1))
+            elif [ "$CODE" != "$EXP" ]; then
+              echo "      🔴 FAIL: final $CODE (expected $EXP)"
+              FAIL=$((FAIL+1))
+            else
+              echo "      🟢 ok: final $CODE after $HOPS hop(s)"
+            fi
+          }
+
+          AH="Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)"
+          GB="Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+          BR="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+
+          echo "===== A. digipincode — host redirect (http -> https -> pages -> workers) ====="
+          chain "http://digipincode.pages.dev/"      "ahrefsbot" "$AH" 200
+          chain "https://digipincode.pages.dev/"     "ahrefsbot" "$AH" 200
+          chain "https://digipincode.pages.dev/robots.txt"  "ahrefsbot" "$AH" 200
+          chain "https://digipincode.pages.dev/sitemap.xml" "ahrefsbot" "$AH" 200
+
+          echo "===== B. digipincode — worker origin, audit crawler vs googlebot ====="
+          chain "https://digipincode.india-in.workers.dev/"            "ahrefsbot" "$AH" 200
+          chain "https://digipincode.india-in.workers.dev/"            "googlebot" "$GB" 200
+          chain "https://digipincode.india-in.workers.dev/robots.txt"  "ahrefsbot" "$AH" 200
+          chain "https://digipincode.india-in.workers.dev/sitemap.xml" "ahrefsbot" "$AH" 200
+
+          echo "===== C. aadhaar-seva-kendra — every candidate internal URL ====="
+          AA="https://aadhaar-seva-kendra-near-me.pages.dev"
+          for p in "/" "/index.html" "/robots.txt" "/sitemap.xml" "/404.html" "/sitemap" "/index"; do
+            chain "$AA$p" "ahrefsbot" "$AH" 200
+          done
+          chain "http://aadhaar-seva-kendra-near-me.pages.dev/" "ahrefsbot" "$AH" 200
+
+          echo "===== D. digipincode — 25 sitemap URLs, final status must be 200 ====="
+          curl -sS -m 40 -A "$GB" https://digipincode.india-in.workers.dev/sitemap.xml -o idx.xml || true
+          grep -o '<loc>[^<]*</loc>' idx.xml 2>/dev/null | sed 's/<[^>]*>//g' > subs.txt || true
+          echo "child sitemaps: $(wc -l < subs.txt)"
+          : > urls.txt
+          for s in $(head -3 subs.txt); do
+            curl -sS -m 60 -A "$GB" "$s" | grep -o '<loc>[^<]*</loc>' | sed 's/<[^>]*>//g' >> urls.txt || true
+          done
+          sort -u urls.txt -o urls.txt || true
+          echo "urls collected: $(wc -l < urls.txt)"
+          head -25 urls.txt > sample.txt
+          while read -r u; do
+            [ -z "$u" ] && continue
+            c=$(curl -sS -o /dev/null -m 25 -A "$AH" -w "%{http_code}" "$u")
+            echo "  $c  $u"
+            [ "$c" = "200" ] || FAIL=$((FAIL+1))
+          done < sample.txt
+
+          echo "===== SUMMARY ====="
+          echo "broken redirects: $BROKEN | other failures: $FAIL"
+          if [ "$BROKEN" -gt 0 ] || [ "$FAIL" -gt 0 ]; then
+            echo "🔴 GATE FAIL"
+            exit 1
+          fi
+          echo "🟢 GATE PASS"
