@@ -23,7 +23,9 @@ from urllib.parse import urljoin, urlparse
 
 HOSTS = [h.strip() for h in open("ops/phase77-hosts.txt") if h.strip() and not h.startswith("#")]
 UA = "Mozilla/5.0 (compatible; SKMSweep/1.0; +https://skmstudioservices.cyber)"
-SAMPLE = 40          # sitemap URLs fetched per property
+GOOGLEBOT = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+BINGBOT = "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"
+SAMPLE = 120         # sitemap URLs fetched per property (all, up to this cap)
 WORKERS = 16
 TIMEOUT = 20
 
@@ -40,9 +42,9 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 OPENER = urllib.request.build_opener(NoRedirect, urllib.request.HTTPSHandler(context=CTX))
 
 
-def fetch(url, timeout=TIMEOUT):
+def fetch(url, timeout=TIMEOUT, ua=None):
     """Return (status, body_text, location_header, content_type)."""
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
+    req = urllib.request.Request(url, headers={"User-Agent": ua or UA, "Accept": "*/*"})
     try:
         with OPENER.open(req, timeout=timeout) as r:
             raw = r.read(400000)
@@ -112,12 +114,18 @@ def audit_site(host):
         "redirect": [],
         "4xx": [],
         "short_meta": [],
+        "no_meta": [],
+        "throttled": [],
+        "ua_probe": {},
         "meta_total": 0,
         "orphans": [],
         "orphan_checked": 0,
         "note": note,
         "secs": 0,
     }
+    g = fetch(host + "/", ua=GOOGLEBOT)[0]
+    b = fetch(host + "/", ua=BINGBOT)[0]
+    res["ua_probe"] = {"googlebot": g, "bingbot": b}
     if not sample:
         res["secs"] = round(time.time() - t0, 1)
         return res
@@ -147,7 +155,10 @@ def audit_site(host):
     for u in sample:
         st, bd, lc = pages[u]
         if st in (301, 302, 307, 308):
-            res["redirect"].append({"url": u, "status": st, "to": (lc or "")[:120]})
+            if "google.com/sorry" in (lc or ""):
+                res["throttled"].append(u)
+            else:
+                res["redirect"].append({"url": u, "status": st, "to": (lc or "")[:120]})
             continue
         if 400 <= st < 500:
             res["4xx"].append({"url": u, "status": st})
@@ -164,10 +175,10 @@ def audit_site(host):
             if len(desc) < 70:
                 res["short_meta"].append({"url": u, "len": len(desc)})
         else:
-            res["short_meta"].append({"url": u, "len": 0})
+            res["no_meta"].append(u)
         rob = ROBOTS_RE.search(bd)
         noindex = bool(rob and "noindex" in rob.group(1).lower())
-        if not noindex:
+        if not noindex and u.rstrip("/") != host.rstrip("/"):
             res["orphan_checked"] += 1
             if inbound.get(u.rstrip("/"), 0) == 0:
                 res["orphans"].append(u)
@@ -185,21 +196,23 @@ def main():
             print(
                 f"{r['host']:52s} sitemap={r['sitemap_status']} locs={r['sitemap_locs']:5d} "
                 f"sampled={r['sampled']:3d} redirect={len(r['redirect']):3d} 4xx={len(r['4xx']):3d} "
-                f"shortmeta={len(r['short_meta']):3d}/{r['meta_total']:3d} "
-                f"orphans={len(r['orphans']):3d}/{r['orphan_checked']:3d} {r['note']}",
+                f"shortmeta={len(r['short_meta']):3d}/{r['meta_total']:3d} nometa={len(r['no_meta']):3d} "
+                f"orphans={len(r['orphans']):3d}/{r['orphan_checked']:3d} "
+                f"throttled={len(r['throttled']):2d} ua={r['ua_probe'].get('googlebot')}/{r['ua_probe'].get('bingbot')} {r['note']}",
                 flush=True,
             )
 
     json.dump(out, open("phase77-report.json", "w"), indent=1)
 
     lines = ["# Phase 7.7 sweep - four patterns across every public property", ""]
-    lines.append("| property | sitemap | locs | sampled | 1 redirect | 2 orphans | 3 short meta | 4 4xx |")
-    lines.append("|---|---|---|---|---|---|---|---|")
+    lines.append("| property | sitemap | locs | sampled | 1 redirect | 2 orphans | 3 short meta | 3b no meta | 4 4xx | Googlebot | Bingbot |")
+    lines.append("|---|---|---|---|---|---|---|---|---|---|---|")
     for r in sorted(out, key=lambda x: -(len(x["redirect"]) + len(x["orphans"]) + len(x["short_meta"]) + len(x["4xx"]))):
         lines.append(
             f"| {urlparse(r['host']).netloc} | {r['sitemap_status']} | {r['sitemap_locs']} | {r['sampled']} | "
             f"{len(r['redirect'])} | {len(r['orphans'])}/{r['orphan_checked']} | "
-            f"{len(r['short_meta'])}/{r['meta_total']} | {len(r['4xx'])} |"
+            f"{len(r['short_meta'])}/{r['meta_total']} | {len(r['no_meta'])} | {len(r['4xx'])} | "
+            f"{r['ua_probe'].get('googlebot')} | {r['ua_probe'].get('bingbot')} |"
         )
     lines.append("")
     for r in out:
@@ -215,6 +228,7 @@ def main():
         "short_meta_sites": sum(1 for r in out if r["short_meta"]),
         "orphan_sites": sum(1 for r in out if r["orphans"]),
         "sitemap_not_200": sum(1 for r in out if r["sitemap_status"] != 200),
+        "crawler_blocked": sum(1 for r in out if r["ua_probe"].get("googlebot") != 200 or r["ua_probe"].get("bingbot") != 200),
         "one_url_sitemaps": sum(1 for r in out if r["sitemap_locs"] <= 1),
     }
     print("TOTALS " + json.dumps(tot))
