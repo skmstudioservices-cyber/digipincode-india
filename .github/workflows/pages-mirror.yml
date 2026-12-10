@@ -36,10 +36,29 @@ jobs:
       - name: Create Pages project (first run)
         run: npx --yes wrangler pages project create digipincode --production-branch=main || echo "PROJECT_ALREADY_EXISTS"
 
+      # 11 Dec 2026 (astro 7 / adapter 14): the build now emits dist/client +
+      # dist/server/entry.mjs instead of the old dist/_worker.js layout that
+      # Pages used as its SSR handler. Re-assemble the Pages layout here so the
+      # mirror keeps serving the same middleware (pages.dev -> workers.dev 301)
+      # instead of turning into a static duplicate of the site.
+      - name: Assemble Pages layout (dist/client + _worker.js)
+        run: |
+          set -euo pipefail
+          rm -rf dist_pages
+          mkdir -p dist_pages/_worker.js
+          cp -R dist/client/. dist_pages/
+          cp -R dist/server/. dist_pages/_worker.js/
+          rm -f dist_pages/_worker.js/wrangler.json
+          mv dist_pages/_worker.js/entry.mjs dist_pages/_worker.js/index.js
+          find dist_pages -name '*.map' -delete
+          echo "worker entry:"; ls -la dist_pages/_worker.js | head -8
+          echo "assets:"; ls dist_pages | head -10
+
       - name: Swap wrangler config to Pages mode
         run: |
           mv wrangler.jsonc wrangler-workers.jsonc.bak
           cp wrangler-pages.toml wrangler.toml
+          rm -rf .wrangler
 
       - name: Deploy to Pages (mirror)
-        run: npx --yes wrangler pages deploy --project-name=digipincode --branch=main --commit-dirty=true
+        run: npx --yes wrangler pages deploy dist_pages --project-name=digipincode --branch=main --commit-dirty=true
