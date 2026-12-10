@@ -35,11 +35,29 @@ jobs:
           set -o pipefail
           npm run build 2>&1 | tail -60
 
-      - name: Output check
+      - name: Output shape
         run: |
           echo "== dist top =="
           ls dist | head -20
-          echo "== worker =="
-          ls dist/_worker.js 2>/dev/null | head -3 || echo "NO _worker.js"
-          echo "== sizes =="
-          du -sh dist 2>/dev/null
+          echo "== dist/server =="
+          ls dist/server 2>/dev/null | head -20 || echo "NO dist/server"
+          echo "== dist/client (first 10) =="
+          ls dist/client 2>/dev/null | head -10 || echo "NO dist/client"
+          echo "== legacy _worker.js? =="
+          ls dist/_worker.js 2>/dev/null || echo "none"
+          echo "== generated wrangler.json =="
+          cat dist/server/wrangler.json 2>/dev/null || echo "NO dist/server/wrangler.json"
+          echo "== frozen assets present in client =="
+          ls dist/client/google89ab3618a1b62b6f.html 2>/dev/null || echo "MISSING gsc verify file"
+          ls -d dist/client/data 2>/dev/null || echo "no /data dir"
+
+      - name: Wrangler dry-run (proves the worker bundles)
+        run: |
+          set -o pipefail
+          if [ -f dist/server/wrangler.json ]; then
+            npx wrangler deploy --dry-run --outdir /tmp/wout --config dist/server/wrangler.json 2>&1 | tail -25
+            echo "== bundled output =="; ls /tmp/wout | head -5
+          else
+            echo "no generated config; trying root config"
+            npx wrangler deploy --dry-run --outdir /tmp/wout 2>&1 | tail -25
+          fi
