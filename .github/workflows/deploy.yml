@@ -109,6 +109,15 @@ jobs:
           command: deploy --name digipincode
           workingDirectory: .
 
+      # 11 Dec 2026 (astro 7 / adapter 14 upgrade): the Astro build now leaves a
+      # generated deploy config at .wrangler/deploy/config.json in the repo root.
+      # Wrangler refuses to run inside ./skm-ai-worker while that file exists one
+      # directory up ("Found both a user configuration file and a deploy
+      # configuration file ... not clear which should be used"). Remove the
+      # generated pointer only; the digipincode Worker is already deployed above.
+      - name: Drop Astro-generated deploy config (sub-worker deploys)
+        run: rm -rf .wrangler
+
       - name: Deploy skm-ai-worker
         uses: cloudflare/wrangler-action@v3
         with:
