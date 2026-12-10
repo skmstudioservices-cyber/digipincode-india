@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2026-12-10T09:40:00Z",
-  "reason": "builds/tools/bank-alert-liability-clock at commit e840a01 (the Rs 500 silence - bank SMS thresholds + five-day liability clock, banksnearme, 32/45); builds/index.html rebuilt (69 builds); ideas 579 -> 582 records (account-aggregator-joint-accounts-2027, patch-week-fortinet-cisco-dotnet, cyclone-kaani-no-asset); ideas/index.html updated"
+  "requested": "2026-12-10T12:40:00Z",
+  "reason": "ideas 582 -> 583 records (odha-station-block-15-18-december-2026); ideas/index.html and ideas.json updated; Demo commit 6062371"
 }
