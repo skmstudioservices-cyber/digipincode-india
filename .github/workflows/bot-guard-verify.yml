@@ -57,6 +57,14 @@ jobs:
           echo "bingbot      : $(code -A 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)')"
           echo "duckduckbot  : $(code -A 'Mozilla/5.0 (compatible; DuckDuckBot/1.1; +https://duckduckgo.com/duckduckbot)')"
           echo "amzn-search  : $(code -A 'Mozilla/5.0 (compatible; Amzn-SearchBot/0.1)')"
+          # Added 10 Dec 2026 (phase 5.3): the six human-initiated AI agents must
+          # pass on their own name, and the training crawler must still be refused.
+          echo "oai-searchbot: $(code -A 'Mozilla/5.0 (compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot)')"
+          echo "claude-search: $(code -A 'Mozilla/5.0 (compatible; Claude-SearchBot/1.0; +claudebot@anthropic.com)')"
+          echo "claude-user  : $(code -A 'Mozilla/5.0 (compatible; Claude-User/1.0; +Claude-User@anthropic.com)')"
+          echo "chatgpt-user : $(code -A 'Mozilla/5.0 (compatible; ChatGPT-User/1.0; +https://openai.com/bot)')"
+          echo "perplexity-us: $(code -A 'Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)')"
+          echo "gptbot       : $(code -A 'Mozilla/5.0 (compatible; GPTBot/1.2; +https://openai.com/gptbot)')"
           echo "reflectionbot: $(code -A 'Mozilla/5.0 (compatible; Reflectionbot/1.0; +https://reflection.ai/bot)')"
           echo "exasearchbot : $(code -A 'Mozilla/5.0 (compatible; ExaSearchBot/1.0; +https://crawler.exa.ai/)')"
           echo "ahrefsbot    : $(code -A 'Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)')"
@@ -103,5 +111,13 @@ jobs:
           star_blocks /tmp/r_bb.txt           && echo "PASS '*' group still denies everyone else" || { echo "FAIL '*' group no longer denies"; fail=1; }
           grep -qi '^sitemap: https://digipincode.india-in.workers.dev/sitemap.xml' /tmp/r_bb.txt && echo "PASS sitemap line present" || { echo "FAIL sitemap line missing"; fail=1; }
           grep -qiE '^user-agent: (gptbot|ccbot|bytespider)' /tmp/r_bb.txt && echo "FAIL AI crawler group missing" && fail=1 || echo "PASS no AI crawler group added"
+          # 10 Dec 2026 (phase 5.3): the six AI agents must have their own group,
+          # and every training crawler must still fall through to '*' Disallow.
+          for b in claude-user claude-searchbot chatgpt-user oai-searchbot perplexity-user amzn-searchbot; do
+            has_group /tmp/r_bb.txt "$b" && echo "PASS $b group allows /" || { echo "FAIL $b group missing"; fail=1; }
+          done
+          for b in gptbot claudebot ccbot bytespider google-extended; do
+            has_group /tmp/r_bb.txt "$b" && { echo "FAIL $b must not have an allow group"; fail=1; } || echo "PASS $b still denied by '*'"
+          done
           echo "RESULT: $([ $fail -eq 0 ] && echo ALL-PASS || echo FAILURES)"
           exit $fail
