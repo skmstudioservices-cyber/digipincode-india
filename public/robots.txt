@@ -64,6 +64,32 @@ Disallow: /search
 Disallow: /api/
 Crawl-delay: 2
 
+# ---------- Allowed: human-initiated AI agents (phase 5.3, 10 Dec 2026 — bot 3 of N) ----------
+#   Baseline before this row (CF GraphQL d1AnalyticsAdaptiveGroups):
+#     10 Dec 2026 to 13:40 UTC = pincode-india-db 864,317 rows = 17.3% of the 5M cap;
+#     account-wide 1,016,818 rows = 20.3% of the cap. The two 405k bursts in hour 08
+#     and hour 11 UTC were the seed-apply scans (now scheduled off), not crawlers.
+#     Ambient hours run 0.7k-4.5k rows/hour, so the projected full UTC day is ~1.1M
+#     account-wide = ~22% of the cap. Gate for phase 5.3 is "under 40%": MET.
+#   Named reason: these six are fetch-on-human-request agents and AI-search indexers.
+#     Each request is one page a real person asked for; an AI answer that cites us is
+#     traffic, and a training run (GPTBot, ClaudeBot, CCBot, Google-Extended) stays
+#     blocked. All six were already permitted by two of the three layers (middleware
+#     BOT_BLOCK omits them, geo guard exempts five of six), so robots.txt was the only
+#     layer refusing them — the same dead-code defect as Bingbot and DuckDuckBot.
+#   Rollback: delete this whole "human-initiated AI agents" group (git revert of this
+#     commit). Middleware rollback is the matching BOT_ALLOW + geo-guard revert.
+User-agent: Claude-User
+User-agent: Claude-SearchBot
+User-agent: ChatGPT-User
+User-agent: OAI-SearchBot
+User-agent: Perplexity-User
+User-agent: Amzn-SearchBot
+Allow: /
+Disallow: /search
+Disallow: /api/
+Crawl-delay: 2
+
 # ---------- Everything else: denied ----------
 User-agent: *
 Disallow: /

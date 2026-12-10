@@ -91,7 +91,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // 10 Dec 2026 (phase 5.3): duckduckbot added — it was in BOT_ALLOW since 8 Nov but
   // NOT in this geo-guard regex, so every non-IN DuckDuckBot fetch was 403'd before
   // the allowlist was ever consulted. Same dead-code defect as the 8 Nov Bingbot allow.
-  const _isGoogleIndexer = /googlebot|google-inspectiontool|adsbot-google|mediapartners-google|apis-google|googleother|storebot-google|bingbot|msnbot|adidxbot|duckduckbot|claude-user|claude-searchbot|chatgpt-user|oai-searchbot|perplexity-user|digipincode-indexnow|google-site-verification|examstatusauditbot|skm-site-monitor|skm-network-audit/i.test(_uaGeo);
+  const _isGoogleIndexer = /googlebot|google-inspectiontool|adsbot-google|mediapartners-google|apis-google|googleother|storebot-google|bingbot|msnbot|adidxbot|duckduckbot|claude-user|claude-searchbot|chatgpt-user|oai-searchbot|perplexity-user|amzn-searchbot|digipincode-indexnow|google-site-verification|examstatusauditbot|skm-site-monitor|skm-network-audit/i.test(_uaGeo);
   if (_country && _country !== 'IN' && !_isGoogleIndexer) {
     return new Response('Not available in your region', {
       status: 403,
@@ -136,6 +136,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const BOT_ALLOW = ['googlebot', 'google-inspectiontool', 'adsbot-google',
     'mediapartners-google', 'apis-google', 'feedfetcher-google',
     'bingbot', 'msnbot', 'adidxbot', 'duckduckbot',
+    // 10 Dec 2026 (phase 5.3): human-initiated AI agents + AI-search indexers.
+    // OAI-SearchBot, Claude-SearchBot and Amzn-SearchBot carry the token 'bot',
+    // so the crawler-token guard below 403'd them even though BOT_BLOCK never
+    // listed them. The *-User agents are listed for the same reason: they must
+    // pass on their own name, never on a token match.
+    'claude-user', 'claude-searchbot', 'chatgpt-user',
+    'oai-searchbot', 'perplexity-user', 'amzn-searchbot',
     'skm-site-monitor', 'skm-network-audit']; // our own monitors must keep working
   // 8 Nov 2026 SKM audit: bingbot/msnbot/adidxbot/duckduckbot added. The geo-guard
   // above already allows Bing indexers and robots.txt allows them, but this

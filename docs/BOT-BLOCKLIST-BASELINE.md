@@ -111,3 +111,24 @@ and `BOT_ALLOW` already permitted it, so no middleware change was needed.
 the same basis R1 used. If the 11 Dec 07:30 IST run prints ≥ 40% for 10 Dec, R2 is
 rolled back before any further bot is relaxed.
 
+
+### R3 — human-initiated AI agents · applied 10 Dec 2026, 19:05 IST · this run
+
+| Field | Value |
+|---|---|
+| Bots | Claude-User, Claude-SearchBot, ChatGPT-User, OAI-SearchBot, Perplexity-User, Amzn-SearchBot |
+| Gate reading before the row | 10 Dec UTC to 13:40 UTC — pincode-india-db **864,317** rows = **17.3%** of the 5M cap; account-wide **1,016,818** rows = **20.3%** of the cap. Hourly shape: 0.7k–4.5k rows/hour ambient, plus two ~405k seed-apply bursts at 08:00 and 11:00 UTC (that cron is now scheduled off). Projected full UTC day ≈ 1.1M account-wide = **~22%**. Phase-5.3 gate is "under 40%": **MET** |
+| Change | `public/robots.txt` — one `User-agent` group listing all six with `Allow: /`, `Disallow: /search`, `Disallow: /api/`, `Crawl-delay: 2`. `src/middleware.ts` — six names added to `BOT_ALLOW`; `amzn-searchbot` added to the geo-guard indexer regex |
+| Named reason | all six fetch a page because a human asked, or index for AI search. Each is one page per human action; an AI answer that cites us is traffic. Training-only crawlers (GPTBot, ClaudeBot, CCBot, Google-Extended, Bytespider, meta-external*) stay blocked. Three of the six carry the token `bot`, so the crawler-token guard 403'd them although `BOT_BLOCK` never listed them — and `amzn-searchbot` was missing from the geo guard, so it would have been geo-403'd anyway. Same dead-code defect class as Bingbot (R1) and DuckDuckBot (R2) |
+| Expected read cost | < 0.2% of the cap — per-page fetches, absorbed by the 7-day edge HTML cache |
+| Rollback | delete the "human-initiated AI agents" group in `public/robots.txt` and revert the `BOT_ALLOW` + geo-guard lines in `src/middleware.ts` (git revert of this commit) |
+
+**Caveat, stated plainly:** 10 Dec UTC is still not closed (it closes 11 Dec 05:30
+IST). The row is scored on the measured partial day plus the projection, the same
+basis R1 and R2 used. If the 11 Dec 07:30 IST run prints ≥ 40% for 10 Dec, R3 is
+rolled back before any further relaxation.
+
+**Phase 5 status after R3:** R1 Bingbot, R2 DuckDuckBot, R3 AI agents applied. R4 is
+a no-change row (no training crawler is ever allowed), so the relaxation programme is
+complete and 5.3 can be ticked. All three layers — robots.txt, geo guard, `BOT_ALLOW`
+— now agree for every bot that is allowed.
