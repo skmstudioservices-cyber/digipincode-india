@@ -1,1 +1,1 @@
-{"note":"phase 5.2: relax ONE bot (Bingbot) in robots.txt; middleware already allowed it since 8 Nov. bot-guard-verify.yml gains a rendered-robots.txt content assertion.","repos":["digipincode-india"],"requested_at":"2026-12-10T01:45:00Z"}
+{"note":"phase 5.3: allow DuckDuckBot — robots.txt group + geo-guard regex, so the 8 Nov BOT_ALLOW entry stops being dead code. Verify: bot-guard-verify.yml now asserts a duckduckbot group and a 200 for the DuckDuckBot UA.","repos":["digipincode-india"],"requested_at":"2026-12-10T02:38:00Z"}
