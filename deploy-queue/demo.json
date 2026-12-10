@@ -1,1 +1,9 @@
-{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev"}
+{
+  "repo": "Demo",
+  "project": "skm-lab",
+  "dir": ".",
+  "branch": "main",
+  "verify_url": "https://skm-lab.pages.dev",
+  "requested": "2026-12-10T01:05:00Z",
+  "reason": "builds/tools/setu-scoreboard + designs/layouts/setu-scoreboard + builds/index.html + designs/index.html"
+}
