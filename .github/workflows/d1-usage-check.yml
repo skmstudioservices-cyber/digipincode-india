@@ -4,6 +4,14 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "0 2 * * *"
+    # 10 Dec 2026 (phase 5.3 gate) — second slot, added because the gate is the
+    # only thing blocking 5.3 and it must not depend on one best-effort event.
+    # The 02:00 UTC schedule did not fire at all on 10 Dec, and :00 is the most
+    # contended minute on GitHub's scheduler; 06:17 UTC is off the hour, and the
+    # gate day (00:00 UTC) has long closed by then, so both slots score the same
+    # day. Cost: one GraphQL read per slot, zero D1 rows. Reversible: delete this
+    # line.
+    - cron: "17 6 * * *"
   # 10 Dec 2026 — the scheduled 02:00 UTC run did NOT fire on 10 Dec (GitHub drops
   # best-effort schedule events under load; d1-export-chunks 00:45 UTC was dropped the
   # same day). The GitHub App cannot press "Run workflow" (403), so this path is the
