@@ -1,1 +1,1 @@
-{"note":"17:16 IST 10 Dec 2026: the post-deploy rendered-page check now asserts the Ahrefs analytics tag as well as the verification meta, the beacon and GA4. Workflow-only change; no page, token, beacon or ad tag edited.","repos":["digipincode-india"],"requested_at":"2026-12-10T11:46:00Z"}
+{"note":"17:22 IST 10 Dec 2026: the daily seed-apply run no longer pays 409k rows for five counts (early exit + MAX(rowid)); schedule commented out. Script and workflow only, no page, token, beacon or ad tag touched.","repos":["digipincode-india"],"requested_at":"2026-12-10T11:52:00Z"}
