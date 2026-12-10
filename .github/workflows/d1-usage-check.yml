@@ -131,7 +131,11 @@ jobs:
           is_maintenance() {
             printf '%s' "$1" | grep -qE '^[[:space:]]*SELECT COUNT\(\*\) AS n FROM (villages|pincodes|states|districts|sub_districts);[[:space:]]*$' && return 0
             # The same proof written as one statement of scalar subqueries (409,110 rows
-            # = every row in all five tables). Seen once, on the 9 Dec gate day.
+            # = every row in all five tables). Ran on the 9 Dec gate day, and again on
+            # 10 Dec (404,067 rows, villages + pincodes) — it is a habit, not a one-off.
+            # Tolerated here so a proof query cannot fail the gate, but the read is real:
+            # see docs/D1-CHEAP-HEALTH-CHECKS.md — MAX(rowid) returns the same two counts
+            # for 2 rows read instead of 404,067. Issue that, not COUNT(*).
             printf '%s' "$1" | grep -qE '^[[:space:]]*SELECT \(SELECT COUNT\(\*\) FROM villages\) AS villages' && return 0
             return 1
           }
