@@ -1,0 +1,27 @@
+/* ------------------------------------------------------------------
+   Tailwind v4 — compiled by @tailwindcss/vite (see astro.config.mjs).
+   Phase 6.2 of the D1 -> JSON migration checklist (11 Dec 2026).
+
+   Preflight is deliberately NOT imported. Base.astro already ships the
+   site's own global reset + locked type scale (--fs-h1 ... --fs-body),
+   and Tailwind's preflight would override headings, lists and buttons.
+   So this entry loads only the theme layer (CSS variables) and the
+   utilities layer — every Tailwind class works, nothing existing moves.
+
+   If preflight is ever wanted, add:
+       @import "tailwindcss/preflight.css" layer(base);
+   and re-run the visual gate first.
+   ------------------------------------------------------------------ */
+
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+
+/* source(none) turns off automatic whole-repo scanning, then we declare the
+   only three places class names can live. Without this, src/data (328 KB of
+   plain data) and template strings such as `/data/search/p-${x}.json` were
+   minting junk utilities like .p-83 and .w-99. */
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "../components";
+@source "../layouts";
+@source "../pages";

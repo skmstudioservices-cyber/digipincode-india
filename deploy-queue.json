@@ -1,1 +1,1 @@
-{"note": "6.1 astro 7.5.0 upgrade + Astro v6 runtime API migration (locals.runtime -> cloudflare:workers)", "repos": ["digipincode-india"], "requested_at": "2026-12-10T23:09:40Z"}
+{"note": "6.2 Tailwind v4 via @tailwindcss/vite (theme + utilities layers, no preflight) — src/styles/tailwind.css + Base.astro import + astro.config vite plugin", "repos": ["digipincode-india"], "requested_at": "2026-12-10T23:40:00Z"}

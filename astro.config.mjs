@@ -1,5 +1,6 @@
 import { defineConfig } from 'astro/config';
 import cloudflare from '@astrojs/cloudflare';
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   output: 'server', // SSR + selective prerender (hybrid)
@@ -15,5 +16,10 @@ export default defineConfig({
   // anywhere in src/). Adapter 14 auto-enables a SESSION KV binding otherwise,
   // which would need a KV namespace that does not exist for this Worker.
   session: false,
+  // Tailwind v4 through the official Vite plugin (phase 6.2). The entry is
+  // src/styles/tailwind.css, imported once in src/layouts/Base.astro.
+  vite: {
+    plugins: [tailwindcss()],
+  },
   site: 'https://digipincode.india-in.workers.dev',
 });
