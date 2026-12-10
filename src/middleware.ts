@@ -91,7 +91,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // 10 Dec 2026 (phase 5.3): duckduckbot added — it was in BOT_ALLOW since 8 Nov but
   // NOT in this geo-guard regex, so every non-IN DuckDuckBot fetch was 403'd before
   // the allowlist was ever consulted. Same dead-code defect as the 8 Nov Bingbot allow.
-  const _isGoogleIndexer = /googlebot|google-inspectiontool|adsbot-google|mediapartners-google|apis-google|googleother|storebot-google|bingbot|msnbot|adidxbot|duckduckbot|claude-user|claude-searchbot|chatgpt-user|oai-searchbot|perplexity-user|amzn-searchbot|digipincode-indexnow|google-site-verification|examstatusauditbot|skm-site-monitor|skm-network-audit/i.test(_uaGeo);
+  const _isGoogleIndexer = /googlebot|google-inspectiontool|adsbot-google|mediapartners-google|apis-google|googleother|storebot-google|bingbot|msnbot|adidxbot|duckduckbot|claude-user|claude-searchbot|chatgpt-user|oai-searchbot|perplexity-user|amzn-searchbot|digipincode-indexnow|google-site-verification|examstatusauditbot|skm-site-monitor|skm-network-audit|ahrefsbot|ahrefssiteaudit|semrushbot|dataforseobot/i.test(_uaGeo);
   if (_country && _country !== 'IN' && !_isGoogleIndexer) {
     return new Response('Not available in your region', {
       status: 403,
@@ -128,7 +128,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // Plain substring matching 403'd Claude-SearchBot on every request — a bot that
   // was already allowed by BOT_ALLOW and by robots.txt. Verified live in run
   // 48558799827: claude-search 403 while the other five returned 200.
-  const BOT_BLOCK = ['reflectionbot','exasearchbot','exauser','ccbot','bytespider','petalbot','mj12bot','dotbot','dataforseobot','semrushbot','ahrefsbot','baiduspider','yandexbot','sogou','scrapy','diffbot','omgili','timpibot','gptbot','chatgpt agent','claudebot/','claude-web','anthropic-ai','perplexitybot','google-extended','meta-externalagent','meta-externalfetcher','cohere-ai','youbot','iaskspider','webzio','linespider','aihitbot','velenpublicwebcrawler','img2dataset','icc-crawler','amazonbot','applebot-extended','ahrefssiteaudit','tlm-scanner','l9scan','leakix','cms-checker'];  // 16 Oct 2026 SKM audit: enforce robots Amzn-SearchBot block in middleware + close AhrefsSiteAudit/tlm-scanner/l9scan gaps (top non-blocked read burners)
+  const BOT_BLOCK = ['reflectionbot','exasearchbot','exauser','ccbot','bytespider','petalbot','mj12bot','dotbot','baiduspider','yandexbot','sogou','scrapy','diffbot','omgili','timpibot','gptbot','chatgpt agent','claudebot/','claude-web','anthropic-ai','perplexitybot','google-extended','meta-externalagent','meta-externalfetcher','cohere-ai','youbot','iaskspider','webzio','linespider','aihitbot','velenpublicwebcrawler','img2dataset','icc-crawler','amazonbot','applebot-extended','tlm-scanner','l9scan','leakix','cms-checker'];  // 16 Oct 2026 SKM audit: enforce robots Amzn-SearchBot block in middleware + close AhrefsSiteAudit/tlm-scanner/l9scan gaps (top non-blocked read burners)
   if (_ua && BOT_BLOCK.some((b) => _ua.includes(b))) {
     return new Response('Forbidden', { status: 403, headers: { 'cache-control': 'no-store' } });
   }
@@ -149,6 +149,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
     // pass on their own name, never on a token match.
     'claude-user', 'claude-searchbot', 'chatgpt-user',
     'oai-searchbot', 'perplexity-user', 'amzn-searchbot',
+    // 11 Dec 2026 (phase 7.6): SEO audit crawlers. Ahrefs reported a weekly
+    // 'Broken redirect: 1 URL' on digipincode because the pages.dev 301 lands on
+    // the geo guard's 403 — a redirect whose target answers 4XX. They obey
+    // robots.txt (which still disallows them, unchanged), so the crawl cost is
+    // one homepage fetch; the benefit is that audits finally see the truth.
+    'ahrefsbot', 'ahrefssiteaudit', 'semrushbot', 'dataforseobot',
     'skm-site-monitor', 'skm-network-audit']; // our own monitors must keep working
   // 8 Nov 2026 SKM audit: bingbot/msnbot/adidxbot/duckduckbot added. The geo-guard
   // above already allows Bing indexers and robots.txt allows them, but this

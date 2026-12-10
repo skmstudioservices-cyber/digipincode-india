@@ -145,3 +145,21 @@ carries `bot` and is not in `BOT_ALLOW`. Re-verified live after the fix — all 
 agents 200, ClaudeBot / GPTBot / CCBot / Bytespider / Google-Extended still 403.
 Rule added: a blocklist entry that is a bare vendor name will match that vendor's
 contact address inside an allowed bot's UA; block on `token/`, never on the name.
+
+### R5 — SEO audit crawlers (Ahrefs / Semrush / DataForSEO) · applied 11 Dec 2026, 02:55 IST · this run
+
+| Field | Value |
+|---|---|
+| Bots | AhrefsBot, AhrefsSiteAudit, SemrushBot, DataForSeoBot |
+| Gate reading before the row | pincode-india-db **864,317** rows = **17.3%** of the 5M cap on 10 Dec to 13:40 UTC; account-wide **1,016,818** = **20.3%**, projected close ~22% (row R3). Phase-5 gate is "under 40%": **MET** |
+| Defect it fixes | Ahrefs emailed a weekly "Broken redirect: 1 URL" for digipincode since 16 Oct 2026. Reproduced live 11 Dec: `https://digipincode.pages.dev/` → 301 → `https://digipincode.india-in.workers.dev/` → **403** (geo guard, then `BOT_BLOCK`). A 3XX whose target answers 4XX is exactly what Ahrefs scores as a broken redirect. Googlebot was never affected (200), so the defect was invisible to Search Console |
+| Change | `src/middleware.ts` — `ahrefsbot`, `ahrefssiteaudit`, `semrushbot`, `dataforseobot` added to the geo-guard indexer regex and to `BOT_ALLOW`; the same four removed from `BOT_BLOCK` |
+| Not changed | `public/robots.txt` — frozen (`docs/DO-NOT-TOUCH.md`). Its `User-agent: * → Disallow: /` still applies to these crawlers, so their crawl volume stays at one homepage fetch per audit. The middleware no longer turns that single fetch into a 403 |
+| Named reason | an audit crawler that cannot read the page cannot report the truth. The only thing a 403 bought us here was a permanent, false "broken redirect" row — the same dead-code class as R1 (Bingbot) and R2 (DuckDuckBot): robots.txt, the geo guard and `BOT_ALLOW` disagreed |
+| Expected read cost | < 0.2% of the cap — robots.txt keeps them to the homepage, which is already edge-cached |
+| Rollback | re-add the four names to `BOT_BLOCK`, delete them from `BOT_ALLOW` and from the geo-guard regex (git revert of this commit) |
+| Verification | `.github/workflows/redirect-gate.yml` — walks every redirect hop with the crawler's own UA and fails if a chain ends 4XX/5XX |
+
+**Caveat, stated plainly:** 10 Dec UTC is still not closed at the time of this row
+(it closes 11 Dec 05:30 IST). If the 11 Dec 07:30 IST run prints ≥ 40% for 10 Dec,
+R5 is rolled back together with R3.

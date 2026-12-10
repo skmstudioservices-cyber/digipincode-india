@@ -1,1 +1,1 @@
-{"note":"7.4 mapsnearme 4XX: geo guard 403 -> allow audit crawlers (6c9be4b)","repos":["mapsnearme"],"requested_at":"2026-12-10T18:40:00Z"}
+{"note":"7.6 digipincode broken redirect: pages.dev 301 landed on a geo-guard 403 for audit crawlers","repos":["digipincode-india"],"requested_at":"2026-12-10T20:50:00Z"}
