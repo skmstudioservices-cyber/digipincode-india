@@ -74,18 +74,22 @@ CANON_RE = re.compile(r"<link[^>]+rel=[\"']canonical[\"'][^>]*href=[\"']([^\"']+
 HREF_RE = re.compile(r"<a\s[^>]*href=[\"']([^\"'#]+)[\"']", re.I)
 
 
-def sitemap_urls(host):
-    """Return (sitemap_status, locs, note). Walks one level of a sitemap index."""
-    status, body, loc, ctype = fetch(host + "/sitemap.xml")
+def sitemap_urls(host, ua=None):
+    """Return (sitemap_status, locs, note, ua_used). Walks one level of a sitemap index."""
+    ua_used = ua or UA
+    status, body, loc, ctype = fetch(host + "/sitemap.xml", ua=ua_used)
+    if status in (0, 403) and ua_used == UA:
+        ua_used = GOOGLEBOT
+        status, body, loc, ctype = fetch(host + "/sitemap.xml", ua=ua_used)
     note = ""
     if status != 200 or "<" not in body:
-        return status, [], f"sitemap {status} {ctype[:30]}"
+        return status, [], f"sitemap {status} {ctype[:30]}", ua_used
     locs = LOC_RE.findall(body)
     if "<sitemapindex" in body[:2000].lower():
         children = locs[:6]
         out = []
         for c in children:
-            st, bd, _l, _c = fetch(c)
+            st, bd, _l, _c = fetch(c, ua=ua_used)
             if st == 200:
                 out.extend(LOC_RE.findall(bd))
         if not out:
@@ -103,7 +107,7 @@ def pick(urls, n=SAMPLE):
 
 def audit_site(host):
     t0 = time.time()
-    sm_status, locs, note = sitemap_urls(host)
+    sm_status, locs, note, ua_used = sitemap_urls(host)
     locs = [u for u in dict.fromkeys(locs)]
     sample = pick(locs)
     res = {
@@ -117,12 +121,14 @@ def audit_site(host):
         "no_meta": [],
         "throttled": [],
         "ua_probe": {},
+        "page_ua": "",
         "meta_total": 0,
         "orphans": [],
         "orphan_checked": 0,
         "note": note,
         "secs": 0,
     }
+    res["page_ua"] = ua_used
     g = fetch(host + "/", ua=GOOGLEBOT)[0]
     b = fetch(host + "/", ua=BINGBOT)[0]
     res["ua_probe"] = {"googlebot": g, "bingbot": b}
@@ -133,7 +139,7 @@ def audit_site(host):
     pages = {}
 
     def grab(u):
-        st, bd, lc, _ct = fetch(u)
+        st, bd, lc, _ct = fetch(u, ua=ua_used)
         return u, st, bd, lc
 
     with cf.ThreadPoolExecutor(max_workers=8) as ex:
