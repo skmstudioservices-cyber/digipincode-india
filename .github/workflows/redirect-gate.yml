@@ -79,10 +79,13 @@ jobs:
 
           echo "===== C. aadhaar-seva-kendra — every candidate internal URL ====="
           AA="https://aadhaar-seva-kendra-near-me.pages.dev"
-          for p in "/" "/index.html" "/robots.txt" "/sitemap.xml" "/404.html" "/sitemap" "/index"; do
+          for p in "/" "/index.html" "/robots.txt" "/sitemap.xml" "/404.html" "/sitemap" "/index" "/favicon.ico" "/book" "/centres" "/appointment" "/about" "/privacy" "/terms" "/delhi" "/cities/delhi" "/missing-page.html" "/og.png"; do
             chain "$AA$p" "ahrefsbot" "$AH" 200
           done
           chain "http://aadhaar-seva-kendra-near-me.pages.dev/" "ahrefsbot" "$AH" 200
+          echo "----- second aadhaar host -----"
+          chain "https://aadhaarcenternearme.pages.dev/" "ahrefsbot" "$AH" 200
+          chain "http://aadhaarcenternearme.pages.dev/" "ahrefsbot" "$AH" 200
 
           echo "===== D. digipincode — 25 sitemap URLs, final status must be 200 ====="
           curl -sS -m 40 -A "$GB" https://digipincode.india-in.workers.dev/sitemap.xml -o idx.xml || true
