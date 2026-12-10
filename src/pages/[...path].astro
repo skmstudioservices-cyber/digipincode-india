@@ -1,4 +1,5 @@
 ---
+import { dbFor } from '../lib/cf';
 import Layout from '../layouts/Base.astro';
 // Hierarchy catch-all router — URL structure v2
 // /{state}/  ·  /{state}/district-{d}/  ·  /{state}/district-{d}/{tehsil|taluk}-{t}/
@@ -22,7 +23,7 @@ if (typeof raw === 'string' && /^sitemap-(?:index|pages|flat|chhath|diwali|karva
 }
 let segs = (Array.isArray(raw) ? raw.join('/') : String(raw)).split('/').filter(Boolean).map(s => decodeURIComponent(s));
 const wasFlat = segs.length === 1 && segs[0].startsWith('india-IN-');
-const DB = Astro.locals.runtime.env.DB;
+const DB = dbFor(Astro.locals);
 
 const faqLd = (faq) => ({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
 const crumbLd = (items) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map((it, i) => ({ '@type': 'ListItem', position: i + 1, name: it[0], ...(it[1] ? { item: it[1] } : {}) })) });

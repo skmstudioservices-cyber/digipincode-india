@@ -1,10 +1,11 @@
 ---
+import { dbFor } from '../../lib/cf';
 // Legacy URL /village/{slug} → 301 direct to canonical flat URL (kills 2-hop redirect chain)
 import { villageUrl, districtUrl } from '../../lib/flaturls';
 import { getVillageBySlug } from '../../lib/db';
 export const prerender = false;
 const { slug } = Astro.params;
-const village = await getVillageBySlug(Astro.locals.runtime.env.DB, slug);
+const village = await getVillageBySlug(dbFor(Astro.locals), slug);
 if (!village) return Astro.redirect('/404');
 if (!village.state_slug || !village.district_slug) return Astro.redirect('/404');
 if (!village.sub_district_slug) return Astro.redirect(districtUrl(village.state_slug, village.district_slug), 301);

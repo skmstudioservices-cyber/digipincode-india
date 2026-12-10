@@ -1,10 +1,11 @@
 ---
+import { dbFor } from '../../lib/cf';
 // Legacy URL /pincode/{p} → 301 direct to canonical flat URL (kills 2-hop redirect chain)
 import { pincodeUrl } from '../../lib/flaturls';
 import { getPincode } from '../../lib/db';
 export const prerender = false;
 const { pincode } = Astro.params;
-const data = await getPincode(Astro.locals.runtime.env.DB, pincode);
+const data = await getPincode(dbFor(Astro.locals), pincode);
 if (!data) return Astro.redirect('/404');
 return Astro.redirect(pincodeUrl(data.state_slug, data.district_slug, pincode), 301);
 ---

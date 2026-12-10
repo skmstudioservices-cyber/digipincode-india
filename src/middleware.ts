@@ -9,6 +9,7 @@
 //    injected SERVER-SIDE into the raw HTML so it works for visitors AND
 //    appears in the HTML that AI crawlers fetch (no JS needed to see it).
 import { defineMiddleware } from 'astro:middleware';
+import { cf, ctxFor } from './lib/cf';
 
 // 30 Oct 2026 (D1 read incident): this is now the ONLY cache-bust control.
 // Previously the key used CF_VERSION_METADATA.id, so EVERY deploy wiped the whole
@@ -250,12 +251,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
   }
 
   // --- D1 read-replication session ---
-  const rt = (context.locals as any).runtime;
-  const db = rt?.env?.DB;
+  // Astro 6+: locals.runtime is gone. The binding comes from cloudflare:workers
+  // and the per-request session is attached to locals.DB (see src/lib/cf.ts).
+  const db = cf()?.DB;
   if (db && typeof db.withSession === 'function') {
     try {
-      const session = db.withSession();
-      (context.locals as any).runtime = { ...rt, env: { ...rt.env, DB: session } };
+      (context.locals as any).DB = db.withSession();
     } catch {
       // replication not available (e.g. local dev) — fall through to primary
     }
@@ -459,7 +460,7 @@ h1{font-size:1.6rem}a{color:#2563eb}</style></head><body>
     headers.set('Cache-Control', `public, max-age=3600, s-maxage=${PAGE_TTL}, stale-while-revalidate=86400, stale-if-error=86400`);
     const fresh = new Response(html, { status: res.status, headers });
     try {
-      const ctx = (context.locals as any).runtime?.ctx;
+      const ctx = ctxFor(context.locals);
       const put = cache.put(cacheKey(), fresh.clone());
       if (ctx?.waitUntil) ctx.waitUntil(put); else await put;
     } catch {
