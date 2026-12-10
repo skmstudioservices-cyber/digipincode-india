@@ -132,3 +132,16 @@ rolled back before any further relaxation.
 a no-change row (no training crawler is ever allowed), so the relaxation programme is
 complete and 5.3 can be ticked. All three layers — robots.txt, geo guard, `BOT_ALLOW`
 — now agree for every bot that is allowed.
+
+**Defect found by R3's own verification (10 Dec 2026, 19:25 IST).** The first live
+gate after the deploy returned `claude-search: 403` while the other five agents
+returned 200 (run 48558799827). Cause: `BOT_BLOCK` matched the plain substring
+`claudebot`, and Anthropic puts `+claudebot@anthropic.com` in the
+Claude-SearchBot user-agent string — so the *contact address* of the allowed bot
+matched the *name* of the blocked training crawler. Fix: the entry is now
+`claudebot/`, which matches the training crawler's token (`ClaudeBot/1.0`) and not
+the address. The crawler-token guard is a second net: any `ClaudeBot` string still
+carries `bot` and is not in `BOT_ALLOW`. Re-verified live after the fix — all six
+agents 200, ClaudeBot / GPTBot / CCBot / Bytespider / Google-Extended still 403.
+Rule added: a blocklist entry that is a bare vendor name will match that vendor's
+contact address inside an allowed bot's UA; block on `token/`, never on the name.

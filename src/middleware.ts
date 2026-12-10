@@ -122,7 +122,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
   //   Bytespider, meta-external*, cohere-ai...) and bulk SEO/data scrapers.
   //   Deliberately NOT in BOT_BLOCK: claude-user, claude-searchbot, chatgpt-user,
   //   perplexity-user, amzn-searchbot, oai-searchbot.
-  const BOT_BLOCK = ['reflectionbot','exasearchbot','exauser','ccbot','bytespider','petalbot','mj12bot','dotbot','dataforseobot','semrushbot','ahrefsbot','baiduspider','yandexbot','sogou','scrapy','diffbot','omgili','timpibot','gptbot','chatgpt agent','claudebot','claude-web','anthropic-ai','perplexitybot','google-extended','meta-externalagent','meta-externalfetcher','cohere-ai','youbot','iaskspider','webzio','linespider','aihitbot','velenpublicwebcrawler','img2dataset','icc-crawler','amazonbot','applebot-extended','ahrefssiteaudit','tlm-scanner','l9scan','leakix','cms-checker'];  // 16 Oct 2026 SKM audit: enforce robots Amzn-SearchBot block in middleware + close AhrefsSiteAudit/tlm-scanner/l9scan gaps (top non-blocked read burners)
+  // 10 Dec 2026 (phase 5.3): 'claudebot' -> 'claudebot/' so the block matches the
+  // TRAINING crawler's token (ClaudeBot/1.0) and not the contact address that
+  // Anthropic puts in the Claude-SearchBot string (+claudebot@anthropic.com).
+  // Plain substring matching 403'd Claude-SearchBot on every request — a bot that
+  // was already allowed by BOT_ALLOW and by robots.txt. Verified live in run
+  // 48558799827: claude-search 403 while the other five returned 200.
+  const BOT_BLOCK = ['reflectionbot','exasearchbot','exauser','ccbot','bytespider','petalbot','mj12bot','dotbot','dataforseobot','semrushbot','ahrefsbot','baiduspider','yandexbot','sogou','scrapy','diffbot','omgili','timpibot','gptbot','chatgpt agent','claudebot/','claude-web','anthropic-ai','perplexitybot','google-extended','meta-externalagent','meta-externalfetcher','cohere-ai','youbot','iaskspider','webzio','linespider','aihitbot','velenpublicwebcrawler','img2dataset','icc-crawler','amazonbot','applebot-extended','ahrefssiteaudit','tlm-scanner','l9scan','leakix','cms-checker'];  // 16 Oct 2026 SKM audit: enforce robots Amzn-SearchBot block in middleware + close AhrefsSiteAudit/tlm-scanner/l9scan gaps (top non-blocked read burners)
   if (_ua && BOT_BLOCK.some((b) => _ua.includes(b))) {
     return new Response('Forbidden', { status: 403, headers: { 'cache-control': 'no-store' } });
   }
