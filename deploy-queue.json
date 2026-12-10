@@ -1,1 +1,1 @@
-{"note": "6.2 Tailwind v4 via @tailwindcss/vite (theme + utilities layers, no preflight) — src/styles/tailwind.css + Base.astro import + astro.config vite plugin", "repos": ["digipincode-india"], "requested_at": "2026-12-10T23:40:00Z"}
+{"note": "6.2 follow-up: CACHE_VERSION v7->v8 so the stale 2.25-day-old cached HTML stops pointing at the deleted /_astro/_path_*.css", "repos": ["digipincode-india"], "requested_at": "2026-12-10T23:44:00Z"}
