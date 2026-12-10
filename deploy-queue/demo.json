@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2026-12-10T15:40:00Z",
-  "reason": "10 Dec radar run: ideas library now 589 records - GitHub Sponsors fee arithmetic added, Delhi construction ban / IPL 2027 squad gaps / patch week re-scored. Demo commit d288284"
+  "requested": "2026-12-10T19:20:00Z",
+  "reason": "11 Dec build run: inflation-mandate clock shipped to builds/trackers/inflation-mandate-clock/ (index.html, spec.md, draft.md, meta.json), design frozen at designs/layouts/inflation-mandate-clock/, both indexes updated. Demo commit 1267065, tag build/inflation-mandate-clock-2026-12-11"
 }
