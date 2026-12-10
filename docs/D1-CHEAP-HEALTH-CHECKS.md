@@ -51,10 +51,21 @@ one `COUNT(*)` on that day, then rebuild the table to restore density.
 
 ## Why this is written down
 
-The statement is not in any workflow in this repo — it is issued by hand, by a
-cron run or by an agent health check, which is exactly why a code review never
-caught it. It ran on 9 Dec (409,110 rows) and again on 10 Dec (404,067 rows).
-Two days in a row is a habit, not an accident.
+🟢 **Corrected 10 Dec 2026, 17:20 IST — this section was wrong.** It said the
+statement was "not in any workflow in this repo — issued by hand, by a cron run or
+by an agent health check". It *is* in a workflow: `scripts/apply-populate.mjs`, line
+30, called by `.github/workflows/d1-apply.yml` on its daily `50 23 * * *` schedule.
+Five `SELECT COUNT(*)` calls over `states`, `districts`, `sub_districts`, `pincodes`
+and `villages` = **409,110 rows**, printed as a one-line `Current rows:` log.
+
+The 10 Dec 11:36 UTC run proves it: the seed had finished long ago, the run wrote
+**0** rows, and it still spent **409,165** rows read. `pincode-india-db` went
+452,742 → 861,907 on the day in that one run.
+
+Fixed in the same commit: the script now exits before counting when every manifest
+file is already in `seed_applied`, `count()` uses `MAX(rowid)` (5 rows instead of
+409,110) unless `VERIFY_COUNTS=1` is set deliberately, and the daily schedule is
+commented out (restore by uncommenting two lines).
 
 `.github/workflows/d1-usage-check.yml` allow-lists this statement as
 `is_maintenance`, so it does **not** trip the per-run alarm — by design, because

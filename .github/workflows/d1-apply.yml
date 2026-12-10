@@ -1,7 +1,14 @@
 name: D1 Apply Seed Data
 on:
-  schedule:
-    - cron: '50 23 * * *'  # 23:50 UTC - 10 min before the 00:00 UTC D1 write-limit reset, so seed writes consume the ENDING day's quota and the new day stays free for other work (limit is PER ACCOUNT ~100k rows/day on free tier)
+  # 10 Dec 2026 — the daily 23:50 UTC schedule is DISABLED, not deleted.
+  # The seed finished: the 10 Dec run wrote 0 rows and still spent 409,110 rows read
+  # on five COUNT(*) calls (8.2% of the 5M/day cap), and that count is what pushed
+  # pincode-india-db to 70.9% on 9 Dec. The script now exits before counting when
+  # every seed file is already applied, so this schedule is a no-op anyway; it is
+  # commented out so the intent is visible rather than implied.
+  # Restore by uncommenting the two lines below.
+  # schedule:
+  #   - cron: '50 23 * * *'  # 23:50 UTC - 10 min before the 00:00 UTC D1 write-limit reset
   workflow_dispatch:
     inputs:
       max_rows:

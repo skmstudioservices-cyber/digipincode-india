@@ -27,8 +27,18 @@ function parseJsonOut(out) {
   return JSON.parse(out.slice(start, end + 1));
 }
 
+// 10 Dec 2026 — COUNT(*) over `villages` (384,479) plus the other four tables read
+// 409,110 rows: 8.2% of the 5M/day cap, for five numbers. D1 bills rows scanned, not
+// rows returned, so a full count of a 384k-row table is the most expensive thing this
+// repo does. MAX(rowid) is one index seek (5 rows in total) and equals the row count
+// while rowids are dense — which they are here: bulk-loaded once, never deleted.
+// A true COUNT(*) is allowed only in a deliberate audit run with VERIFY_COUNTS=1, and
+// it must be named as such in the run log. See docs/D1-CHEAP-HEALTH-CHECKS.md.
 function count(table) {
-  const j = parseJsonOut(run(['--command', `SELECT COUNT(*) AS n FROM ${table}`]));
+  const sql = process.env.VERIFY_COUNTS === '1'
+    ? `SELECT COUNT(*) AS n FROM ${table}`
+    : `SELECT MAX(rowid) AS n FROM ${table}`;
+  const j = parseJsonOut(run(['--command', sql]));
   return Number(j[0]?.results?.[0]?.n ?? 0);
 }
 
@@ -43,6 +53,15 @@ const appliedSet = new Set(
 let budget = maxRows;
 let applied = 0;
 let stoppedAt = null;
+
+// 10 Dec 2026 — early exit. The seed finished long ago: this run wrote 0 rows and
+// still paid for the five counts below. Check the manifest against seed_applied
+// first and stop before spending anything, while keeping the resume path intact for
+// the day the seed is extended.
+if (manifest.files.every((f) => appliedSet.has(f.file))) {
+  console.log('All seed files already applied — nothing to write. Skipping the row-count confirmation; re-run with VERIFY_COUNTS=1 to force a full count.');
+  process.exit(0);
+}
 for (const f of manifest.files) {
   if (appliedSet.has(f.file)) continue;
   if (f.rows > budget) { stoppedAt = f; break; }
