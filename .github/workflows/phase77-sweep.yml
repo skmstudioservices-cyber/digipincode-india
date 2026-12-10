@@ -17,6 +17,8 @@ on:
     branches-ignore: [main]
     paths:
       - '.github/workflows/phase77-sweep.yml'
+      - '.github/scripts/phase77_sweep.py'
+      - 'ops/phase77-hosts.txt'
   workflow_dispatch:
 
 permissions:
