@@ -124,7 +124,31 @@ jobs:
         run: |
           U="https://digipincode.india-in.workers.dev"
           c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -A 'digipincode-indexnow/1.0 (+https://digipincode.india-in.workers.dev/)' "$U/sitemap.xml")
-          h=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$U/")
-          echo "own-UA sitemap=$c  homepage=$h"
+          echo "own-UA sitemap=$c"
           if [ "$c" != "200" ]; then echo "FAIL: own IndexNow UA blocked ($c)"; exit 1; fi
-          echo "OK: content-level check passed"
+
+      # 10 Dec 2026 (health mode): the check above was status-only and sent NO UA,
+      # so the geo guard answered 403 on every run and the step still printed
+      # "content-level check passed". A green deploy was therefore not proof that the
+      # page renders. This reads the rendered HTML as Googlebot (an allowlisted
+      # crawler that passes the geo guard from a US runner) and asserts the three
+      # assets that must survive every deploy: the GSC verification meta, the
+      # first-party beacon and the analytics tag. Counts only — never print values.
+      - name: Post-deploy rendered-page check (tokens, beacon, analytics tag)
+        run: |
+          set -uo pipefail
+          U="https://digipincode.india-in.workers.dev/"
+          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          h=$(curl -s -o /tmp/home.html -w '%{http_code}' --max-time 40 -A "$GB" "$U?cb=$(date +%s)")
+          echo "homepage=$h bytes=$(wc -c < /tmp/home.html)"
+          [ "$h" = "200" ] || { echo "FAIL: homepage returned $h"; exit 1; }
+          gsv=$(grep -c 'name="google-site-verification"' /tmp/home.html || true)
+          bcn=$(grep -c '/api/collect' /tmp/home.html || true)
+          gat=$(grep -c 'googletagmanager.com/gtag' /tmp/home.html || true)
+          pn=$(grep -ci 'pincode' /tmp/home.html || true)
+          echo "verification-meta=$gsv beacon=$bcn gtag=$gat pincode-mentions=$pn"
+          [ "$gsv" -ge 1 ] || { echo "FAIL: GSC verification meta missing from the rendered page"; exit 1; }
+          [ "$bcn" -ge 1 ] || { echo "FAIL: first-party beacon missing from the rendered page"; exit 1; }
+          [ "$gat" -ge 1 ] || { echo "FAIL: analytics tag missing from the rendered page"; exit 1; }
+          [ "$pn" -ge 1 ] || { echo "FAIL: no content marker (pincode) in the rendered page"; exit 1; }
+          echo "OK: rendered page carries tokens, beacon, analytics tag and real content"
