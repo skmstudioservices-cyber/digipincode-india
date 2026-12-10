@@ -6,6 +6,14 @@ name: Bot Guard Verify
 
 on:
   workflow_dispatch:
+  # 10 Dec 2026 (phase 5.2): the GitHub App cannot dispatch workflows, so the
+  # bot-policy verify must trigger itself. Any robots.txt or middleware change
+  # now re-proves the rendered file and the UA gate automatically.
+  push:
+    paths:
+      - 'public/robots.txt'
+      - 'src/middleware.ts'
+      - '.github/workflows/bot-guard-verify.yml'
 
 jobs:
   check:
