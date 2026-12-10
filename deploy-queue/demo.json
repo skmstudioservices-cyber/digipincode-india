@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2026-12-10T13:20:00Z",
-  "reason": "New build builds/tools/gold-rate-today (round-trip loss on a 22K chain, Year in Search 2026 No.1 search); design designs/layouts/gold-rate-today; three idea records (gold-bill-line-audit, gold-savings-scheme-breakeven, silver-rate-today-round-trip); ideas 585 -> 588. Demo commit 84d9aae, tag build/gold-rate-today-2026-12-10"
+  "requested": "2026-12-10T13:26:00Z",
+  "reason": "Follow-up to the gold-rate-today build: corrected the 100 g city-premium figure in the build FAQ and its design preview (Rs 5,500, not Rs 4,298). Demo commit b8ad5b5, tag build/gold-rate-today-2026-12-10 moved to b8ad5b5"
 }
