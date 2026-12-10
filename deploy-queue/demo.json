@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2026-12-10T12:45:00Z",
-  "reason": "ideas 582 -> 583 records (odha-station-block-15-18-december-2026); Notion link corrected to the pipeline row; ideas/index.html and ideas.json updated; Demo commits 6062371 and 16e3bcf"
+  "requested": "2026-12-10T13:20:00Z",
+  "reason": "New build builds/tools/gold-rate-today (round-trip loss on a 22K chain, Year in Search 2026 No.1 search); design designs/layouts/gold-rate-today; three idea records (gold-bill-line-audit, gold-savings-scheme-breakeven, silver-rate-today-round-trip); ideas 585 -> 588. Demo commit 84d9aae, tag build/gold-rate-today-2026-12-10"
 }
