@@ -129,7 +129,11 @@ jobs:
           # with ^[[:space:]]* — without it the exclusion silently matched nothing and
           # the alarm fired on the very statements it was meant to skip.
           is_maintenance() {
-            printf '%s' "$1" | grep -qE '^[[:space:]]*SELECT COUNT\(\*\) AS n FROM (villages|pincodes|states|districts|sub_districts);[[:space:]]*$'
+            printf '%s' "$1" | grep -qE '^[[:space:]]*SELECT COUNT\(\*\) AS n FROM (villages|pincodes|states|districts|sub_districts);[[:space:]]*$' && return 0
+            # The same proof written as one statement of scalar subqueries (409,110 rows
+            # = every row in all five tables). Seen once, on the 9 Dec gate day.
+            printf '%s' "$1" | grep -qE '^[[:space:]]*SELECT \(SELECT COUNT\(\*\) FROM villages\) AS villages' && return 0
+            return 1
           }
           # Retired statements — added 10 Dec 2026.
           # A statement that no longer exists in src/ cannot execute again, so failing
@@ -177,7 +181,10 @@ jobs:
           # integrity proof (what the site and the crawlers actually cost).
           MAINT=$(jq -r '.result[]? | [.rows_read, (.query | gsub("[\n\r\t]+"; " "))] | @tsv' \
             /tmp/ins-pincode-india-db.json /tmp/ins-seo-keywords-db.json 2>/dev/null \
-            | awk -F'\t' '$2 ~ /^[[:space:]]*SELECT COUNT\(\*\) AS n FROM (villages|pincodes|states|districts|sub_districts);[[:space:]]*$/ {s+=$1} END {print s+0}')
+            | awk -F'\t' '
+                $2 ~ /^[[:space:]]*SELECT COUNT\(\*\) AS n FROM (villages|pincodes|states|districts|sub_districts);[[:space:]]*$/ {s+=$1; next}
+                $2 ~ /^[[:space:]]*SELECT \(SELECT COUNT\(\*\) FROM villages\) AS villages/ {s+=$1}
+                END {print s+0}')
           MAINT=${MAINT:-0}
           RETIRED=$(jq -r '.result[]? | [.rows_read, (.query | gsub("[\n\r\t]+"; " "))] | @tsv' \
             /tmp/ins-pincode-india-db.json /tmp/ins-seo-keywords-db.json 2>/dev/null \
