@@ -80,6 +80,7 @@ jobs:
           echo "FAIL=$fail"
           exit $fail
       - name: Redirect probe (sitemap URLs must be final URLs)
+        if: always()
         run: |
           set -uo pipefail
           U="https://digipincode.india-in.workers.dev"
