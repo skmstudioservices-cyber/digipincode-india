@@ -93,10 +93,20 @@ jobs:
           curl -s -o /dev/null -m 25 -A "$AB" -w 'ahrefs robots.txt http=%{http_code}\n' "$U"
 
           fail=0
+          # 10 Dec 2026 (phase 5.3): a group may list several User-agent lines
+          # (RFC 9309). The old version kept only the last one, so a shared group
+          # reported the first five bots as "missing" — a false red.
           has_group() { awk -v want="$2" '
             { line=$0; sub(/#.*/,"",line); gsub(/^[ \t]+|[ \t]+$/,"",line); low=tolower(line) }
-            low ~ /^user-agent:/ { cur=tolower(substr(line, index(low,":")+1)); gsub(/[ \t]/,"",cur); next }
-            low ~ /^allow:[ \t]*\/$/ { if (cur==want) found=1 }
+            low == "" { next }
+            low ~ /^user-agent:/ {
+              if (seen) { delete uas; seen=0 }
+              u=tolower(substr(line, index(low,":")+1)); gsub(/[ \t]/,"",u); uas[u]=1; next
+            }
+            {
+              seen=1
+              if (low ~ /^allow:[ \t]*\/$/) { for (u in uas) if (u==want) found=1 }
+            }
             END { exit(found?0:1) }' "$1"; }
           star_blocks() { awk '
             { line=$0; sub(/#.*/,"",line); gsub(/^[ \t]+|[ \t]+$/,"",line); low=tolower(line) }
