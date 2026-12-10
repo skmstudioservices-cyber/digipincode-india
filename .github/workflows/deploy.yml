@@ -131,10 +131,16 @@ jobs:
       # so the geo guard answered 403 on every run and the step still printed
       # "content-level check passed". A green deploy was therefore not proof that the
       # page renders. This reads the rendered HTML as Googlebot (an allowlisted
-      # crawler that passes the geo guard from a US runner) and asserts the three
+      # crawler that passes the geo guard from a US runner) and asserts the four
       # assets that must survive every deploy: the GSC verification meta, the
-      # first-party beacon and the analytics tag. Counts only — never print values.
-      - name: Post-deploy rendered-page check (tokens, beacon, analytics tag)
+      # first-party beacon, the GA4 tag and the Ahrefs analytics tag.
+      # Counts only — never print a value, never print a key.
+      #
+      # 10 Dec 2026, 17:15 IST — the Ahrefs tag was the one required asset this step
+      # did NOT assert, so a deploy could have dropped it silently and the run would
+      # still have gone green. The standing rule is "verification token, beacon and
+      # ad/analytics tags survive every deploy"; this closes the gap.
+      - name: Post-deploy rendered-page check (tokens, beacon, GA4, Ahrefs)
         run: |
           set -uo pipefail
           U="https://digipincode.india-in.workers.dev/"
@@ -145,10 +151,12 @@ jobs:
           gsv=$(grep -c 'name="google-site-verification"' /tmp/home.html || true)
           bcn=$(grep -c '/api/collect' /tmp/home.html || true)
           gat=$(grep -c 'googletagmanager.com/gtag' /tmp/home.html || true)
+          ahf=$(grep -c 'analytics\.ahrefs\.com/analytics\.js' /tmp/home.html || true)
           pn=$(grep -ci 'pincode' /tmp/home.html || true)
-          echo "verification-meta=$gsv beacon=$bcn gtag=$gat pincode-mentions=$pn"
+          echo "verification-meta=$gsv beacon=$bcn gtag=$gat ahrefs=$ahf pincode-mentions=$pn"
           [ "$gsv" -ge 1 ] || { echo "FAIL: GSC verification meta missing from the rendered page"; exit 1; }
           [ "$bcn" -ge 1 ] || { echo "FAIL: first-party beacon missing from the rendered page"; exit 1; }
-          [ "$gat" -ge 1 ] || { echo "FAIL: analytics tag missing from the rendered page"; exit 1; }
+          [ "$gat" -ge 1 ] || { echo "FAIL: GA4 tag missing from the rendered page"; exit 1; }
+          [ "$ahf" -ge 1 ] || { echo "FAIL: Ahrefs analytics tag missing from the rendered page"; exit 1; }
           [ "$pn" -ge 1 ] || { echo "FAIL: no content marker (pincode) in the rendered page"; exit 1; }
-          echo "OK: rendered page carries tokens, beacon, analytics tag and real content"
+          echo "OK: rendered page carries verification meta, beacon, GA4, Ahrefs tag and real content"
