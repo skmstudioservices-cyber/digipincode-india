@@ -1,0 +1,45 @@
+name: Astro7 Build Test
+on:
+  push:
+    branches:
+      - feat/astro7
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Versions
+        run: |
+          node -v
+          npm -v
+          node -e "const p=require('./package.json');console.log('astro',p.dependencies.astro,'adapter',p.dependencies['@astrojs/cloudflare'],'wrangler',p.devDependencies.wrangler)"
+
+      - name: Install
+        run: |
+          set -o pipefail
+          npm install --no-audit --no-fund 2>&1 | tail -20
+
+      - name: Installed astro version
+        run: npx astro --version
+
+      - name: Build
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tail -60
+
+      - name: Output check
+        run: |
+          echo "== dist top =="
+          ls dist | head -20
+          echo "== worker =="
+          ls dist/_worker.js 2>/dev/null | head -3 || echo "NO _worker.js"
+          echo "== sizes =="
+          du -sh dist 2>/dev/null
