@@ -12,6 +12,13 @@ on:
     # day. Cost: one GraphQL read per slot, zero D1 rows. Reversible: delete this
     # line.
     - cron: "17 6 * * *"
+    # 10 Dec 2026, 16:05 IST — third slot. The 06:17 slot added at 06:40 UTC today
+    # could not have fired on 10 Dec (it was registered after 06:17 had passed), so
+    # tomorrow is still a two-event bet on a scheduler that already dropped one
+    # event on this repo. 09:43 UTC is off the hour and the gate day (00:00 UTC)
+    # closed long before it, so all three slots score the same complete day.
+    # Cost: one GraphQL read per slot, zero D1 rows. Reversible: delete this line.
+    - cron: "43 9 * * *"
   # 10 Dec 2026 — the scheduled 02:00 UTC run did NOT fire on 10 Dec (GitHub drops
   # best-effort schedule events under load; d1-export-chunks 00:45 UTC was dropped the
   # same day). The GitHub App cannot press "Run workflow" (403), so this path is the
