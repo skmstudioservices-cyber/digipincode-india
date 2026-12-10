@@ -6,8 +6,21 @@
 # Reason: the D1 free tier (5M rows read/day) was exceeded 5 days running,
 #   peaking at 33.8M. Non-Google crawlers returned no measurable traffic.
 # To reverse: restore the previous allow-list for Bingbot / AI-search crawlers.
+#
+# ⛔ DO NOT TOUCH (owner rule, 27 Nov 2026) — bot policy is frozen.
+#    Relax ONE bot at a time, and only with a baseline row and a rollback value.
+#
+# 10 Dec 2026 07:25 IST — phase 5.2, bot 1 of N: BINGBOT allowed.
+#   Baseline: pincode-india-db ambient 8,409 rows/day (9 Dec, excluding the
+#     phase-3 measurement hours 04:00-06:00 UTC); examstatus-db 5,459 rows on
+#     10 Dec to 01:38 UTC; account ambient ~14k rows/day = 0.3% of the 5M cap.
+#   Named reason: the worker middleware ALREADY permits bingbot/msnbot/adidxbot
+#     (BOT_ALLOW, 8 Nov 2026) and the geo guard already exempts bingbot, so
+#     robots.txt was the only layer still refusing it — the allowance was dead
+#     code for 32 days and Bing indexed nothing. Crawl-delay bounds the burst.
+#   Rollback: delete the "Bingbot" group below (git revert of this commit).
 
-# ---------- Allowed: Googlebot only ----------
+# ---------- Allowed: Googlebot ----------
 User-agent: Googlebot
 Allow: /
 Disallow: /search
@@ -22,6 +35,13 @@ User-agent: Google-InspectionTool
 Allow: /
 Disallow: /search
 Disallow: /api/
+
+# ---------- Allowed: Bingbot (phase 5.2, 10 Dec 2026 — one bot at a time) ----------
+User-agent: Bingbot
+Allow: /
+Disallow: /search
+Disallow: /api/
+Crawl-delay: 2
 
 # ---------- Everything else: denied ----------
 User-agent: *

@@ -28,3 +28,41 @@ jobs:
           echo "empty-ua     : $(code -H 'User-Agent:')"
           echo "empty-ua-deep: $(curl -s -o /dev/null -w '%{http_code}' --max-time 25 -H 'User-Agent:' "$U"kerala)"
           echo "EXPECTED: normal/googlebot/bingbot=200, amzn/reflection/exa/ahrefs/empty-ua=403"
+
+      # Added 10 Dec 2026 (phase 5.2): the UA check above proves the middleware
+      # lets a bot in; it does not prove robots.txt lets it in. Read the RENDERED
+      # robots.txt as each bot, then assert the groups that matter.
+      - name: Rendered robots.txt (per bot, content-level)
+        run: |
+          set +e
+          U="https://digipincode.india-in.workers.dev/robots.txt"
+          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          BB='Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)'
+          AB='Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)'
+          echo "--- as Googlebot ---"
+          curl -s -m 25 -A "$GB" -w '\n[http %{http_code} | %{size_download}b]\n' "$U" | tee /tmp/r_gb.txt
+          echo "--- as Bingbot ---"
+          curl -s -m 25 -A "$BB" -w '\n[http %{http_code} | %{size_download}b]\n' "$U" | tee /tmp/r_bb.txt
+          echo "--- as AhrefsBot (must be refused at the edge) ---"
+          curl -s -o /dev/null -m 25 -A "$AB" -w 'ahrefs robots.txt http=%{http_code}\n' "$U"
+
+          fail=0
+          has_group() { awk -v want="$2" '
+            { line=$0; sub(/#.*/,"",line); gsub(/^[ \t]+|[ \t]+$/,"",line); low=tolower(line) }
+            low ~ /^user-agent:/ { cur=tolower(substr(line, index(low,":")+1)); gsub(/[ \t]/,"",cur); next }
+            low ~ /^allow:[ \t]*\/$/ { if (cur==want) found=1 }
+            END { exit(found?0:1) }' "$1"; }
+          star_blocks() { awk '
+            { line=$0; sub(/#.*/,"",line); gsub(/^[ \t]+|[ \t]+$/,"",line); low=tolower(line) }
+            low ~ /^user-agent:/ { cur=tolower(substr(line, index(low,":")+1)); gsub(/[ \t]/,"",cur); next }
+            low ~ /^disallow:[ \t]*\/$/ { if (cur=="*") found=1 }
+            END { exit(found?0:1) }' "$1"; }
+
+          has_group /tmp/r_gb.txt googlebot   && echo "PASS googlebot group allows /"  || { echo "FAIL googlebot group missing"; fail=1; }
+          has_group /tmp/r_bb.txt bingbot     && echo "PASS bingbot group allows /"    || { echo "FAIL bingbot group missing"; fail=1; }
+          grep -qi '^crawl-delay: 2' /tmp/r_bb.txt && echo "PASS bingbot crawl-delay present" || { echo "FAIL bingbot crawl-delay missing"; fail=1; }
+          star_blocks /tmp/r_bb.txt           && echo "PASS '*' group still denies everyone else" || { echo "FAIL '*' group no longer denies"; fail=1; }
+          grep -qi '^sitemap: https://digipincode.india-in.workers.dev/sitemap.xml' /tmp/r_bb.txt && echo "PASS sitemap line present" || { echo "FAIL sitemap line missing"; fail=1; }
+          grep -qiE '^user-agent: (gptbot|ccbot|bytespider)' /tmp/r_bb.txt && echo "FAIL AI crawler group missing" && fail=1 || echo "PASS no AI crawler group added"
+          echo "RESULT: $([ $fail -eq 0 ] && echo ALL-PASS || echo FAILURES)"
+          exit $fail
