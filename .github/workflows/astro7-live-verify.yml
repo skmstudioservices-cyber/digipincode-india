@@ -79,3 +79,14 @@ jobs:
 
           echo "FAIL=$fail"
           exit $fail
+      - name: Redirect probe (sitemap URLs must be final URLs)
+        run: |
+          set -uo pipefail
+          U="https://digipincode.india-in.workers.dev"
+          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          for p in /delhi/ /delhi /pincode/110001/ /pincode/110001 /uttar-pradesh/ /sitemap.xml /sitemap/pages.xml; do
+            out=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 30 -A "$GB" "$U$p")
+            echo "$p -> $out"
+          done
+          echo "--- sitemap sample lines ---"
+          curl -s --max-time 40 -A "$GB" "$U/sitemap/pages.xml" | head -c 600
