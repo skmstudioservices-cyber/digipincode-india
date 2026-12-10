@@ -91,13 +91,17 @@ jobs:
           echo "gptbot       : $(code -A 'Mozilla/5.0 (compatible; GPTBot/1.2; +https://openai.com/gptbot)')"
           echo "reflectionbot: $(code -A 'Mozilla/5.0 (compatible; Reflectionbot/1.0; +https://reflection.ai/bot)')"
           echo "exasearchbot : $(code -A 'Mozilla/5.0 (compatible; ExaSearchBot/1.0; +https://crawler.exa.ai/)')"
+          # 11 Dec 2026 (phase 7.6): the SEO audit crawlers are allowed now, so the
+          # pages.dev 301 stops landing on a 403 (Ahrefs' 'broken redirect').
           echo "ahrefsbot    : $(code -A 'Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)')"
+          echo "semrushbot   : $(code -A 'Mozilla/5.0 (compatible; SemrushBot/7~bl; +http://www.semrush.com/bot.html)')"
+          echo "dataforseo   : $(code -A 'Mozilla/5.0 (compatible; DataForSeoBot/1.0; +https://dataforseo.com/dataforseo-bot)')"
           echo "indexnow-own : $(code -A 'digipincode-indexnow/1.0 (+https://digipincode.india-in.workers.dev/)')"
           echo "gsv-verify   : $(code -A 'Mozilla/5.0 (compatible; Google-Site-Verification/1.0)')"
           echo "sitemap-own  : $(curl -s -o /dev/null -w '%{http_code}' --max-time 25 -A 'digipincode-indexnow/1.0 (+https://digipincode.india-in.workers.dev/)' "$U"sitemap.xml)"
           echo "empty-ua     : $(code -H 'User-Agent:')"
           echo "empty-ua-deep: $(curl -s -o /dev/null -w '%{http_code}' --max-time 25 -H 'User-Agent:' "$U"kerala)"
-          echo "EXPECTED: normal/googlebot/bingbot/duckduckbot=200, amzn/reflection/exa/ahrefs/empty-ua=403"
+          echo "EXPECTED: normal/googlebot/bingbot/duckduckbot/ahrefsbot/semrushbot/dataforseo=200, gptbot/reflection/exa/empty-ua=403"
 
       # Added 10 Dec 2026 (phase 5.2): the UA check above proves the middleware
       # lets a bot in; it does not prove robots.txt lets it in. Read the RENDERED
@@ -133,7 +137,7 @@ jobs:
           curl -s -m 25 -A "$GB" -w '\n[http %{http_code} | %{size_download}b]\n' "$U" | tee /tmp/r_gb.txt
           echo "--- as Bingbot ---"
           curl -s -m 25 -A "$BB" -w '\n[http %{http_code} | %{size_download}b]\n' "$U" | tee /tmp/r_bb.txt
-          echo "--- as AhrefsBot (must be refused at the edge) ---"
+          echo "--- as AhrefsBot (allowed since 11 Dec 2026; robots.txt still disallows it) ---"
           curl -s -o /dev/null -m 25 -A "$AB" -w 'ahrefs robots.txt http=%{http_code}\n' "$U"
 
           fail=0
