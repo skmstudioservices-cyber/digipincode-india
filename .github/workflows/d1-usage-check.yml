@@ -127,6 +127,18 @@ jobs:
           is_maintenance() {
             printf '%s' "$1" | grep -qE '^SELECT COUNT\(\*\) AS n FROM (villages|pincodes|states|districts|sub_districts);$'
           }
+          # Retired statements — added 10 Dec 2026.
+          # A statement that no longer exists in src/ cannot execute again, so failing
+          # the gate on it cries wolf for a day after every fix. This one is the old
+          # /search village fallback (`LIKE '%q%'` over 384,479 rows), removed in phase 3
+          # (commit 9ae816a: src/lib/db.ts searchVillages -> probePincode). Its rows stay
+          # printed below, because they are the real reason the 9 Dec gate day read 70.9%
+          # — they are just not actionable.
+          # If this query reappears in the insights, the code was reverted: read
+          # src/lib/db.ts before trusting the exclusion.
+          is_retired() {
+            printf '%s' "$1" | grep -qE '^SELECT v\.name, v\.slug, v\.pincode, sd\.slug AS sd_slug, d\.slug AS d_slug'
+          }
 
           ALARM=0
           for PAIR in pincode-india-db:74274a3f-9fca-42ec-9fbf-c707ffbc56a4 seo-keywords-db:b3d0300d-7362-489e-91e9-d2dfece64b63; do
@@ -141,6 +153,11 @@ jobs:
                   if is_maintenance "$FULL"; then
                     echo "| $NAME | \`$Q\` (known maintenance) | $RUNS | $READ | $PER |" >> "$GITHUB_STEP_SUMMARY"
                     echo "$NAME  runs=$RUNS  read=$READ  per_run=$PER  [known maintenance]  :: $Q"
+                    continue
+                  fi
+                  if is_retired "$FULL"; then
+                    echo "| $NAME | \`$Q\` (retired statement — cannot re-run) | $RUNS | $READ | $PER |" >> "$GITHUB_STEP_SUMMARY"
+                    echo "$NAME  runs=$RUNS  read=$READ  per_run=$PER  [retired in phase 3, not actionable]  :: $Q"
                     continue
                   fi
                   echo "| $NAME | \`$Q\` | $RUNS | $READ | $PER |" >> "$GITHUB_STEP_SUMMARY"
@@ -158,9 +175,16 @@ jobs:
             /tmp/ins-pincode-india-db.json /tmp/ins-seo-keywords-db.json 2>/dev/null \
             | awk -F'\t' '$2 ~ /^SELECT COUNT\(\*\) AS n FROM (villages|pincodes|states|districts|sub_districts);$/ {s+=$1} END {print s+0}')
           MAINT=${MAINT:-0}
+          RETIRED=$(jq -r '.result[]? | [.rows_read, (.query | gsub("[\n\r\t]+"; " "))] | @tsv' \
+            /tmp/ins-pincode-india-db.json /tmp/ins-seo-keywords-db.json 2>/dev/null \
+            | awk -F'\t' '$2 ~ /^SELECT v\.name, v\.slug, v\.pincode, sd\.slug AS sd_slug, d\.slug AS d_slug/ {s+=$1} END {print s+0}')
+          RETIRED=${RETIRED:-0}
           echo "known-maintenance rows read on the gate day: $MAINT (full-table COUNT proof in d1-export-chunks.yml)"
+          echo "retired-statement rows read on the gate day: $RETIRED (old LIKE fallback, removed in phase 3 — cannot re-run)"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "Known maintenance on the gate day: **$MAINT** rows — the daily full-table \`COUNT(*)\` proof. Counted in the cap total, excluded from the per-run scan alarm." >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Retired statements on the gate day: **$RETIRED** rows — the old \`LIKE '%q%'\` village scan removed in phase 3 (commit 9ae816a). Still counted in the cap total, printed so the history is not lost, excluded from the per-run alarm because the code that ran it no longer exists." >> "$GITHUB_STEP_SUMMARY"
 
           if [ "$ALARM" -ne 0 ]; then
             echo "::error::a statement above reads more than 100,000 rows per run — find it before relaxing any bot (phase 5.3)"
