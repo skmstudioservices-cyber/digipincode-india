@@ -1,5 +1,10 @@
-2026-12-10
+2026-12-09
 # One-day pause, added 9 Dec 2026 07:10 IST by the digipincode D1->JSON migration run.
 # The GSC keyword sync reads ~3.5M of the account-wide 5M/day D1 read cap; the
 # read-only chunk export needs the 00:10 UTC window to itself to finish phase 2.3.
 # Line 1 is the only active line: the pause applies only on that UTC date.
+# LIFTED EARLY, 10 Dec 2026 05:35 IST (agent run): the ~3.5M-read cause was the
+# non-sargable lower(trim(keyword)) predicate, already rewritten to plain equality
+# in the Apply step. The 10 Dec sync file is sargable (READ_BUDGET 250k, expected
+# ~10k rows read), and the chunk export now runs at 00:45 UTC, not 00:10. Pause
+# date left at 2026-12-09 so it stays expired.
