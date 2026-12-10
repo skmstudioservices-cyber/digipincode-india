@@ -19,6 +19,35 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
+      # Added 10 Dec 2026 (phase 5.3): this job is push-triggered, so it used to
+      # start ~5 s after the commit and read the PREVIOUS deploy's robots.txt.
+      # Run 48458028165 failed exactly that way ("duckduckbot group missing")
+      # while the deploy that shipped the group was still building — a false red
+      # that would have triggered a pointless rollback. Checkout + wait for the
+      # live file to carry every User-agent group in HEAD before asserting.
+      - uses: actions/checkout@v4
+
+      - name: Wait for the deployed robots.txt to match this commit
+        run: |
+          python3 - <<'PY'
+          import re, subprocess, sys, time
+          want = [w.lower() for w in re.findall(r'(?mi)^user-agent:\s*(\S+)', open('public/robots.txt').read())]
+          url = 'https://digipincode.india-in.workers.dev/robots.txt'
+          ua = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          for i in range(24):
+              body = subprocess.run(['curl', '-s', '-m', '20', '-A', ua, url],
+                                    capture_output=True, text=True).stdout.lower()
+              have = set(re.findall(r'(?mi)^user-agent:\s*(\S+)', body))
+              missing = [w for w in want if w not in have]
+              if not missing:
+                  print(f'live after ~{i*10}s: all {len(want)} User-agent groups in HEAD are served')
+                  sys.exit(0)
+              print('waiting; missing', missing)
+              time.sleep(10)
+          print('FAIL: live robots.txt never matched HEAD')
+          sys.exit(1)
+          PY
+
       - name: Check UA responses
         run: |
           U="https://digipincode.india-in.workers.dev/"
