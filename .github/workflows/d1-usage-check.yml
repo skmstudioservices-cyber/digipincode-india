@@ -48,30 +48,44 @@ jobs:
         run: |
           set -uo pipefail
           CAP=5000000
+          # The 5M/day free cap is PER DATABASE, so the gate must read one database.
+          # 10 Dec 2026 fix: until today this step summed EVERY database on the account.
+          # On the 9 Dec gate print that produced 7,044,302 rows = 140.9% and a hard RED,
+          # when pincode-india-db (the only D1 the public site reads) was at 3,544,918 =
+          # 70.9% and the rest was seo-keywords-db. A gate that fails on another
+          # database's traffic hides the real signal it exists to measure.
           # pincode-india-db is the only D1 the public site reads.
+          SITE_DB=74274a3f-9fca-42ec-9fbf-c707ffbc56a4
           # Gate = the last complete UTC day (see the window note in the step above).
           DAY=$(date -u -d '1 day ago' +%F)
-          READ=$(jq -r '[.data.viewer.accounts[0].d1AnalyticsAdaptiveGroups[]?.sum.rowsRead] | add // 0' /tmp/d1-yday.json)
+          read_db() { jq -r --arg db "$2" '[.data.viewer.accounts[0].d1AnalyticsAdaptiveGroups[]? | select(.dimensions.databaseId == $db) | .sum.rowsRead] | add // 0' "$1"; }
+          read_all() { jq -r '[.data.viewer.accounts[0].d1AnalyticsAdaptiveGroups[]?.sum.rowsRead] | add // 0' "$1"; }
+          READ=$(read_db /tmp/d1-yday.json "$SITE_DB")
           READ=${READ:-0}
-          TODAYREAD=$(jq -r '[.data.viewer.accounts[0].d1AnalyticsAdaptiveGroups[]?.sum.rowsRead] | add // 0' /tmp/d1.json)
+          TODAYREAD=$(read_db /tmp/d1.json "$SITE_DB")
           TODAYREAD=${TODAYREAD:-0}
+          ACCT=$(read_all /tmp/d1-yday.json)
+          ACCT=${ACCT:-0}
           PCT=$(awk -v r="$READ" -v c="$CAP" 'BEGIN{printf "%.1f", (r/c)*100}')
-          echo "rows read on $DAY (gate day): $READ of $CAP = ${PCT}%"
-          echo "rows read on $(date -u +%F) so far (context): $TODAYREAD"
+          echo "pincode-india-db rows read on $DAY (gate day): $READ of $CAP = ${PCT}%"
+          echo "pincode-india-db rows read on $(date -u +%F) so far (context): $TODAYREAD"
+          echo "all databases on the account, $DAY (context only, not the gate): $ACCT"
           {
             echo "## D1 read pressure"
             echo ""
-            echo "| gate day (UTC) | rows read | cap | used | today so far |"
+            echo "| gate day (UTC) | pincode-india-db rows read | cap | used | today so far |"
             echo "|---|---|---|---|---|"
             echo "| $DAY | $READ | $CAP | ${PCT}% | $TODAYREAD |"
+            echo ""
+            echo "Account-wide on $DAY (context, every D1 summed — NOT the gate): $ACCT rows."
           } >> "$GITHUB_STEP_SUMMARY"
           if awk -v p="$PCT" 'BEGIN{exit !(p>=85)}'; then
-            echo "::error::D1 reads at ${PCT}% of the daily cap — the degradation ladder will take over soon. Relax nothing; check the top read path."
+            echo "::error::pincode-india-db reads at ${PCT}% of the daily cap — the degradation ladder will take over soon. Relax nothing; check the top read path."
             exit 1
           elif awk -v p="$PCT" 'BEGIN{exit !(p>=70)}'; then
-            echo "::warning::D1 reads at ${PCT}% of the daily cap — approaching the limit."
+            echo "::warning::pincode-india-db reads at ${PCT}% of the daily cap — approaching the limit."
           else
-            echo "D1 reads healthy at ${PCT}% of the daily cap."
+            echo "pincode-india-db reads healthy at ${PCT}% of the daily cap."
           fi
 
       # Added 9 Dec 2026 — phase 5 gate. The 140.8% day was not traffic: it was one
