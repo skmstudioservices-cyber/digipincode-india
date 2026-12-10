@@ -4,3 +4,4 @@ trigger at 2026-12-10T03:45:00Z
 # queries the GraphQL analytics dataset and the D1 Insights API only.
 trigger at 2026-12-10T05:45:00Z
 trigger at 2026-12-10T07:50:00Z
+trigger at 2026-12-10T07:58:00Z

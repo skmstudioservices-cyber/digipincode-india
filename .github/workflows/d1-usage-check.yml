@@ -124,8 +124,12 @@ jobs:
           # real signal the gate exists to measure.
           # Rules: one entry per real proof query, matched on the FULL statement, and
           # anything not listed that reads >100,000 rows per run still fails the gate.
+          # 10 Dec 2026 fix: D1 Insights keeps the query's leading whitespace, so the
+          # statement arrives as " SELECT ...". Every pattern below therefore starts
+          # with ^[[:space:]]* — without it the exclusion silently matched nothing and
+          # the alarm fired on the very statements it was meant to skip.
           is_maintenance() {
-            printf '%s' "$1" | grep -qE '^SELECT COUNT\(\*\) AS n FROM (villages|pincodes|states|districts|sub_districts);$'
+            printf '%s' "$1" | grep -qE '^[[:space:]]*SELECT COUNT\(\*\) AS n FROM (villages|pincodes|states|districts|sub_districts);[[:space:]]*$'
           }
           # Retired statements — added 10 Dec 2026.
           # A statement that no longer exists in src/ cannot execute again, so failing
@@ -137,7 +141,7 @@ jobs:
           # If this query reappears in the insights, the code was reverted: read
           # src/lib/db.ts before trusting the exclusion.
           is_retired() {
-            printf '%s' "$1" | grep -qE '^SELECT v\.name, v\.slug, v\.pincode, sd\.slug AS sd_slug, d\.slug AS d_slug'
+            printf '%s' "$1" | grep -qE '^[[:space:]]*SELECT v\.name, v\.slug, v\.pincode, sd\.slug AS sd_slug, d\.slug AS d_slug'
           }
 
           ALARM=0
@@ -173,11 +177,11 @@ jobs:
           # integrity proof (what the site and the crawlers actually cost).
           MAINT=$(jq -r '.result[]? | [.rows_read, (.query | gsub("[\n\r\t]+"; " "))] | @tsv' \
             /tmp/ins-pincode-india-db.json /tmp/ins-seo-keywords-db.json 2>/dev/null \
-            | awk -F'\t' '$2 ~ /^SELECT COUNT\(\*\) AS n FROM (villages|pincodes|states|districts|sub_districts);$/ {s+=$1} END {print s+0}')
+            | awk -F'\t' '$2 ~ /^[[:space:]]*SELECT COUNT\(\*\) AS n FROM (villages|pincodes|states|districts|sub_districts);[[:space:]]*$/ {s+=$1} END {print s+0}')
           MAINT=${MAINT:-0}
           RETIRED=$(jq -r '.result[]? | [.rows_read, (.query | gsub("[\n\r\t]+"; " "))] | @tsv' \
             /tmp/ins-pincode-india-db.json /tmp/ins-seo-keywords-db.json 2>/dev/null \
-            | awk -F'\t' '$2 ~ /^SELECT v\.name, v\.slug, v\.pincode, sd\.slug AS sd_slug, d\.slug AS d_slug/ {s+=$1} END {print s+0}')
+            | awk -F'\t' '$2 ~ /^[[:space:]]*SELECT v\.name, v\.slug, v\.pincode/ {s+=$1} END {print s+0}')
           RETIRED=${RETIRED:-0}
           echo "known-maintenance rows read on the gate day: $MAINT (full-table COUNT proof in d1-export-chunks.yml)"
           echo "retired-statement rows read on the gate day: $RETIRED (old LIKE fallback, removed in phase 3 — cannot re-run)"
