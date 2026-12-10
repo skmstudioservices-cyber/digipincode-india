@@ -33,6 +33,7 @@ jobs:
 
           UA = {'User-Agent': 'Mozilla/5.0 (compatible; SKMLinkGraph/1.0)'}
           MIN_INBOUND = int(os.environ.get('MIN_INBOUND', '3'))
+          MARKER = 'links:7.2'
 
           def get(url):
               try:
@@ -66,10 +67,12 @@ jobs:
                   s, h = get(u)
                   return u, s, h
 
+              print(f'{base}: sitemap {st}, {len(locs)} locs, sample {locs[0] if locs else "-"}')
+
               with ThreadPoolExecutor(max_workers=8) as ex:
                   pages = list(ex.map(fetch, locs))
 
-              canon, links, bad, warn = {}, {}, [], []
+              canon, links, bad, warn, marked = {}, {}, [], [], []
               for u, s, h in pages:
                   if s != 200:
                       bad.append((u, f'status {s}'))
@@ -82,6 +85,8 @@ jobs:
                       warn.append((u, 'no verification meta on this page'))
                   if 'analytics.js' not in h and 'gtag(' not in h:
                       warn.append((u, 'no analytics on this page'))
+                  if MARKER in h:
+                      marked.append(u)
                   for tag in ('div', 'main', 'h2'):
                       o = len(re.findall(rf'<{tag}[\s>]', h))
                       c = len(re.findall(rf'</{tag}>', h))
@@ -97,6 +102,7 @@ jobs:
               zeros = sorted(c for c in canons if inbound.get(c, 0) == 0)
               low = sorted(c for c in canons if 0 < inbound.get(c, 0) < MIN_INBOUND)
               vals = sorted(inbound.get(c, 0) for c in canons) or [0]
+              print(f'{base}: new-block present on {len(marked)} of {len(canon)} pages')
               print(f'{base}: pages {len(locs)} ok {len(canon)} | 0-inbound {len(zeros)} '
                     f'| under-{MIN_INBOUND} {len(low)} | min {vals[0]} median {vals[len(vals)//2]} max {vals[-1]}')
               for u, why in warn[:10]:
