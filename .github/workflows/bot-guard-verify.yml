@@ -102,6 +102,26 @@ jobs:
       # Added 10 Dec 2026 (phase 5.2): the UA check above proves the middleware
       # lets a bot in; it does not prove robots.txt lets it in. Read the RENDERED
       # robots.txt as each bot, then assert the groups that matter.
+      # 10 Dec 2026 (phase 5.3): the standing rule is that the verification
+      # tokens and the beacon script survive EVERY deploy, and a green deploy is
+      # not proof. Read the rendered homepage, not the status code.
+      - name: Rendered homepage (tokens + beacon must survive)
+        run: |
+          set +e
+          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          BODY=$(curl -s -L -m 30 -A "$GB" "https://digipincode.india-in.workers.dev/?cb=$RANDOM")
+          code=$(curl -s -o /dev/null -w '%{http_code}' -L -m 30 -A "$GB" "https://digipincode.india-in.workers.dev/")
+          fail=0
+          echo "homepage http=$code bytes=$(printf %s "$BODY" | wc -c)"
+          for tok in GlkDu5ZL-CyyKjwPSj9d9X3Y2qsHUj_qAwRwxiLr7nI Y_eKs_NNxezM-xRutg7oqy5Ga7qwl1W_ZbIPLGmn3pI; do
+            printf %s "$BODY" | grep -q "$tok" && echo "PASS gsc token ${tok:0:8}... present" || { echo "FAIL gsc token ${tok:0:8}... missing"; fail=1; }
+          done
+          printf %s "$BODY" | grep -q "/api/collect" && echo "PASS beacon /api/collect present" || { echo "FAIL beacon script missing"; fail=1; }
+          printf %s "$BODY" | grep -qi "monetag" && echo "INFO ad tag present (monetag)" || echo "INFO no ad tag on this host (none configured - nothing to lose)"
+          printf %s "$BODY" | grep -qiE "cities setup in progress|coming soon|undefined" && { echo "FAIL placeholder text on the homepage"; fail=1; } || echo "PASS no placeholder text"
+          echo "RESULT: $([ $fail -eq 0 ] && echo CONTENT-ALL-PASS || echo CONTENT-FAILURES)"
+          exit $fail
+
       - name: Rendered robots.txt (per bot, content-level)
         run: |
           set +e
