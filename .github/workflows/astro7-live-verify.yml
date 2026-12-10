@@ -68,3 +68,13 @@ jobs:
 
           echo "FAIL=$fail"
           exit $fail
+
+      - name: Pages mirror still redirects to the canonical host
+        if: always()
+        shell: bash {0}
+        run: |
+          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          echo "pages.dev root -> $(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 30 -A "$GB" https://digipincode.pages.dev/)"
+          echo "pages.dev /states -> $(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 30 -A "$GB" https://digipincode.pages.dev/states)"
+          echo "followed -> $(curl -sL -o /tmp/m.html -w '%{http_code} bytes=%{size_download}' --max-time 45 -A "$GB" https://digipincode.pages.dev/)"
+          echo "final host marker: $(grep -c 'google-site-verification' /tmp/m.html || true)"
