@@ -1,3 +1,4 @@
+import { dbFor, ctxFor } from '../../lib/cf';
 // src/pages/sitemap.xml.ts — Unified root sitemap index
 // Partitions all directory URLs into 15K-URL chunks under /sitemap/part-N.xml
 // Auto-updates as url_index rows grow or shrink.
@@ -19,7 +20,7 @@ export async function GET({ request, locals }) {
   const base = new URL(request.url).origin;
   const today = new Date().toISOString().slice(0, 10);
   try {
-    const db = locals?.runtime?.env?.DB;
+    const db = dbFor(locals);
     const cache = (globalThis as any).caches?.default;
     const key = new Request(request.url, { method: 'GET' });
     if (cache) {
@@ -55,7 +56,7 @@ export async function GET({ request, locals }) {
     const res = indexResponse(xml, 86400);
     if (cache) {
       try {
-        const ctx = (locals as any).runtime?.ctx;
+        const ctx = ctxFor(locals);
         const put = cache.put(key, res.clone());
         if (ctx?.waitUntil) ctx.waitUntil(put);
         else await put;

@@ -1,11 +1,11 @@
 ---
+import { dbFor, cf } from '../lib/cf';
 import Layout from '../layouts/Base.astro';
 // /admin — first-party analytics dashboard (B8). Password-gated via env ADMIN_KEY.
 export const prerender = false;
 
-const rt: any = (Astro.locals as any).runtime;
-const db = rt?.env?.DB;
-const ADMIN_KEY = rt?.env?.ADMIN_KEY;
+const db = dbFor(Astro.locals);
+const ADMIN_KEY = cf()?.ADMIN_KEY;
 const pw = Astro.url.searchParams.get('pw') || '';
 const authed = !!ADMIN_KEY && pw === ADMIN_KEY;
 

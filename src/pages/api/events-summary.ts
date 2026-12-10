@@ -1,3 +1,4 @@
+import { dbFor } from '../../lib/cf';
 // /api/events-summary — PUBLIC read-only summary of first-party analytics.
 //
 // 30 Nov 2026 — REWRITTEN FOR D1 QUOTA SAFETY.
@@ -37,7 +38,7 @@ function payload(body: unknown, status = 200) {
 }
 
 export async function GET({ locals, request }: any) {
-  const db = locals?.runtime?.env?.DB;
+  const db = dbFor(locals);
   if (!db?.prepare) return payload({ ok: false, error: 'db_unavailable' }, 503);
 
   const url = new URL(request.url);

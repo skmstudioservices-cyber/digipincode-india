@@ -1,4 +1,5 @@
 ---
+import { cf } from '../lib/cf';
 // /search — phase 2.5 + 2.6 + 3 of the D1 -> JSON migration.
 //
 // Before: three D1 queries, two of them `LIKE '%q%'` over villages (384,479 rows)
@@ -34,7 +35,7 @@ let note = '';
 const g = globalThis as any;
 const assetCache: Map<string, any> = (g.__dpcAssetCache ||= new Map<string, any>());
 
-const env = (Astro.locals as any)?.runtime?.env || {};
+const env = cf();
 const origin = new URL(Astro.url).origin;
 
 async function loadJson(path: string): Promise<any | null> {

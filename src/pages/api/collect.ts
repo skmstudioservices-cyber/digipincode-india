@@ -1,3 +1,4 @@
+import { dbFor } from '../../lib/cf';
 // /api/collect — first-party, anonymous analytics (B8, extended 15 Oct 2026).
 // One row per event in D1 `events`. No cookies, no PII, no precise location.
 // D1 WRITES ONLY (never read here) so it can't burn the read budget.
@@ -28,7 +29,7 @@ export async function POST({ request, locals }: any) {
     const raw = await request.text().catch(() => '');
     let b: any = {};
     try { b = JSON.parse(raw); } catch { b = {}; }
-    const db = locals?.runtime?.env?.DB;
+    const db = dbFor(locals);
     if (!db?.prepare) return new Response('ok', { headers: CORS });
 
     const host = String(b.host || '').slice(0, 100);

@@ -1,3 +1,4 @@
+import { dbFor, ctxFor } from '../../lib/cf';
 // src/pages/sitemap/[part].xml.ts — Chunked child sitemaps (15k URLs each, keyset pagination, 24h edge cached)
 export const prerender = false;
 const CHUNK = 15000;
@@ -26,7 +27,7 @@ export async function GET({ request, params, locals }) {
 }
 
 async function buildPart({ request, params, locals }): Promise<Response> {
-  const db = locals?.runtime?.env?.DB;
+  const db = dbFor(locals);
   if (!db) return xmlResponse(EMPTY_URLSET, 300);
   const base = new URL(request.url).origin;
   const m = String((params as any).part || '').match(/^part-(\d+)$/);
@@ -133,7 +134,7 @@ async function buildPart({ request, params, locals }): Promise<Response> {
   const res = xmlResponse(xml, 86400);
   if (cache) {
     try {
-      const ctx = (locals as any).runtime?.ctx;
+      const ctx = ctxFor(locals);
       const put = cache.put(key, res.clone());
       if (ctx?.waitUntil) ctx.waitUntil(put);
       else await put;

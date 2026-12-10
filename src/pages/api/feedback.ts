@@ -1,8 +1,9 @@
+import { dbFor } from '../../lib/cf';
 // POST /api/feedback — stores feature requests, update reports & issue reports in D1
 export const prerender = false;
 
 export async function POST({ request, locals }) {
-  const db = locals.runtime.env.DB;
+  const db = dbFor(locals);
   let body;
   try {
     body = await request.json();
