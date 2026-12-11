@@ -425,13 +425,22 @@ const COLLECTING = 'Coming soon — we are collecting this from government recor
      Scoped to coarse pointers and small viewports so the desktop keeps its
      compact rhythm. Inline links inside a paragraph are exempt (WCAG 2.5.8
      inline exception) and are left alone. */
+  /* Measured on the live site (run 48764688570): at 768px a wide tablet or a
+     touch laptop reports pointer:fine, so a media-query-only rule left the nav
+     at 34px and the share buttons at 32px. These four are therefore global —
+     44px costs a few pixels of chrome and works for a mouse and a thumb alike. */
+  .site-head nav a { min-height: 44px; display: inline-flex; align-items: center; }
+  .share a, .share button { min-height: 44px; display: inline-flex; align-items: center; }
+  details.faq summary { min-height: 44px; align-items: center; }
+  .save-btn { min-height: 44px; }
+  /* Dense footer chip list: 44px would add ~2,600px of scroll to a 60-link
+     list. 36px clears the WCAG 2.5.8 24px minimum with room to spare. */
+  .lf-links a { min-height: 36px; display: inline-flex; align-items: center; }
+
   @media (pointer: coarse), (max-width: 640px) {
     .cards { gap: .6rem; }
     .cards > .card { min-height: 64px; padding: .9rem 1rem; }
     .cards > .card > a:first-of-type { min-height: 44px; display: flex; align-items: center; }
-    .share a, .share button { min-height: 44px; display: inline-flex; align-items: center; }
-    details.faq summary { min-height: 44px; align-items: center; }
-    .save-btn { min-height: 44px; }
     /* The sticky header must stay ONE row on a phone: six nav links at 44px
        wrap into two rows at 360px, which would pin ~135px of chrome to the
        top of every page. So on touch the nav scrolls horizontally instead. */
@@ -439,10 +448,7 @@ const COLLECTING = 'Coming soon — we are collecting this from government recor
     .site-head .brand { flex: 0 0 auto; font-size: .95rem; }
     .site-head nav { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; gap: .1rem; }
     .site-head nav::-webkit-scrollbar { display: none; }
-    .site-head nav a { display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
-    /* Dense footer chip list: 44px would add ~2,600px of scroll to a 60-link
-       list. 36px clears the WCAG 2.5.8 24px minimum with room to spare. */
-    .lf-links a { min-height: 36px; display: inline-flex; align-items: center; }
+    .site-head nav a { white-space: nowrap; }
   }
 
   .tablewrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }

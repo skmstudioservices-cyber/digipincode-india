@@ -66,11 +66,13 @@ jobs:
             for (let i = 0; i < 30; i++) {
               try {
                 await p.goto(BASE + '/states/?cb=' + Date.now(), { waitUntil: 'load', timeout: 45000 });
-                const fw = await p.evaluate(() => {
-                  const a = document.querySelector('.cards > .card > a');
-                  return a ? getComputedStyle(a).fontWeight : null;
+                // Marker = the NEW rule itself: a 44px nav link. A fontWeight
+                // check would pass on the previous deploy and measure old CSS.
+                const navH = await p.evaluate(() => {
+                  const a = document.querySelector('.site-head nav a');
+                  return a ? +a.getBoundingClientRect().height.toFixed(1) : null;
                 });
-                if (fw === '700') { live = true; console.log('live after ' + (i + 1) + ' tries'); break; }
+                if (navH !== null && navH >= 44) { live = true; console.log('live after ' + (i + 1) + ' tries (nav ' + navH + 'px)'); break; }
               } catch (e) { console.log('poll ' + i + ': ' + String(e).slice(0, 90)); }
               await p.waitForTimeout(20000);
             }
