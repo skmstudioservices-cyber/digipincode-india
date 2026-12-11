@@ -18,12 +18,62 @@ if (!states.length) states = STATES_STATIC as any[];
 const stamps = await getDataStamps(dbFor(Astro.locals));
 const updated = newestStamp(stamps.states, stamps.districts);
 const updatedLabel = fmtStamp(updated);
+
+// BLOCK:STATES-SCHEMA (phase 10.5, 12 Dec 2026)
+// WHY: the page rendered a visible breadcrumb and a 37-state card grid but emitted
+// no page-level JSON-LD at all — only the site-wide WebSite/Organization from Base.
+// Google therefore had no breadcrumb entity and no itemised list of states, so the
+// hub could not earn a breadcrumb trail or a sitelinks-style list in the SERP.
+const BASE_URL = 'https://digipincode.india-in.workers.dev';
+const PAGE_URL = `${BASE_URL}/states/`;
+const pageTitle = 'All States of India — Pincode, Village & Panchayat Directory | Digipincode';
+const pageDesc = `Browse all ${states.length} states and union territories of India — each with its full district, tehsil, village, panchayat and pincode directory.`;
+const statesLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'CollectionPage',
+      '@id': PAGE_URL,
+      url: PAGE_URL,
+      name: pageTitle,
+      description: pageDesc,
+      inLanguage: 'en-IN',
+      isPartOf: { '@id': `${BASE_URL}/#website` },
+      breadcrumb: { '@id': `${PAGE_URL}#breadcrumb` },
+      mainEntity: { '@id': `${PAGE_URL}#states` },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      '@id': `${PAGE_URL}#breadcrumb`,
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${BASE_URL}/` },
+        { '@type': 'ListItem', position: 2, name: 'All States', item: PAGE_URL },
+      ],
+    },
+    {
+      '@type': 'ItemList',
+      '@id': `${PAGE_URL}#states`,
+      name: `States and union territories of India (${states.length})`,
+      numberOfItems: states.length,
+      itemListElement: states.map((s, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: s.name,
+        item: { '@type': 'AdministrativeArea', name: s.name, url: `${BASE_URL}${stateUrl(s.slug)}` },
+      })),
+    },
+  ],
+};
 ---
 <Layout
-  title="All States of India — Pincode, Village & Panchayat Directory | Digipincode"
-  description={`Browse all ${states.length} states and union territories of India — each with its full district, tehsil, village, panchayat and pincode directory.`}
+  title={pageTitle}
+  description={pageDesc}
   dataUpdated={updated}
 >
+  <Fragment slot="head">
+    <script type="application/ld+json" set:html={JSON.stringify(statesLd)} />
+  </Fragment>
+
   <nav class="breadcrumb" aria-label="Breadcrumb">
     <a href="/">Home</a> › All States
   </nav>
