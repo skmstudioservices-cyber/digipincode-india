@@ -102,12 +102,19 @@ jobs:
 
           # ---------------------------------------------------------------- 5
           echo "===== 5. the rest of the site still renders (regression) ====="
-          for u in "/states" "/pincode/110001" "/digipin/" "/search?q=110001"; do
+          # /pincode/<pin> answers 301 to its flat canonical /pin-code/<pin>/, so
+          # follow redirects here and score the FINAL status — a 301 to a 200 page
+          # is the site working, not a failure.
+          for u in "/states" "/digipin/" "/search?q=110001"; do
             C=$(curl -sS -o /dev/null -A "$GB" -m 30 -w "%{http_code}" "$B$u" 2>/dev/null)
             [ "$C" = "200" ] && ok "$u: 200" || fail "$u: $C"
           done
-          P=$(curl -sS -A "$GB" -m 30 "$B/pincode/110001" 2>/dev/null) || P=""
+          R=$(curl -sSL -o /dev/null -A "$GB" -m 30 -w "%{http_code}|%{url_effective}" "$B/pincode/110001" 2>/dev/null)
+          RC="${R%%|*}"; RU="${R#*|}"
+          [ "$RC" = "200" ] && ok "/pincode/110001 follows to $RU: 200" || fail "/pincode/110001 final status $RC ($RU)"
+          P=$(curl -sSL -A "$GB" -m 30 "$B/pincode/110001" 2>/dev/null) || P=""
           printf '%s' "$P" | grep -q 'google-site-verification' && ok "deep page carries the GSC meta" || fail "deep page lost the GSC meta"
+          printf '%s' "$P" | grep -q '/api/collect' && ok "deep page carries the beacon" || fail "deep page lost the beacon"
 
           echo "===== SUMMARY ====="
           if [ "$FAIL" -gt 0 ]; then echo "🔴 GATE FAIL — $FAIL failing check(s)"; exit 1; fi
