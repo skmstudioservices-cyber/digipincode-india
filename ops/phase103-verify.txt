@@ -1,1 +1,1 @@
-phase 10.3 — rerun after v25 deploy (11 Dec 2026 22:2x IST)
+phase 10.3 — rerun after the flat-state-link deploy (11 Dec 2026)
