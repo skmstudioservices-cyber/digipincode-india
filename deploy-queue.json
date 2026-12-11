@@ -1,1 +1,1 @@
-{"note": "6.2 follow-up: CACHE_VERSION v7->v8 so the stale 2.25-day-old cached HTML stops pointing at the deleted /_astro/_path_*.css", "repos": ["digipincode-india"], "requested_at": "2026-12-10T23:44:00Z"}
+{"note": "phase 6.3: node pinned to 22.23.4 (engines + .nvmrc + prebuild guard); rebuild to prove the pinned toolchain builds", "repos": ["digipincode-india"], "requested_at": "2026-12-11T00:37:00Z"}
