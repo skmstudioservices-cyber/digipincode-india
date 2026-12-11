@@ -20,9 +20,11 @@ name: Phase 10.7 gate (fallback search reads a single-digit row count)
 #                 internal_search log records source='chunk', not 'd1'
 #
 # Quota behaviour: leg 2 spends a handful of rows (single digit each). If the free
-# tier refuses reads because the day's cap is spent, the gate does not pretend to
-# pass — it defers leg 2 with a warning, runs legs 1 and 3, and the 00:20 UTC
-# schedule does the measurement on a fresh budget.
+# tier refuses reads because the day's cap is spent, the gate FAILS RED and says so
+# (12 Dec 2026 rule: the 20:36 UTC run on 11 Dec reported "success" while leg 2 was
+# never measured — a green tick over a missing measurement is the exact defect this
+# row exists to prevent). A red run means "not measured yet", never "measured bad".
+# The 00:25 UTC schedule takes the sample 25 min after the cap resets.
 
 on:
   workflow_dispatch:
@@ -71,9 +73,9 @@ jobs:
           # Plan first — EXPLAIN reads no rows.
           PLAN=$(q "EXPLAIN QUERY PLAN SELECT pincode, office_name FROM pincodes WHERE pincode = ? LIMIT 1" '["110001"]')
           if echo "$PLAN" | grep -qi "free tier daily row read"; then
-            echo "::warning::leg 2 deferred — the account is over the 5,000,000 rows/day free-tier read cap. Legs 1 and 3 passed; the 00:25 UTC schedule measures meta.rows_read on a fresh budget."
+            echo "::error::leg 2 NOT MEASURED — the account is over the 5,000,000 rows/day free-tier read cap, so meta.rows_read could not be sampled. Legs 1 and 3 passed; row 10.7 is NOT verified by this run. The 00:25 UTC schedule measures it on a fresh budget."
             echo "DEFERRED=1" >> "$GITHUB_ENV"
-            exit 0
+            exit 1
           fi
           echo "plan: $(echo "$PLAN" | jq -rc '.result[0].results // .result[0].meta // .')"
           if echo "$PLAN" | grep -q "SEARCH pincodes USING INDEX"; then
@@ -98,9 +100,9 @@ jobs:
           for PIN in 110001 400001 560001; do
             R=$(q "SELECT pincode, office_name FROM pincodes WHERE pincode = ? LIMIT 1" "[\"$PIN\"]")
             if echo "$R" | grep -qi "free tier daily row read"; then
-              echo "::warning::leg 2 deferred mid-run — daily read cap reached"
+              echo "::error::leg 2 NOT MEASURED mid-run — daily read cap reached after $WORST sample(s). Row 10.7 is NOT verified by this run."
               echo "DEFERRED=1" >> "$GITHUB_ENV"
-              exit 0
+              exit 1
             fi
             RR=$(echo "$R" | jq -r '.result[0].meta.rows_read // "null"')
             RW=$(echo "$R" | jq -r '.result[0].meta.rows_written // "null"')
@@ -116,6 +118,31 @@ jobs:
             if [ "$RR" -gt "$WORST" ]; then WORST=$RR; fi
             echo "PIN_${PIN}=$RR" >> "$GITHUB_ENV"
           done
+
+          # A miss must be an index seek too, not a scan: a value that is not in the
+          # table returns 0 rows and must still read a single-digit count. Without
+          # this leg, an index that answers hits but scans on misses would pass.
+          MISS=$(q "SELECT pincode, office_name FROM pincodes WHERE pincode = ? LIMIT 1" '["000000"]')
+          if echo "$MISS" | grep -qi "free tier daily row read"; then
+            echo "::error::leg 2 NOT MEASURED mid-run — daily read cap reached before the miss sample. Row 10.7 is NOT verified by this run."
+            echo "DEFERRED=1" >> "$GITHUB_ENV"
+            exit 1
+          fi
+          MRR=$(echo "$MISS" | jq -r '.result[0].meta.rows_read // "null"')
+          MN=$(echo "$MISS" | jq -r '.result[0].results | length')
+          echo "miss 000000 → rows_read=$MRR rows_returned=$MN"
+          case "$MRR" in
+            ''|null|*[!0-9]*) echo "::error::rows_read unreadable for the miss sample"; exit 1;;
+          esac
+          if [ "$MRR" -gt 9 ]; then
+            echo "::error::FALLBACK READ: FAIL — a miss read $MRR rows, so the probe scans when the key is absent"
+            exit 1
+          fi
+          if [ "$MN" -ne 0 ]; then
+            echo "::error::MISS: FAIL — 000000 returned $MN row(s); the sample is not a miss"
+            exit 1
+          fi
+          echo "MISS_ROWS=$MRR" >> "$GITHUB_ENV"
           echo "FALLBACK READ: PASS — worst case $WORST row(s) read per fallback lookup"
           echo "WORST=$WORST" >> "$GITHUB_ENV"
 
@@ -150,9 +177,9 @@ jobs:
             echo "|---|---|"
             echo "| 1 · code path | one D1 statement, PK equality + LIMIT 1 |"
             if [ "${DEFERRED:-0}" = "1" ]; then
-              echo "| 2 · meta.rows_read | deferred (daily read cap spent) |"
+              echo "| 2 · meta.rows_read | ❌ NOT MEASURED (daily read cap spent) — row 10.7 not verified |"
             else
-              echo "| 2 · meta.rows_read | 110001=${PIN_110001:-?} · 400001=${PIN_400001:-?} · 560001=${PIN_560001:-?} rows |"
+              echo "| 2 · meta.rows_read | 110001=${PIN_110001:-?} · 400001=${PIN_400001:-?} · 560001=${PIN_560001:-?} rows · miss=${MISS_ROWS:-?} |"
             fi
             echo "| 3 · live | static index answers, no DB banner |"
           } >> "$GITHUB_STEP_SUMMARY"
