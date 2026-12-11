@@ -16,6 +16,16 @@ import { BASE, parseSubSegment } from '../lib/urls';
 import { stateUrl, districtUrl, subUrl, villageUrl, pincodeUrl } from '../lib/flaturls';
 import { flatState, flatDistrict, flatSub, flatVillage, flatPincode } from '../lib/slug';
 import { FRESHNESS, fmtDate } from '../config/site';
+// Phase 8.1 (11 Dec 2026): locality names on pincode pages. LOCALITIES is a
+// static list of real area -> pincode pairs taken from the blogspot posts that
+// earned impressions, so the reverse map below costs ZERO D1 reads.
+import { LOCALITIES, titleCase } from '../data/localities.js';
+const LOC_BY_PIN = new Map<string, { slug: string; name: string }[]>();
+for (const l of LOCALITIES) {
+  const a = LOC_BY_PIN.get(l.pin) ?? [];
+  a.push({ slug: l.slug, name: titleCase(l.slug) });
+  LOC_BY_PIN.set(l.pin, a);
+}
 
 const raw = Astro.params.path ?? '';
 if (typeof raw === 'string' && /^sitemap-(?:index|pages|flat|chhath|diwali|karvachauth|[a-z0-9-]+)\.xml$/i.test(raw)) {
@@ -30,6 +40,9 @@ const crumbLd = (items) => ({ '@context': 'https://schema.org', '@type': 'Breadc
 const L = (n) => Number(n ?? 0).toLocaleString('en-IN');
 // Render nullable data fields as "Not available" (never a bare "null"/blank).
 const nv = (x) => { const s = x === null || x === undefined ? '' : String(x).trim(); return (!s || s.toLowerCase() === 'null') ? 'Not available' : s; };
+// A value that is safe to put in JSON-LD: empty when the field is missing, so a
+// schema property is omitted rather than shipped as the literal "Not available".
+const sv = (x) => { const s = x === null || x === undefined ? '' : String(x).trim(); return (!s || s.toLowerCase() === 'null') ? '' : s; };
 /* ===== BLOCK:404-REAL =====
    Returns a genuine HTTP 404 (not a 302 redirect). Fixes the GSC crawl-stats
    "Moved temporarily (302)" waste: missing hierarchy paths now answer with a
@@ -328,17 +341,26 @@ if (!dist) {
 } else if (pin) {
   // ---------- PINCODE (office page, district level) ----------
   const data_ = data.pin, vs = data.villages, ps = data.panchayats;
+  const locs = LOC_BY_PIN.get(pin) ?? [];
   const villageNames = vs.slice(0, 5).map(v => v.name).join(', ');
+  const locNames = locs.map(l => l.name);
+  const talukVal = sv(data_.taluk);
+  // Phase 8.1 (11 Dec 2026): every pincode page states what it covers — the
+  // district by name, plus the villages and localities mapped to it, or an
+  // explicit line when nothing is recorded. Never an invented name.
+  const coverage = (vs.length || locs.length)
+    ? `This pincode covers ${[vs.length ? `${vs.length} village${vs.length > 1 ? 's' : ''}` : '', locs.length ? `${locs.length} localit${locs.length > 1 ? 'ies' : 'y'}` : ''].filter(Boolean).join(' and ')} in ${data_.district_name} district.`
+    : `No village or locality names are recorded for pincode ${pin} in our directory yet. The delivery area is served by the ${data_.office_name} post office in ${data_.district_name} district, ${data_.state_name}.`;
   url = `${BASE}${pincodeUrl(state.slug, dist.slug, pin)}`;
   title = `Pincode ${pin}, ${data_.office_name} Post Office — ${data_.district_name}, ${data_.state_name} | Villages List, Panchayats, Delivery Status & Full Details`;
   desc = `Pincode ${pin}: ${data_.office_name} (${nv(data_.office_type)}), ${nv(data_.taluk)}, ${data_.district_name} district, ${data_.state_name}. Complete list of villages, panchayats, delivery status and post office details for pincode ${pin}.`;
   crumbItems = [['Home', `${BASE}/`], [data_.state_name, `${BASE}${stateUrl(state.slug)}`], [data_.district_name, `${BASE}${districtUrl(state.slug, dist.slug)}`], [`Pincode ${pin}`, url]];
   placeLd = { '@context': 'https://schema.org', '@graph': [
     { '@type': 'Place', '@id': url, name: `${data_.office_name} Post Office — Pincode ${pin}`, url,
-      address: { '@type': 'PostalAddress', streetAddress: data_.office_name, addressLocality: nv(data_.taluk), addressRegion: data_.state_name, addressCountry: 'IN', postalCode: String(pin) },
+      address: { '@type': 'PostalAddress', streetAddress: data_.office_name, ...(talukVal ? { addressLocality: talukVal } : {}), addressRegion: data_.state_name, addressCountry: 'IN', postalCode: String(pin) },
       containedInPlace: { '@type': 'AdministrativeArea', name: `${data_.district_name} district`, containedInPlace: { '@type': 'AdministrativeArea', name: `${data_.state_name} state` } } },
     { '@type': 'GovernmentOffice', '@id': `${url}#postoffice`, name: `${data_.office_name} Post Office`,
-      address: { '@type': 'PostalAddress', addressLocality: nv(data_.taluk), addressRegion: data_.state_name, addressCountry: 'IN', postalCode: String(pin) },
+      address: { '@type': 'PostalAddress', ...(talukVal ? { addressLocality: talukVal } : {}), addressRegion: data_.state_name, addressCountry: 'IN', postalCode: String(pin) },
       parentOrganization: { '@type': 'GovernmentOrganization', name: 'India Post' } }
   ] };
   crumbNav = `<a href="/">Home</a> › <a href="${stateUrl(state.slug)}">${data_.state_name}</a> › <a href="${districtUrl(state.slug, dist.slug)}">${data_.district_name}</a> › Pincode ${pin}`;
@@ -346,12 +368,14 @@ if (!dist) {
   heroSub = `${nv(data_.office_type)} post office in ${nv(data_.taluk)}, ${data_.district_name} district, ${data_.state_name}. Delivery status: ${nv(data_.delivery)}.`;
   chips = [`📮 ${nv(data_.office_type)}`, `🗺️ ${data_.district_name}`, `🚚 ${nv(data_.delivery)}`];
   if (vs.length) chips.push(`🏘️ ${vs.length} villages`);
+  if (locs.length) chips.push(`🏙️ ${locs.length} localit${locs.length > 1 ? 'ies' : 'y'}`);
   if (ps.length) chips.push(`🏛️ ${ps.length} panchayats`);
-  intro = `<strong>Pincode ${pin}</strong> is the postal index number for <strong>${data_.office_name}</strong> and the surrounding area in ${nv(data_.taluk)}, ${data_.district_name} district of ${data_.state_name}. It falls under the ${nv(data_.division)} division, ${nv(data_.region)} region and the ${nv(data_.circle)} postal circle.`;
+  intro = `<strong>Pincode ${pin}</strong> is the postal index number for <strong>${data_.office_name}</strong> and the surrounding area in ${nv(data_.taluk)}, ${data_.district_name} district of ${data_.state_name}. It falls under the ${nv(data_.division)} division, ${nv(data_.region)} region and the ${nv(data_.circle)} postal circle. ${coverage}`;
   faq = [
     [`What is pincode ${pin}?`, `Pincode ${pin} is the postal code of the ${data_.office_name} post office (${nv(data_.office_type)}) in ${data_.district_name} district, ${data_.state_name}.`],
     [`Which district and state does pincode ${pin} belong to?`, `Pincode ${pin} belongs to ${data_.district_name} district in ${data_.state_name}. The taluk for this pincode is ${nv(data_.taluk)}.`],
     [`Which villages come under pincode ${pin}?`, vs.length ? `Pincode ${pin} covers ${vs.length} village${vs.length > 1 ? 's' : ''}, including ${villageNames}${vs.length > 5 ? ` and ${vs.length - 5} more` : ''}.` : `No villages are mapped to pincode ${pin} in our directory yet.`],
+    [`Which localities and areas come under pincode ${pin}?`, locs.length ? `Pincode ${pin} covers ${locNames.slice(0, 6).join(', ')}${locNames.length > 6 ? ` and ${locNames.length - 6} more` : ''} in ${data_.district_name} district, ${data_.state_name}.` : `No locality names are recorded for pincode ${pin} yet; it is served by the ${data_.office_name} post office in ${data_.district_name} district, ${data_.state_name}.`],
     [`How do I write an address with pincode ${pin}?`, `Write it in the standard format: recipient name, ${data_.office_name}, ${nv(data_.taluk)}, ${data_.district_name}, ${data_.state_name} — PIN ${pin}.`],
   ];
   extraSections = `<h2>Pincode ${pin} post office details</h2><div class="factgrid">
@@ -364,7 +388,8 @@ if (!dist) {
       <div class="fact"><div class="k">Region</div><div class="v">${nv(data_.region)}</div></div>
       <div class="fact"><div class="k">Delivery</div><div class="v">${nv(data_.delivery)}</div></div>
     </div>`
-    + (vs.length ? `<h2>Villages under pincode ${pin}</h2><div class="cards">${vs.map(v => `<div class="card"><a href="${villageUrl(v.state_slug || state.slug, v.district_slug || dist.slug, v.sub_district_slug || '', v.slug, v.pincode)}">${v.name}</a>${v.ai_description ? `<p class="d">${v.ai_description}</p>` : ''}</div>`).join('')}</div>` : '')
+    + (locs.length ? `<h2>Areas and localities in pincode ${pin}</h2><p>${locs.length} localit${locs.length > 1 ? 'ies are' : 'y is'} mapped to pincode ${pin} in ${data_.district_name} district, ${data_.state_name}.</p><div class="cards">${locs.map(l => `<div class="card"><a href="/pin-code/${l.slug}/">${l.name}</a><p class="d">📍 ${data_.district_name} district · 📮 ${pin}</p></div>`).join('')}</div>` : '')
+    + (vs.length ? `<h2>Villages under pincode ${pin}</h2><p>${vs.length} village${vs.length > 1 ? 's are' : ' is'} mapped to pincode ${pin} in ${data_.district_name} district, ${data_.state_name}.</p><div class="cards">${vs.map(v => `<div class="card"><a href="${villageUrl(v.state_slug || state.slug, v.district_slug || dist.slug, v.sub_district_slug || '', v.slug, v.pincode)}">${v.name}</a><p class="d">${v.sub_district_name ? `${v.sub_district_name} ${subWordLocal(state.slug)} · ` : ''}${data_.district_name} district${v.population ? ` · 👥 ${L(v.population)}` : ''}</p>${v.ai_description ? `<p class="d">${v.ai_description}</p>` : ''}</div>`).join('')}</div>` : '')
     + (ps.length ? `<h2>Panchayats under pincode ${pin}</h2><div class="cards">${ps.map(p => `<div class="card"><a href="/panchayat/${p.lgd_code}">${p.local_body_name}</a></div>`).join('')}</div>` : '');
 }
 

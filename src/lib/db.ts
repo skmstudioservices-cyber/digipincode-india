@@ -80,9 +80,16 @@ export async function getPincode(db: DB, pincode: string) {
   );
 }
 
+// Phase 8.1 (11 Dec 2026): a pincode page must name its villages AND the tehsil
+// each one sits in. villages carries sub_district_id only, so the name/slug came
+// back undefined and every village link rendered with an empty tehsil segment.
+// LEFT JOIN on the sub_districts primary key = one index read per village row
+// (a pincode holds 1-60 villages), no scan, no extra statement.
 export async function getVillagesByPincode(db: DB, pincode: string) {
   const { results } = await withRetry(() =>
-    db.prepare('SELECT * FROM villages WHERE pincode = ? ORDER BY name').bind(pincode).all()
+    db.prepare(`SELECT v.*, sd.name AS sub_district_name, sd.slug AS sub_district_slug
+      FROM villages v LEFT JOIN sub_districts sd ON sd.id = v.sub_district_id
+      WHERE v.pincode = ? ORDER BY v.name`).bind(pincode).all()
   );
   return results;
 }

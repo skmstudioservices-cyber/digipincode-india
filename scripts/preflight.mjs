@@ -90,6 +90,21 @@ const baseChecks = [
 ];
 for (const [id, ok, detail] of baseChecks) check(id, ok, detail);
 
+// ---------------------------------------------------------------- pincode page (8.1)
+// A pincode page must name its district, its villages (with the tehsil each one
+// sits in) and the localities mapped to it. Both the locality map and the two
+// headings are asserted here so a refactor cannot quietly drop the names again.
+const route = read('src/pages/[...path].astro');
+const pincodeChecks = [
+  ['pincode:localities-import', route.includes("from '../data/localities.js'"), 'LOCALITIES import'],
+  ['pincode:localities-map', route.includes('LOC_BY_PIN.get(pin)'), 'locality reverse map keyed by pincode'],
+  ['pincode:localities-heading', route.includes('Areas and localities in pincode'), 'localities section'],
+  ['pincode:villages-heading', route.includes('Villages under pincode'), 'villages section'],
+  ['pincode:village-tehsil', route.includes('sub_district_name'), 'tehsil name shown per village'],
+  ['pincode:coverage-line', route.includes('No village or locality names are recorded'), 'explicit line when nothing is mapped'],
+];
+for (const [id, ok, detail] of pincodeChecks) check(id, ok, detail);
+
 // Ad tags: this site has none yet (Monetag activates after 50 clicks). If any ad
 // marker is present it must stay, so a removal fails the build instead of
 // silently costing revenue. Absence is reported, not failed.
@@ -117,6 +132,7 @@ if (has(WF)) {
     'Build Astro site',
     'Post-deploy live check',
     'Post-deploy rendered-page check',
+    'Post-deploy pincode-page content check',
     'Post-deploy PWA check',
     'Post-deploy Open Graph + Twitter card check',
     'Post-deploy CDN cache-rule check',

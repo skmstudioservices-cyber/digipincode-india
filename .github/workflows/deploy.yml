@@ -183,6 +183,48 @@ jobs:
           done
           echo "OK: deep routes render with content"
 
+      # 11 Dec 2026 (phase 8.1): a pincode page used to name only the post office
+      # and the district. It must now name the villages under the pincode, the
+      # tehsil each village sits in, and the localities mapped to it. Two real
+      # pincodes are read as an allowlisted crawler: 411027 (3 villages, Haveli
+      # taluk) and 110001 (Connaught Place locality, zero villages). Presence and
+      # counts only — no value is printed that is not already public on the page.
+      - name: Post-deploy pincode-page content check (district, villages, localities)
+        run: |
+          set -uo pipefail
+          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          U="https://digipincode.india-in.workers.dev"
+          TS=$(date +%s)
+
+          c=$(curl -s -o /tmp/p411027.html -w '%{http_code}' --max-time 40 -A "$GB" "$U/maharashtra/district-pune/pincode-411027/?cb=$TS")
+          d=$(grep -c 'Pune district' /tmp/p411027.html || true)
+          vh=$(grep -c 'Villages under pincode 411027' /tmp/p411027.html || true)
+          vn=$(grep -c 'Pimpale Nilakh' /tmp/p411027.html || true)
+          vt=$(grep -c 'Haveli' /tmp/p411027.html || true)
+          echo "pincode-411027=$c bytes=$(wc -c < /tmp/p411027.html) district=$d villages-heading=$vh village-name=$vn tehsil=$vt"
+          [ "$c" = "200" ] || { echo "FAIL: pincode 411027 returned $c"; exit 1; }
+          [ "$d" -ge 1 ] || { echo "FAIL: district name missing on pincode 411027"; exit 1; }
+          [ "$vh" -ge 1 ] || { echo "FAIL: villages section missing on pincode 411027"; exit 1; }
+          [ "$vn" -ge 1 ] || { echo "FAIL: village name missing on pincode 411027"; exit 1; }
+          [ "$vt" -ge 1 ] || { echo "FAIL: tehsil name missing on pincode 411027"; exit 1; }
+
+          c2=$(curl -s -o /tmp/p110001.html -w '%{http_code}' --max-time 40 -A "$GB" "$U/delhi/district-new-delhi/pincode-110001/?cb=$TS")
+          d2=$(grep -c 'New Delhi district' /tmp/p110001.html || true)
+          lh=$(grep -c 'Areas and localities in pincode 110001' /tmp/p110001.html || true)
+          ln=$(grep -c 'Connaught Place' /tmp/p110001.html || true)
+          echo "pincode-110001=$c2 bytes=$(wc -c < /tmp/p110001.html) district=$d2 localities-heading=$lh locality-name=$ln"
+          [ "$c2" = "200" ] || { echo "FAIL: pincode 110001 returned $c2"; exit 1; }
+          [ "$d2" -ge 1 ] || { echo "FAIL: district name missing on pincode 110001"; exit 1; }
+          [ "$lh" -ge 1 ] || { echo "FAIL: localities section missing on pincode 110001"; exit 1; }
+          [ "$ln" -ge 1 ] || { echo "FAIL: locality name missing on pincode 110001"; exit 1; }
+
+          gs=$(grep -c 'name="google-site-verification"' /tmp/p110001.html || true)
+          bc=$(grep -c '/api/collect' /tmp/p110001.html || true)
+          echo "deep-page verification-meta=$gs beacon=$bc"
+          [ "$gs" -ge 1 ] || { echo "FAIL: GSC verification meta missing on a pincode page"; exit 1; }
+          [ "$bc" -ge 1 ] || { echo "FAIL: beacon missing on a pincode page"; exit 1; }
+          echo "OK: pincode pages name district, villages, tehsil and localities"
+
       # 11 Dec 2026 (phase 6.4 PWA): manifest, service worker and offline fallback
       # are now part of the shipped site, so they are asserted on every deploy the
       # same way the tokens, beacon and analytics tags are. Counts and field names
