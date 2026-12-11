@@ -19,7 +19,10 @@ export async function GET({ request, locals }) {
     '/privacy-policy',
     '/terms',
     '/disclaimer',
-    '/saved',
+    // 11 Dec 2026 (phase 10.2): '/saved' removed. Phase 10.1 proved /saved/ is
+    // noindex by design (a private, device-local list), so listing it here asked
+    // Google to crawl a page that then refused indexing. The page stays live and
+    // footer-linked; it is just no longer advertised in the sitemap.
   ];
   const localityUrls = LOCALITIES.map((l) => `/pin-code/${l.slug}/`);
 

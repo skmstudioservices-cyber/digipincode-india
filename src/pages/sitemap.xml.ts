@@ -30,17 +30,21 @@ export async function GET({ request, locals }) {
       } catch {}
     }
 
+    // Phase 10.2 (11 Dec 2026): count only the rows the parts can actually list.
+    // url_index also holds an old slug scheme and a broken two-segment form (49,270
+    // rows, all 404); counting them asked Google to fetch three child sitemaps that
+    // are now empty. Cached under its own key so the scan runs once.
     let total = 0;
     if (db) {
       try {
-        const m = await db.prepare("SELECT v FROM meta WHERE k = 'url_index_count'").first();
+        const m = await db.prepare("SELECT v FROM meta WHERE k = 'url_index_count_valid'").first();
         total = Number((m as any)?.v || 0);
       } catch {}
       if (!total) {
         try {
-          const row = await db.prepare('SELECT COUNT(*) AS total FROM url_index').first();
+          const row = await db.prepare("SELECT COUNT(*) AS total FROM url_index WHERE url_path >= 'india-IN-' AND url_path < 'india-IN.' AND instr(url_path,'/') = 0").first();
           total = Number((row as any)?.total || 0);
-          try { await db.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('url_index_count', ?)").bind(String(total)).run(); } catch {}
+          try { await db.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('url_index_count_valid', ?)").bind(String(total)).run(); } catch {}
         } catch {}
       }
     }

@@ -1,20 +1,26 @@
 name: Phase 10.2 gate (sitemap URLs are final URLs, zero redirects)
 
 # WHY (11 Dec 2026, checklist 10.2 "Sitemap URLs equal final URLs, no redirects"):
-# a sitemap can list a URL that answers 301/302/410, or answers 200 while its own
-# canonical points somewhere else. Both waste crawl budget and both split signals,
-# and neither is visible in a 200 on the sitemap file itself. This gate reads the
-# LIVE sitemap index and its children, then proves per sampled URL:
-#   - the URL answers 200 with NO redirect (redirects are not followed)
-#   - the page's own <link rel="canonical"> equals that exact URL
-# and proves structurally, over EVERY <loc> in every child:
-#   - https, canonical host, no doubled slash, no query, no fragment, no space
-#   - no duplicate URL across children
-#   - no URL inside a known redirect family (/chhath/, /diwali/, /karva-chauth/,
-#     /v<n>/ cache-key prefix, uuid cache-key prefix) — those answer 301/410
-# Sampling is even across every child (first, last and the spread between), so a
-# keyset-pagination off-by-one at a part boundary is caught, not averaged away.
-# Zero writes. No D1 statement of its own (the sitemap endpoints do their own).
+# a sitemap can list a URL that answers 301/302/404/410, or answers 200 while its own
+# canonical points somewhere else. Both waste crawl budget and both split signals, and
+# neither is visible in a 200 on the sitemap file itself.
+#
+# Measured on the first run of this gate (11 Dec 2026): 164,038 URLs listed, and
+# 133 of 360 sampled URLs answered 404. Three causes, all fixed the same day:
+#   1. url_index stores url_path with a LEADING SLASH ("/india-IN-…") while the flat
+#      URL carries none, so the resolver's url_index lookup never matched and every
+#      flat URL fell through to a parse fallback that 404s when the pincode table's
+#      district disagrees with the village row.
+#   2. 24,631 rows hold a two-segment form ("/india-IN/state-…") and 24,639 hold an
+#      old slug scheme ("indapur-…-pin-codes-…"). Neither shape can resolve.
+#   3. '/saved' was listed although phase 10.1 proved it is noindex by design.
+#
+# This gate reads the LIVE index and children (cache-busted, one fetch per child) and
+# asserts, per sampled URL: 200 with NO redirect followed, and a self-referencing
+# canonical, and not noindex. Structurally, over EVERY <loc>: canonical host, no
+# doubled slash, no query/fragment/space, no duplicate, no retired-seasonal or
+# cache-key path, and a shape that can resolve.
+# Zero writes of its own. No D1 statement of its own.
 
 on:
   workflow_dispatch:
@@ -36,9 +42,9 @@ jobs:
           import re, sys, time, urllib.request, urllib.error
 
           BASE = "https://digipincode.india-in.workers.dev"
-          HOST = "digipincode.india-in.workers.dev"
           UA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
           PER_CHILD = 30
+          CB = str(int(time.time()))
 
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -53,7 +59,7 @@ jobs:
                       "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
                   })
                   try:
-                      with OPENER.open(req, timeout=60) as r:
+                      with OPENER.open(req, timeout=90) as r:
                           return r.status, dict(r.headers), r.read(limit).decode("utf-8", "replace")
                   except urllib.error.HTTPError as e:
                       return e.code, dict(e.headers), e.read(limit).decode("utf-8", "replace")
@@ -66,9 +72,12 @@ jobs:
               return [u.strip() for u in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", xml)]
 
           fails, notes = [], []
+          RETIRED = ("/chhath/", "/diwali/", "/karva-chauth/")
+          CORE = ("/", "/states", "/digipin/", "/about", "/contact", "/privacy-policy",
+                  "/terms", "/disclaimer")
 
-          # ---------- 1. the index ----------
-          code, hdrs, idx = fetch(BASE + "/sitemap.xml?cb=%d" % int(time.time()))
+          # ---------- 1. the index (cache-busted: the edge holds it 24h) ----------
+          code, hdrs, idx = fetch(BASE + "/sitemap.xml?cb=" + CB)
           print("INDEX  /sitemap.xml  http=%s  ctype=%s" % (code, hdrs.get("Content-Type")))
           if code != 200:
               print("FAIL: sitemap index answered %s" % code); sys.exit(1)
@@ -79,21 +88,21 @@ jobs:
           if not children:
               print("FAIL: index lists no child sitemaps"); sys.exit(1)
           for c in children:
-              if not c.startswith(BASE + "/sitemap/") or c.count("/") < 5:
+              if not c.startswith(BASE + "/sitemap/") or c.count("/") < 4:
                   fails.append("child loc malformed: %s" % c)
 
-          # ---------- 2. every child, every <loc>, structural checks ----------
-          all_urls, per_child = [], []
-          RETIRED = ("/chhath/", "/diwali/", "/karva-chauth/")
+          # ---------- 2. every child, ONE fetch each, every <loc> checked ----------
+          bodies, all_urls = {}, []
           for child in children:
-              c2, h2, xml = fetch(child)
               name = child.rsplit("/", 1)[-1]
+              c2, _, xml = fetch(child + "?cb=" + CB)      # one fetch per child, reused below
+              bodies[name] = xml
               if c2 != 200:
-                  fails.append("child %s answered %s" % (name, c2)); per_child.append((name, 0, 0)); continue
+                  fails.append("child %s answered %s" % (name, c2)); print("CHILD  %-14s http=%s" % (name, c2)); continue
               if "<urlset" not in xml:
                   fails.append("child %s is not a <urlset>" % name)
               us = locs(xml)
-              per_child.append((name, len(us), c2))
+              print("CHILD  %-14s http=%s  loc=%d" % (name, c2, len(us)))
               for u in us:
                   if not u.startswith(BASE + "/"):
                       fails.append("not on canonical host: %s" % u)
@@ -105,36 +114,40 @@ jobs:
                   if re.match(r"^/v\d+/", path): fails.append("cache-key prefix in sitemap: %s" % u)
                   if re.match(r"^/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(/|$)", path, re.I):
                       fails.append("uuid cache-key in sitemap: %s" % u)
+                  # shape whitelist: only the current flat scheme, the core pages and
+                  # /pin-code/<slug>/ can resolve. A bare old-scheme slug is read as a
+                  # state slug; a two-segment /india-IN/... path is read as state "india-IN".
+                  seg = path.strip("/")
+                  if seg and not (seg.startswith("india-IN-") and "/" not in seg) \
+                     and path not in CORE and not path.startswith("/pin-code/"):
+                      fails.append("URL shape does not resolve: %s" % u)
                   all_urls.append(u)
-              print("CHILD  %-14s http=%s  loc=%d" % (name, c2, len(us)))
 
-          total = len(all_urls)
-          uniq = len(set(all_urls))
+          total, uniq = len(all_urls), len(set(all_urls))
           print("\nURLS total=%d unique=%d" % (total, uniq))
+          if total == 0:
+              print("FAIL: zero URLs in the sitemap"); sys.exit(1)
+          if total < 100000:
+              fails.append("only %d URLs listed — expected >100,000 (filter too strict?)" % total)
           if uniq != total:
-              dupes = total - uniq
-              fails.append("%d duplicate URL(s) across children" % dupes)
+              fails.append("%d duplicate URL(s) across children" % (total - uniq))
               seen, done = set(), set()
               for u in all_urls:
                   if u in seen and u not in done:
                       done.add(u); fails.append("duplicate: %s" % u)
                   seen.add(u)
-          if total == 0:
-              print("FAIL: zero URLs in the sitemap"); sys.exit(1)
 
-          # shape histogram (segment depth + slug family)
           hist = {}
           for u in all_urls:
               path = u[len(BASE):].strip("/")
               if path == "": fam = "homepage"
-              elif path.startswith("india-IN-"): fam = "flat-directory (%d seg)" % (path.count("/") + 1)
+              elif path.startswith("india-IN-"): fam = "flat-directory"
               elif path.startswith("pin-code/"): fam = "pin-code locality"
-              elif path.count("/") == 0: fam = "core static"
-              else: fam = "other (%d seg)" % (path.count("/") + 1)
+              else: fam = "core static"
               hist[fam] = hist.get(fam, 0) + 1
           print("SHAPES:", "; ".join("%s=%d" % (k, v) for k, v in sorted(hist.items(), key=lambda x: -x[1])))
 
-          # ---------- 3. live sample: 200 with no redirect + self canonical ----------
+          # ---------- 3. live sample: 200, no redirect, self canonical, indexable ----------
           def sample(lst, n):
               if len(lst) <= n: return list(lst)
               step = (len(lst) - 1) / (n - 1)
@@ -143,43 +156,35 @@ jobs:
           picks, seen_pick = [], set()
           for child in children:
               name = child.rsplit("/", 1)[-1]
-              c2, _, xml = fetch(child)
-              us = locs(xml) if c2 == 200 else []
-              for u in sample(us, PER_CHILD):
+              for u in sample(locs(bodies.get(name, "")), PER_CHILD):
                   if u not in seen_pick:
                       seen_pick.add(u); picks.append((name, u))
 
           print("\nLIVE SAMPLE: %d URLs (even spread per child, first + last included)" % len(picks))
-          print("%-13s %-4s %-4s %-6s %s" % ("child", "http", "redir", "canon", "url"))
+          print("%-13s %-4s %-4s %-6s %-8s %s" % ("child", "http", "redir", "canon", "robots", "url"))
           live_fail = 0
           for name, u in picks:
               code, hdrs, html = fetch(u)
-              redirect = "yes" if 300 <= code < 400 else "no"
-              m = re.search(r'<link[^>]+rel=["\']canonical["\'][^>]*href=["\']([^"\']+)["\']', html, re.I)
-              if not m:
-                  m = re.search(r'<link[^>]+href=["\']([^"\']+)["\'][^>]*rel=["\']canonical["\']', html, re.I)
+              m = re.search(r'<link[^>]+rel=["\']canonical["\'][^>]*href=["\']([^"\']+)["\']', html, re.I) \
+                  or re.search(r'<link[^>]+href=["\']([^"\']+)["\'][^>]*rel=["\']canonical["\']', html, re.I)
               canon = m.group(1) if m else "(none)"
-              # a sitemap URL that tells Google not to index it is a contradiction:
-              # the entry asks for a crawl it then refuses to use (10.1 proved /saved
-              # is noindex; listing it here would be the same defect in reverse).
               hdr_robots = " ".join(str(v) for k, v in hdrs.items() if k.lower() == "x-robots-tag").lower()
               mm = re.search(r'<meta[^>]+name=["\']robots["\'][^>]*content=["\']([^"\']+)["\']', html, re.I)
-              meta_robots = (mm.group(1) if mm else "").lower()
-              noindex = ("noindex" in hdr_robots) or ("noindex" in meta_robots)
-              ok = (code == 200 and canon == u and not noindex)
-              if not ok:
+              noindex = ("noindex" in hdr_robots) or ("noindex" in (mm.group(1).lower() if mm else ""))
+              if code != 200 or canon != u or noindex:
                   live_fail += 1
                   fails.append("LIVE %s http=%s canonical=%s noindex=%s" % (u, code, canon, noindex))
-              print("%-13s %-4s %-4s %-6s %-8s %s" % (name, code, redirect, "ok" if canon == u else "DIFF", "NOINDEX" if noindex else "index", u[len(BASE):]))
+              print("%-13s %-4s %-4s %-6s %-8s %s" % (
+                  name, code, "yes" if 300 <= code < 400 else "no",
+                  "ok" if canon == u else "DIFF", "NOINDEX" if noindex else "index", u[len(BASE):]))
               time.sleep(0.12)
 
-          print("\nsampled=%d  live_fail=%d  structural_fail=%d" % (len(picks), live_fail, len(fails) - live_fail))
+          print("\nsampled=%d  live_fail=%d  other_fail=%d" % (len(picks), live_fail, len(fails) - live_fail))
           if notes:
-              print("NOTES (not a fail):")
-              for n in notes[:10]: print("  - " + n)
+              print("NOTES (not a fail): %d without a trailing slash, e.g. %s" % (len(notes), notes[0]))
           if fails:
               print("\nFAILURES (%d):" % len(fails))
-              for f in fails[:60]: print("  - " + f)
+              for f in fails[:200]: print("  - " + f)
               print("\nGATE 10.2: FAIL"); sys.exit(1)
-          print("\nGATE 10.2: PASS — every sampled sitemap URL answers 200 with no redirect and self-canonicals; all %d URLs are on the canonical host, unique and outside every redirect family." % total)
+          print("\nGATE 10.2: PASS — all %d sitemap URLs are on the canonical host, unique, inside a resolvable shape and outside every redirect family; every one of the %d sampled URLs answers 200 with no redirect, self-canonical and indexable." % (total, len(picks)))
           PY

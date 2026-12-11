@@ -138,7 +138,15 @@ if (segs.length === 1 && segs[0].startsWith('india-IN-')) {
   const slug = segs[0];
   let p = '';
   try {
-    const row = await DB.prepare('SELECT kind,state_slug,district_slug,sub_slug,village_slug,pincode FROM url_index WHERE url_path = ?').bind(slug).first();
+    // 11 Dec 2026 (phase 10.2): url_index stores url_path WITH a leading slash
+    // ("/india-IN-state-..."), while the flat URL carries none. The old lookup
+    // matched only the bare slug, so it never hit the row and every flat URL fell
+    // through to the parse fallback — which 404s whenever the pincode table's
+    // district disagrees with the village row (measured: 133 of 360 sampled
+    // sitemap URLs 404; pincode 791120 sits in pre-bifurcation district 41 while
+    // its village row is in keyi-panyor). Match both forms so the row resolves and
+    // the hierarchy renderer gets the slugs the village actually has.
+    const row = await DB.prepare('SELECT kind,state_slug,district_slug,sub_slug,village_slug,pincode FROM url_index WHERE url_path IN (?, ?)').bind(slug, `/${slug}`).first();
     if (row) {
       p = `/${row.state_slug}`;
       if (row.kind === 'district') p += `/district-${row.district_slug}`;

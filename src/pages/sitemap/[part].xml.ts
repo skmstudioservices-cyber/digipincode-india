@@ -3,6 +3,13 @@ import { dbFor, ctxFor } from '../../lib/cf';
 export const prerender = false;
 const CHUNK = 15000;
 const MAX_HOPS = 3;
+// Phase 10.2 (11 Dec 2026): url_index holds three URL generations — the current
+// single-segment flat slug ("india-IN-…"), an old slug scheme ("indapur-…-pin-codes-…")
+// and a broken two-segment form ("/india-IN/state-…"). Only the first resolves; the
+// other 49,270 rows answer 404 (measured 11 Dec 2026). A sitemap may list final URLs
+// only, so every query below is restricted to the flat scheme. The range uses
+// idx_url_index_path and instr() rejects a value with an inner slash.
+const VALID = "url_path >= 'india-IN-' AND url_path < 'india-IN.' AND instr(url_path,'/') = 0";
 
 const EMPTY_URLSET =
   '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>';
@@ -44,15 +51,18 @@ async function buildPart({ request, params, locals }): Promise<Response> {
   }
 
   let results: any[] = [];
-  const cursorKey = `part_start_15k_${i}`;
+  // Phase 10.2 (11 Dec 2026): cursors are namespaced v2 because every cursor
+  // written before this fix points into the malformed region (all of it sorts
+  // before the first valid row), which would make part-1 repeat part-0 once.
+  const cursorKey = `part_start_15k_v2_${i}`;
 
   if (i === 0) {
     try {
-      const r = await db.prepare('SELECT url_path FROM url_index ORDER BY url_path LIMIT ?').bind(CHUNK).all();
+      const r = await db.prepare('SELECT url_path FROM url_index WHERE ' + VALID + ' ORDER BY url_path LIMIT ?').bind(CHUNK).all();
       results = (r as any).results || [];
       if (results.length === CHUNK) {
         const nextStart = results[results.length - 1].url_path;
-        try { await db.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('part_start_15k_1', ?)").bind(nextStart).run(); } catch {}
+        try { await db.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('part_start_15k_v2_1', ?)").bind(nextStart).run(); } catch {}
       }
     } catch {}
   } else {
@@ -65,11 +75,11 @@ async function buildPart({ request, params, locals }): Promise<Response> {
 
     if (startCursor) {
       try {
-        const r = await db.prepare('SELECT url_path FROM url_index WHERE url_path > ? ORDER BY url_path LIMIT ?').bind(startCursor, CHUNK).all();
+        const r = await db.prepare('SELECT url_path FROM url_index WHERE url_path > ? AND ' + VALID + ' ORDER BY url_path LIMIT ?').bind(startCursor, CHUNK).all();
         results = (r as any).results || [];
         if (results.length === CHUNK) {
           const nextStart = results[results.length - 1].url_path;
-          try { await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(`part_start_15k_${i + 1}`, nextStart).run(); } catch {}
+          try { await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(`part_start_15k_v2_${i + 1}`, nextStart).run(); } catch {}
         }
       } catch {}
     } else {
@@ -78,7 +88,7 @@ async function buildPart({ request, params, locals }): Promise<Response> {
         let nearestIdx = -1;
         let nearestCursor: string | null = null;
         for (let k = i - 1; k >= 0 && k >= i - MAX_HOPS; k--) {
-          const pm = await db.prepare('SELECT v FROM meta WHERE k = ?').bind(`part_start_15k_${k}`).first();
+          const pm = await db.prepare('SELECT v FROM meta WHERE k = ?').bind(`part_start_15k_v2_${k}`).first();
           if ((pm as any)?.v) {
             nearestIdx = k;
             nearestCursor = (pm as any).v;
@@ -90,28 +100,28 @@ async function buildPart({ request, params, locals }): Promise<Response> {
           let cur = nearestIdx;
           let curCursor = nearestCursor;
           while (cur < i && curCursor) {
-            const nx = await db.prepare('SELECT url_path FROM url_index WHERE url_path > ? ORDER BY url_path LIMIT ?').bind(curCursor, CHUNK).all();
+            const nx = await db.prepare('SELECT url_path FROM url_index WHERE url_path > ? AND ' + VALID + ' ORDER BY url_path LIMIT ?').bind(curCursor, CHUNK).all();
             const arr = (nx as any).results || [];
             if (!arr.length) { curCursor = null; break; }
             curCursor = arr[arr.length - 1].url_path;
             cur++;
-            try { await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(`part_start_15k_${cur}`, curCursor).run(); } catch {}
+            try { await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(`part_start_15k_v2_${cur}`, curCursor).run(); } catch {}
           }
           if (cur === i && curCursor) {
-            const r4 = await db.prepare('SELECT url_path FROM url_index WHERE url_path > ? ORDER BY url_path LIMIT ?').bind(curCursor, CHUNK).all();
+            const r4 = await db.prepare('SELECT url_path FROM url_index WHERE url_path > ? AND ' + VALID + ' ORDER BY url_path LIMIT ?').bind(curCursor, CHUNK).all();
             results = (r4 as any).results || [];
           }
         } else {
           // Bounded OFFSET fallback if no cursor exists
           const offset = i * CHUNK;
-          const r5 = await db.prepare('SELECT url_path FROM url_index ORDER BY url_path LIMIT ? OFFSET ?').bind(CHUNK, offset).all();
+          const r5 = await db.prepare('SELECT url_path FROM url_index WHERE ' + VALID + ' ORDER BY url_path LIMIT ? OFFSET ?').bind(CHUNK, offset).all();
           results = (r5 as any).results || [];
           if (results.length) {
             try {
               const prevStart = results[0].url_path;
               await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(cursorKey, prevStart).run();
               if (results.length === CHUNK) {
-                await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(`part_start_15k_${i + 1}`, results[results.length - 1].url_path).run();
+                await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(`part_start_15k_v2_${i + 1}`, results[results.length - 1].url_path).run();
               }
             } catch {}
           }
