@@ -1,0 +1,33 @@
+name: Phase 10.3 gate (every canonical page has an internal link)
+
+# WHY (11 Dec 2026, checklist 10.3): a page can answer 200, be self-canonical and sit
+# in the sitemap and still be an orphan — nothing on the site links to it. Gate 10.2
+# proved the sitemap URLs are final URLs; this gate proves each of them is REACHABLE
+# by a real <a href> on another page of the site.
+#
+# Cost control: the sitemap children are 24h edge cached and this gate reads no D1
+# row of its own. It fetches ~60 live pages (parent/child model proof + one live
+# fetch per orphan candidate), not the whole 114k-URL site — the internal link graph
+# is rebuilt from the same phase-2 export chunks the pages render from, which phase 2
+# already proved is rows-in = rows-out.
+#
+# Reversible: delete this file and ops/phase103-verify.txt.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ops/phase103-verify.txt"
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Link graph — every canonical URL needs one inbound internal link
+        run: python3 ops/link-graph-phase103.py
