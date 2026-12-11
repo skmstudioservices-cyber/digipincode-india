@@ -275,6 +275,19 @@ export async function getTopVillagesByDistrict(db: DB, districtId: number, limit
   return results;
 }
 
+// Phase 10.3 (11 Dec 2026): every pincode office page in a district, so the district
+// page can link all of them. The phase-10.3 link gate measured 11,747 pincode pages
+// with no inbound internal link: tehsil pages list the pincodes their villages use, but
+// an office-only pincode (and every pincode in the 361 districts with no village records
+// yet) is in no tehsil list, and the district page listed no pincodes at all. One indexed
+// read of ~24 rows per district page; the pincode pages it links are already rendered.
+export async function getPincodesByDistrict(db: DB, districtId: number) {
+  const { results } = await withRetry(() =>
+    db.prepare('SELECT pincode, office_name FROM pincodes WHERE district_id = ? ORDER BY pincode').bind(districtId).all()
+  );
+  return results;
+}
+
 export async function searchAll(db: DB, q: string) {
   const like = `%${q}%`;
   // Hierarchy URLs (URL structure v2):

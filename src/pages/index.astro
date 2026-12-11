@@ -5,9 +5,15 @@ import { getStates } from '../lib/db';
 import { stateUrl } from '../lib/urls';
 
 export const prerender = false;
-// D1-resilience (16 Oct 2026): never 500 if D1 is over-quota/slow — fall back to an empty list.
+// D1-resilience (16 Oct 2026): never 500 if D1 is over-quota/slow — fall back to a static list.
+// Phase 10.3 (11 Dec 2026): the fallback used to be an EMPTY list, and the empty render was then
+// cached at the edge for 7 days — which is why the phase-10.3 link gate measured 0 state links
+// on the live homepage and all 37 state pages with no inbound link. src/data/states.json is the
+// same 37 rows as the export manifest, so a degraded render now still links every state.
+import STATES_STATIC from '../data/states.json';
 let states: any[] = [];
 try { states = await getStates(dbFor(Astro.locals)); } catch (e) { states = []; }
+if (!states.length) states = STATES_STATIC as any[];
 ---
 <Layout
   title="Panchayat & Village Pin Code List — India Pincode Search"

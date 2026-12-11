@@ -310,7 +310,15 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // Auto cache-bust: Cloudflare's version_metadata.id changes on EVERY deploy,
   // so the HTML cache key changes with each release and stale pages never persist.
   const CV = CACHE_VERSION; // stable across deploys — see CACHE_VERSION note above
-  const cacheKey = () => new Request(`${url.origin}/${CV}${url.pathname}`, { method: 'GET' });
+  // Phase 10.3 (11 Dec 2026): a PER-PATH key version. The homepage and /states were
+  // cached while D1 was refusing reads, so the edge has held a render with zero state
+  // links — and every one of the 37 state pages had no inbound internal link because of
+  // it. Bumping CACHE_VERSION would fix that, but it also throws away the whole warm
+  // cache and forces a cold render of every URL (the 30 Oct read-storm trap). This map
+  // moves only the two poisoned keys; bump a value here when a single page's cached
+  // copy must be replaced. Entries expire on PAGE_TTL like everything else.
+  const PAGE_KEY_VERSION: Record<string, string> = { '/': 'h1', '/states': 'h1' };
+  const cacheKey = () => new Request(`${url.origin}/${CV}${PAGE_KEY_VERSION[url.pathname] ? '-' + PAGE_KEY_VERSION[url.pathname] : ''}${url.pathname}`, { method: 'GET' });
 
 
   // =====================================================================
@@ -480,7 +488,12 @@ h1{font-size:1.6rem}a{color:#2563eb}</style></head><body>
     return ladder(isQuotaError(e) ? 'quota' : 'error');
   }
 
-  if (cacheable && cache && res.status === 200 && (res.headers.get('content-type') || '').includes('text/html')) {
+  if (cacheable && cache && res.status === 200 && (res.headers.get('content-type') || '').includes('text/html')
+      && !res.headers.get('x-skm-degraded')) {
+    // Phase 10.3 (11 Dec 2026): a page that rendered from a degraded data path (empty
+    // list fallback, quota ladder) must never be cached — a cached empty render is how
+    // the homepage lost every state link for days. Pages opt out by setting
+    // `x-skm-degraded: 1` on the response.
     // Read the body ONCE — a second res.text() would throw (body already used).
     let raw: string;
     try {

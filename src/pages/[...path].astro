@@ -11,6 +11,7 @@ import {
   getDistrictBySlug, getSubDistricts, getDistrictVillageStats, getTopVillagesByDistrict,
   getSubDistrictBySlug, getVillages, getVillageBySlug, getSiblingVillages, getSubdistrictVillageStats,
   getPincode, getVillagesByPincode, getPanchayatsByPincode, getPanchayatByVillage,
+  getPincodesByDistrict,
   getDataStamps,
 } from '../lib/db';
 import { BASE, parseSubSegment } from '../lib/urls';
@@ -268,6 +269,10 @@ if (!dist) {
 } else if (!sd && !vil && !pin) {
   data.subDistricts = await getSubDistricts(DB, dist.id);
   try { data.stats = await getDistrictVillageStats(DB, dist.id); data.top = await getTopVillagesByDistrict(DB, dist.id, 12); } catch {}
+  // Phase 10.3 (11 Dec 2026): every pincode office in the district, so the district page
+  // links all of them. Without this the 11,747 office-only pincodes (and every pincode in
+  // the 361 districts with no village records) had no inbound internal link at all.
+  try { data.pincodes = await getPincodesByDistrict(DB, dist.id); } catch { data.pincodes = []; }
 } else if (sd && !vil && !pin) {
   data.villages = await getVillages(DB, sd.id);
   try { data.siblings = await getSubDistricts(DB, dist.id); } catch {}
@@ -365,7 +370,13 @@ if (!dist) {
   const dWord = subWordLocal(state.slug) === 'taluk' ? 'taluk' : 'tehsil';
   extraSections = districtInsight(state.slug, dist.slug, dist.name, sds, dWord)
     + `<h2>Tehsils of ${dist.name}</h2><div class="cards">${sds.map(x => `<div class="card"><a href="${subUrl(state.slug, dist.slug, x.slug)}">${x.name}</a><p class="d">Tehsil / Taluk — villages & pincodes</p></div>`).join('')}</div>`
-    + `<h2>Largest villages in ${dist.name}</h2>` + (top.length ? `<div class="cards">${top.map(v => `<div class="card"><a href="${villageUrl(state.slug, dist.slug, v.sub_district_slug || '', v.slug, v.pincode)}">${v.name}</a><p class="d">📮 ${v.pincode}${v.population ? ` · 👥 ${L(v.population)}` : ''}</p></div>`).join('')}</div>` : nrLine(`Village names for ${dist.name} district are`));
+    + `<h2>Largest villages in ${dist.name}</h2>` + (top.length ? `<div class="cards">${top.map(v => `<div class="card"><a href="${villageUrl(state.slug, dist.slug, v.sub_district_slug || '', v.slug, v.pincode)}">${v.name}</a><p class="d">📮 ${v.pincode}${v.population ? ` · 👥 ${L(v.population)}` : ''}</p></div>`).join('')}</div>` : nrLine(`Village names for ${dist.name} district are`))
+    // Phase 10.3 (11 Dec 2026): the district's pincode hub. Every post office pincode in
+    // the district is linked here, including the office-only ones no tehsil list reaches.
+    + `<h2>Pincodes in ${dist.name} district</h2>`
+    + ((data.pincodes || []).length
+      ? `<p>${data.pincodes.length} post office pincode${data.pincodes.length === 1 ? '' : 's'} serve ${dist.name} district. Each one has its own page with the office type, delivery status, division and the villages it covers.</p><div class="cards">${data.pincodes.map((pc: any) => `<div class="card"><a href="${pincodeUrl(state.slug, dist.slug, pc.pincode)}">📮 Pincode ${pc.pincode}</a><p class="d">${pc.office_name || 'Post office'}</p></div>`).join('')}</div>`
+      : nrLine(`Pincode numbers for ${dist.name} district are`));
 } else if (sd && !vil && !pin) {
   // ---------- TEHSIL / TALUK ----------
   const vs = data.villages, sibs = data.siblings || [];

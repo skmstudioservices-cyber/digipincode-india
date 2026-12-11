@@ -188,10 +188,23 @@ def main():
         for pin in pins_here:
             tehsil_children[t_url].append("/%s-state-%s-district-%s-pincode-%s/" % (P, s, dd, pin))
 
-    for d_url, kids in district_children.items():
-        has_source |= set(kids)              # district page -> its tehsils
+    # pincode pages that exist as an office page in the pincode chunks, grouped by district
+    district_pins = defaultdict(set)
+    for f in sorted(glob.glob("public/data/pincode/*.json")):
+        d = json.load(open(f))
+        s = d["state"]["slug"]
+        for row in d["rows"]:
+            pin, dist = row[0], row[3]
+            if not pin or not dist:
+                continue
+            district_pins[(s, dist)].add(str(pin))
     for t_url, kids in tehsil_children.items():
         has_source |= set(kids)              # tehsil page -> ALL villages + its pincodes
+    for d_url, kids in district_children.items():
+        has_source |= set(kids)              # district page -> its tehsils
+    for (s, dist), pins in district_pins.items():
+        for pin in pins:                     # district page -> every pincode office in it
+            has_source.add("/%s-state-%s-district-%s-pincode-%s/" % (P, s, dist, pin))
 
     # localities: /pin-code/<slug>/ is linked from the pincode page of its own pin
     loc_pins = {}
@@ -231,6 +244,13 @@ def main():
             checks.append((d_url, kids[0], "district -> first tehsil"))
             checks.append((d_url, kids[-1], "district -> last tehsil"))
             break
+    for (s, dist), pins in sorted(district_pins.items()):
+        if not pins:
+            continue
+        d_url = "/%s-state-%s-district-%s/" % (P, s, dist)
+        pin = sorted(pins)[0]
+        checks.append((d_url, "/%s-state-%s-district-%s-pincode-%s/" % (P, s, dist, pin), "district -> pincode"))
+        break
     for t_url in sorted(tehsil_children)[:4]:
         kids = tehsil_children[t_url]
         vills = [k for k in kids if "-village-" in k]
