@@ -1,1 +1,1 @@
-phase 9.4 gate — run 2 (cache v22, diagnostics) — 2026-12-11T13:49:27Z
+phase 9.4 gate — run 3 (v23, tap-target fixes) — 2026-12-11T13:55:06Z

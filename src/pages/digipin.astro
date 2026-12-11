@@ -92,9 +92,12 @@ const PAGE_URL = 'https://digipincode.india-in.workers.dev/digipin/';
     .wrap { max-width: 880px; margin: 0 auto; padding: 0 16px; }
     header.site { background: var(--card); border-bottom: 1px solid var(--line); }
     header.site .wrap { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; }
-    .brand { font-weight: 800; font-size: 1.05rem; color: var(--ink); display: flex; gap: 8px; align-items: center; }
+    .brand { font-weight: 800; font-size: 1.05rem; color: var(--ink); display: flex; gap: 8px; align-items: center; min-height: 44px; }
     .brand:hover { text-decoration: none; }
-    .home-cta { font-size: .85rem; background: var(--blue-soft); color: var(--blue); padding: 7px 14px; border-radius: 999px; font-weight: 600; }
+    /* Phase 9.4 (11 Dec 2026): the pill CTA measured 36px at 768 and 1280 — the
+       44px tap rule is not a phone-only rule, so it applies at every width. */
+    .home-cta { font-size: .85rem; background: var(--blue-soft); color: var(--blue); padding: 0 14px; border-radius: 999px; font-weight: 600;
+      min-height: 44px; display: inline-flex; align-items: center; }
     .home-cta:hover { text-decoration: none; background: #dbe7fb; }
     .crumbs { font-size: .8rem; color: var(--muted); padding: 14px 0 0; }
     h1 { font-size: var(--fs-h1); font-weight: var(--fw-h1); line-height: var(--lh-h); margin: 10px 0 6px; letter-spacing: -.02em; }
@@ -140,6 +143,7 @@ const PAGE_URL = 'https://digipincode.india-in.workers.dev/digipin/';
     details { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px 18px; margin: 10px 0; }
     summary { font-weight: 700; padding: 14px 0; cursor: pointer; }
     details[open] summary { border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+    details > summary { min-height: 44px; display: flex; align-items: center; }
     details p { color: #33415c; }
     .gov-links { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 22px; }
     .gov-links li { margin-bottom: 10px; }
@@ -166,8 +170,7 @@ const PAGE_URL = 'https://digipincode.india-in.workers.dev/digipin/';
       .wrap { padding: 0 14px; }
       header.site .wrap { flex-wrap: wrap; gap: 8px; padding: 10px 14px; }
       .brand { font-size: .95rem; min-width: 0; }
-      .home-cta { font-size: .8rem; padding: 0 12px; min-height: 44px;
-        display: inline-flex; align-items: center; }
+      .home-cta { font-size: .8rem; padding: 0 12px; }
       .card { padding: 16px; }
       .answer { padding: 16px 16px; }
       .gov-links { padding: 16px 18px; }

@@ -96,13 +96,26 @@ jobs:
                     vw,
                   };
                 });
-                console.log('poll ' + (i + 1) + ': flexWrap=' + s.wrap + ' docW=' + s.docW + ' vw=' + s.vw);
-                if (s.wrap === 'wrap' && s.docW <= s.vw + 1) { live = true; break; }
+                // second marker: the tap-target fix must be live too, or this run
+                // would measure the previous build and report the same failures.
+                await p.goto(BASE + '/?cb=' + Date.now(), { waitUntil: 'load', timeout: 45000 });
+                await p.waitForTimeout(400);
+                const t = await p.evaluate(() => {
+                  const el = document.querySelector('.site-head .brand');
+                  const su = document.querySelector('summary');
+                  return {
+                    brand: el ? Math.round(el.getBoundingClientRect().height) : 0,
+                    summary: su ? Math.round(su.getBoundingClientRect().height) : 0,
+                  };
+                });
+                console.log('poll ' + (i + 1) + ': flexWrap=' + s.wrap + ' docW=' + s.docW + ' vw=' + s.vw +
+                  ' brandH=' + t.brand + ' summaryH=' + t.summary);
+                if (s.wrap === 'wrap' && s.docW <= s.vw + 1 && t.brand >= 44 && t.summary >= 44) { live = true; break; }
               } catch (e) { console.log('poll ' + (i + 1) + ' error: ' + String(e).slice(0, 90)); }
               await p.waitForTimeout(15000);
             }
             await p.close();
-            if (!live) { console.log('::error::phase 9.4 build never went live (header never wrapped at 360px)'); process.exit(1); }
+            if (!live) { console.log('::error::phase 9.4 build never went live (header wrap / 44px brand / 44px summary not seen)'); process.exit(1); }
             ok('phase 9.4 build live: header wraps, /digipin/ no longer scrolls at 360px');
           }
 

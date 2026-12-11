@@ -12,7 +12,7 @@ export function initFeedbackButtons() {
   container.innerHTML = `
     <style>
       #feedback-widget { position: fixed; bottom: 16px; right: 16px; z-index: 9999; font-family: system-ui, sans-serif; }
-      #feedback-widget .fb-btn { display: block; width: 100%; padding: 10px 16px; margin: 4px 0; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; color: #fff; background: #c2410c; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+      #feedback-widget .fb-btn { display: flex; align-items: center; justify-content: center; min-height: 44px; width: 100%; padding: 10px 16px; margin: 4px 0; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; color: #fff; background: #c2410c; box-shadow: 0 2px 8px rgba(0,0,0,.25); } /* phase 9.4: measured 33-36px at 360/768, below the 44px tap rule */
       #feedback-widget .fb-btn:hover { background: #a33a06; }
       #feedback-widget .fb-panel { display: none; position: absolute; bottom: 60px; right: 0; width: 300px; max-width: calc(100vw - 32px); background: #fff; border: 1px solid #ddd; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,.15); padding: 16px; }
       #feedback-widget .fb-panel.open { display: block; }
