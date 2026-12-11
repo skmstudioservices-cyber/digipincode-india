@@ -21,9 +21,10 @@ jobs:
           check "pincode-page" "https://digipincode.india-in.workers.dev/pincode/110001"
           check "search-api" "https://digipincode.india-in.workers.dev/search?q=110001"
           check "sitemap" "https://digipincode.india-in.workers.dev/sitemap-index.xml"
-          check "chhath-hub" "https://digipincode.india-in.workers.dev/chhath/"
-          check "chhath-patna" "https://digipincode.india-in.workers.dev/chhath/patna"
-          check "chhath-sitemap" "https://digipincode.india-in.workers.dev/sitemap-chhath.xml"
+          # Phase 8.5 (11 Dec 2026): the Chhath / Diwali / Karva Chauth pages were
+          # removed as past-dated, so the three chhath checks are replaced by one
+          # check that the old URL now 301s (it used to be a 200 page).
+          check "retired-seasonal" "https://digipincode.india-in.workers.dev/chhath/"
           echo "===== MAPSNEARME ====="
           check "pages-home" "https://mapsnearme.pages.dev/"
           check "workers-home" "https://mapsnearme.india-in.workers.dev/"

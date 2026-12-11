@@ -1,0 +1,114 @@
+name: Phase 8.5 gate (retired festival pages)
+
+# WHY (11 Dec 2026, checklist 8.5): Diwali 2026 (8 Nov), Chhath Puja 2026
+# (13-16 Nov) and Karva Chauth 2026 (29 Oct) had all concluded, so their 87
+# routes (3 hubs + 39 Chhath city pages + 45 Diwali city pages) were deleted and
+# 301'd to "/". This gate proves, at content level, four things:
+#   1. every retired URL answers 301 to "/" and "/" then answers 200
+#   2. nothing on the site still LINKS to a retired URL (home, footer, sitemap
+#      HTML page, about) — a 301 that is still linked is a crawl trap
+#   3. the XML sitemap no longer lists a single retired URL
+#   4. the three things that must never disappear from a deploy — the GSC
+#      verification meta, the /api/collect beacon and the analytics tags — are
+#      all still on the rendered page
+# A 200 is not proof, so every check reads the body.
+#
+# Triggers: push that touches ops/phase85-verify.txt (the GitHub app cannot press
+# "Run workflow"), or workflow_dispatch.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ops/phase85-verify.txt"
+      - ".github/workflows/phase85-verify.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Verify retired pages, links, sitemap and tags
+        run: |
+          set -u
+          B="https://digipincode.india-in.workers.dev"
+          GB="Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+          AH="Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)"
+          FAIL=0
+          fail() { echo "      🔴 $1"; FAIL=$((FAIL+1)); }
+          ok()   { echo "      🟢 $1"; }
+
+          # ---------------------------------------------------------------- 1
+          echo "===== 1. retired URLs must 301 -> / -> 200 ====="
+          for p in /chhath/ /chhath/patna /chhath/delhi /diwali/ /diwali/delhi /diwali/mumbai /karva-chauth/; do
+            for UA in "$GB" "$AH"; do
+              R=$(curl -sS -o /dev/null -A "$UA" -m 25 -w "%{http_code}|%{redirect_url}" "$B$p" 2>/dev/null) || R="000|"
+              CODE="${R%%|*}"; LOC="${R#*|}"
+              if [ "$CODE" = "301" ] && [ "$LOC" = "$B/" ]; then
+                F=$(curl -sS -o /dev/null -A "$UA" -m 25 -w "%{http_code}" "$B/" 2>/dev/null)
+                if [ "$F" = "200" ]; then ok "$p -> 301 $LOC -> $F"; else fail "$p -> 301 but / answered $F"; fi
+              else
+                fail "$p answered $CODE (redirect '$LOC'), expected 301 to $B/"
+              fi
+            done
+          done
+
+          # ---------------------------------------------------------------- 2
+          echo "===== 2. nothing may still link to a retired URL ====="
+          for page in "" "/about" "/sitemap/" "/states"; do
+            H=$(curl -sS -A "$GB" -m 30 "$B$page" 2>/dev/null) || H=""
+            N=$(printf '%s' "$H" | grep -oE 'href="/(chhath|diwali|karva-chauth)/?' | wc -l | tr -d ' ')
+            if [ "${N:-0}" -eq 0 ]; then ok "/$page links to a retired URL: 0"; else fail "/$page still links to a retired URL: $N"; fi
+          done
+
+          # ---------------------------------------------------------------- 3
+          echo "===== 3. XML sitemap must not list a retired URL ====="
+          SM=$(curl -sS -A "$GB" -m 40 "$B/sitemap/pages.xml" 2>/dev/null) || SM=""
+          LOCS=$(printf '%s' "$SM" | grep -o '<loc>' | wc -l | tr -d ' ')
+          STALE=$(printf '%s' "$SM" | grep -oE '<loc>[^<]*(chhath|diwali|karva-chauth)[^<]*</loc>' | wc -l | tr -d ' ')
+          CORE=""
+          for u in /states /digipin/ /about /privacy-policy; do
+            printf '%s' "$SM" | grep -q "<loc>.*$u" || CORE="$CORE missing-$u"
+          done
+          echo "      pages.xml <loc> count: $LOCS"
+          [ "${LOCS:-0}" -ge 5 ] && ok "pages.xml still lists the core pages ($LOCS <loc>)" || fail "pages.xml has only $LOCS <loc> — it is empty or broken"
+          [ "${STALE:-0}" -eq 0 ] && ok "retired URLs in pages.xml: 0" || fail "retired URLs still in pages.xml: $STALE"
+          [ -z "$CORE" ] && ok "core pages (/states, /digipin/, /about, /privacy-policy) all present" || fail "pages.xml missing: $CORE"
+          IDX=$(curl -sS -o /dev/null -A "$GB" -m 30 -w "%{http_code}" "$B/sitemap.xml" 2>/dev/null)
+          [ "$IDX" = "200" ] && ok "/sitemap.xml index: 200" || fail "/sitemap.xml index: $IDX"
+
+          # ---------------------------------------------------------------- 4
+          echo "===== 4. verification token, beacon and analytics tags must survive ====="
+          H=$(curl -sS -A "$GB" -m 30 "$B/?cb=$(date +%s)" 2>/dev/null) || H=""
+          BODY=$(printf '%s' "$H" | wc -c | tr -d ' ')
+          echo "      homepage bytes: $BODY"
+          GSC=$(printf '%s' "$H" | grep -c 'name="google-site-verification"')
+          BCN=$(printf '%s' "$H" | grep -c '/api/collect')
+          GA4=$(printf '%s' "$H" | grep -c 'googletagmanager.com/gtag/js')
+          AHR=$(printf '%s' "$H" | grep -c 'analytics.ahrefs.com/analytics.js')
+          PWA=$(printf '%s' "$H" | grep -c 'manifest.webmanifest')
+          OGT=$(printf '%s' "$H" | grep -c 'property="og:title"')
+          echo "      GSC meta $GSC · beacon $BCN · GA4 $GA4 · Ahrefs $AHR · manifest $PWA · og:title $OGT"
+          [ "$GSC" -ge 1 ] && ok "GSC verification meta present" || fail "GSC verification meta GONE"
+          [ "$BCN" -ge 1 ] && ok "beacon present" || fail "beacon GONE"
+          [ "$GA4" -ge 1 ] && ok "GA4 present" || fail "GA4 tag GONE"
+          [ "$AHR" -ge 1 ] && ok "Ahrefs analytics present" || fail "Ahrefs analytics GONE"
+          [ "$PWA" -ge 1 ] && ok "manifest link present" || fail "manifest link GONE"
+          [ "$OGT" -ge 1 ] && ok "og:title present" || fail "og:title GONE"
+          printf '%s' "$H" | grep -qi 'fest-banner\|fest-card' && fail "festival banner still on the homepage" || ok "festival banner gone from the homepage"
+
+          # ---------------------------------------------------------------- 5
+          echo "===== 5. the rest of the site still renders (regression) ====="
+          for u in "/states" "/pincode/110001" "/digipin/" "/search?q=110001"; do
+            C=$(curl -sS -o /dev/null -A "$GB" -m 30 -w "%{http_code}" "$B$u" 2>/dev/null)
+            [ "$C" = "200" ] && ok "$u: 200" || fail "$u: $C"
+          done
+          P=$(curl -sS -A "$GB" -m 30 "$B/pincode/110001" 2>/dev/null) || P=""
+          printf '%s' "$P" | grep -q 'google-site-verification' && ok "deep page carries the GSC meta" || fail "deep page lost the GSC meta"
+
+          echo "===== SUMMARY ====="
+          if [ "$FAIL" -gt 0 ]; then echo "🔴 GATE FAIL — $FAIL failing check(s)"; exit 1; fi
+          echo "🟢 GATE PASS — 0 failures"

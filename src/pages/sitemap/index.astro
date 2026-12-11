@@ -16,9 +16,8 @@ const HUBS: [string, string][] = [
   ['/', 'Home — India Pincode Directory'],
   ['/states', 'All States of India'],
   ['/digipin/', 'DIGIPIN — digital address code tool'],
-  ['/chhath/', 'Chhath Puja 2026 — ghats by city'],
-  ['/diwali/', 'Diwali 2026 — Lakshmi Puja muhurat'],
-  ['/karva-chauth/', 'Karva Chauth 2026 — moonrise by city'],
+  // Phase 8.5 (11 Dec 2026): the Chhath / Diwali / Karva Chauth 2026 hubs were
+  // removed as past-dated, so they are no longer listed here either.
   ['/search', 'Search pincode / village / panchayat'],
   ['/saved', 'Saved pages'],
   ['/about', 'About'],
@@ -37,13 +36,13 @@ const POPULAR: [string, string][] = [
 ---
 <Layout
   title="Sitemap — every page on Digipincode | India Pincode Directory"
-  description="Human-readable sitemap: all states, union territories, seasonal guides, tools and popular pincode pages on Digipincode — every link in one place for visitors and crawlers."
+  description="Human-readable sitemap: all states, union territories, tools and popular pincode pages on Digipincode — every link in one place for visitors and crawlers."
 >
   <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a> › Sitemap</nav>
 
   <section class="hero">
     <h1>🗺️ Sitemap — every page in one place</h1>
-    <p class="sub">{states.length} states & UTs · 6 lakh villages · 1.5 lakh+ pincodes · tools & seasonal guides</p>
+    <p class="sub">{states.length} states & UTs · 6 lakh villages · 1.5 lakh+ pincodes · tools</p>
   </section>
 
   <p class="intro">
@@ -54,7 +53,7 @@ const POPULAR: [string, string][] = [
   </p>
 
   <section>
-    <h2>🔧 Tools, guides &amp; essential pages</h2>
+    <h2>🔧 Tools &amp; essential pages</h2>
     <ul class="sm-list">
       {HUBS.map(([href, label]) => <li><a href={href}>{label}</a></li>)}
     </ul>
@@ -80,9 +79,7 @@ const POPULAR: [string, string][] = [
       Browse the complete <a href="/states">state → district → tehsil → village → pincode</a> hierarchy,
       or use <a href="/search">search</a>. Machine-readable sitemaps:
       <a href="/sitemap.xml">/sitemap.xml</a> (index) ·
-      <a href="/sitemap/pages.xml">pages</a> ·
-      <a href="/sitemap-chhath.xml">Chhath</a> ·
-      <a href="/sitemap-diwali.xml">Diwali</a>.
+      <a href="/sitemap/pages.xml">pages</a>.
     </p>
   </section>
 

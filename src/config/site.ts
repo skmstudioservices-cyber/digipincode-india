@@ -19,7 +19,7 @@ export const NAV_LINKS = [
   { href: '/search', label: 'Search' },
   { href: '/states', label: 'States' },
   { href: '/digipin/', label: 'DIGIPIN' },
-  { href: '/chhath/', label: 'Chhath 2026' },
+  // Phase 8.5 (11 Dec 2026): '/chhath/' nav entry removed with the past-dated page.
   { href: '/about', label: 'About' },
   { href: '/contact', label: 'Contact' },
 ];

@@ -2,8 +2,6 @@
 import { dbFor } from '../lib/cf';
 import Layout from '../layouts/Base.astro';
 import { getStates } from '../lib/db';
-import { chhathCities, chhathDates2026 } from '../data/chhath';
-import { festivalCities } from '../data/cities';
 import { stateUrl } from '../lib/urls';
 
 export const prerender = false;
@@ -37,26 +35,10 @@ try { states = await getStates(dbFor(Astro.locals)); } catch (e) { states = []; 
     <p><a href="/digipin/">Find your DIGIPIN →</a></p>
   </section>
 
-  <section class="fest-banner">
-    <h2>🪔 Festival Season 2026</h2>
-    <div class="fest-grid">
-      <div class="fest-card chhath">
-        <h3>🌊 Chhath Puja — 13-16 November (concluded)</h3>
-        <p>Chhath ghats, ponds and beaches in {chhathCities.length} cities: Patna, Delhi, Varanasi, Lucknow & more.</p>
-        <p><a href="/chhath/">View all Chhath Puja 2026 ghats →</a></p>
-      </div>
-      <div class="fest-card diwali">
-        <h3>🪔 Diwali — 8 November (concluded)</h3>
-        <p>Lakshmi Puja muhurat & city-wise timings for {festivalCities.length} cities, full 5-day calendar, samagri & vidhi.</p>
-        <p><a href="/diwali/">Diwali 2026 city-wise timings →</a></p>
-      </div>
-      <div class="fest-card kc">
-        <h3>🌙 Karva Chauth — 29 October (concluded)</h3>
-        <p>Moonrise time for {festivalCities.length} cities, sargi deadline, muhurat & vrat vidhi.</p>
-        <p><a href="/karva-chauth/">Karva Chauth 2026 moonrise timings →</a></p>
-      </div>
-    </div>
-  </section>
+  <!-- Phase 8.5 (11 Dec 2026): the three 2026 festival pages (Diwali 8 Nov,
+       Chhath 13-16 Nov, Karva Chauth 29 Oct) are past-dated and were removed.
+       The routes are gone and middleware.ts 301s the old URLs to "/". Nothing
+       links to them from this page any more. -->
 
   <h2>Browse by State</h2>
   <p class="intro">Pick a state to drill down: <strong>state → district → tehsil → village → pincode</strong>. Every level has verified data — populations, LGD codes, post offices, panchayats and DIGIPIN where available.</p>
@@ -71,22 +53,6 @@ try { states = await getStates(dbFor(Astro.locals)); } catch (e) { states = []; 
 </Layout>
 
 <style>
-  .fest-banner {
-    background: #fff8ec;
-    border: 1px solid #f0dcb4;
-    border-radius: 10px;
-    padding: 1.2rem 1.5rem;
-    margin: 0 0 2rem;
-    text-align: center;
-  }
-  .fest-banner h2 { margin: 0 0 .8rem; font-size: var(--fs-h2); }
-  .fest-grid { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
-  .fest-card { flex: 1 1 240px; max-width: 320px; border-radius: 10px; padding: .9rem 1.1rem; text-align: left; }
-  .fest-card.kc { background: #f3f0fa; border: 1px solid #d9d0ee; }
-  .fest-card.diwali { background: #fdf1e3; border: 1px solid #f0dcb4; }
-  .fest-card.chhath { background: #e9f4f9; border: 1px solid #c9e2ee; }
-  .fest-card h3 { margin: 0 0 .4rem; font-size: var(--fs-h3); }
-  .fest-card p { margin: .3rem 0; font-size: .88rem; }
   .digipin-banner {
     background: #eef4ff;
     border: 1px solid #cddcf8;

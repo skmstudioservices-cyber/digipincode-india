@@ -16,7 +16,7 @@ import { cf, ctxFor } from './lib/cf';
 // HTML cache -> every URL became a cold render -> a D1 read storm on each release
 // (3 deploys on 29 Oct = 3 full recrawls). Bump this constant by hand when the
 // page template changes and you need a global purge.
-const CACHE_VERSION = 'v15' // bumped 11 Dec 2026 (phase 8.4): state and district pages now render a "What the numbers mean" insight block from the bundled src/data/insight.json, so cached HTML from v14 must be re-rendered. Purge plan: the bump IS the purge — the edge key moves to /v15/<path>, every v14 entry simply expires (PAGE_TTL, 7 days) and is never read again; the cost is one cold render pass over the URLs that get requested. No new D1 statement at all: the insight numbers come from a build-time module, so this change can only lower per-page reads, never raise them.
+const CACHE_VERSION = 'v16' // bumped 11 Dec 2026 (phase 8.5): the Diwali / Chhath / Karva Chauth 2026 pages were removed, the homepage festival banner and the /chhath/ nav + footer links went with them, and the old URLs now 301 to "/" in this same file. Cached v15 HTML still carries the banner and the dead links, so the edge key must move. Purge plan: the bump IS the purge — the key becomes /v16/<path>, every v15 entry expires on PAGE_TTL and is never read again. Cost is one cold render pass over whatever gets requested; the 301 answers before any render or D1 read, so the removed URLs cost nothing. No D1 statement added, no schema change.
 // v10 -> v11 because the /digipin/ head fix (canonical + og:url onto the serving host) landed AFTER v10 had
 // already cached that page, so the gate kept reading v10 HTML. Lesson logged: make every page edit of a phase
 // BEFORE the single cache bump, never between two bumps.
@@ -255,6 +255,26 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return new Response('Forbidden', {
       status: 403,
       headers: { 'cache-control': 'public, max-age=31536000, immutable', 'x-robots-tag': 'noindex' },
+    });
+  }
+
+  // --- Retired seasonal pages (phase 8.5, 11 Dec 2026) ---
+  // Diwali 2026 (8 Nov), Chhath Puja 2026 (13-16 Nov) and Karva Chauth 2026
+  // (29 Oct) have all concluded. A page whose only value was a date that has
+  // passed is thin content and a stale landing page in search, so the 87 routes
+  // (3 hubs + 39 Chhath cities + 45 Diwali cities) were deleted. These 301s
+  // keep the old URLs out of the 404 pool and pass whatever link value they
+  // earned to the homepage directory, which is what a visitor can actually use
+  // now. Matched on the prefix so every /chhath/<city> and /diwali/<city> URL is
+  // covered by one entry. Static array, no D1 read, no render.
+  const RETIRED_SEASONAL = ['/chhath/', '/diwali/', '/karva-chauth/'];
+  if (RETIRED_SEASONAL.some((p) => _path0 === p.slice(0, -1) || _path0.startsWith(p))) {
+    return new Response(null, {
+      status: 301,
+      headers: {
+        location: '/',
+        'cache-control': 'public, max-age=86400',
+      },
     });
   }
 
