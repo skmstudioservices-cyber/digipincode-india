@@ -37,6 +37,21 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Diagnose the deployed homepage HTML
+        run: |
+          U="https://digipincode.india-in.workers.dev"
+          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          TS=$(date +%s)
+          curl -s -A "$GB" --max-time 40 "$U/?cb=$TS" -o /tmp/h.html
+          echo "bytes=$(wc -c < /tmp/h.html)"
+          echo "astro-links=$(grep -c '/_astro/' /tmp/h.html || true)"
+          echo "style-tags=$(grep -c '<style' /tmp/h.html || true)"
+          echo "css-links=$(grep -c 'rel=\"stylesheet\"' /tmp/h.html || true)"
+          grep -o '/_astro/[A-Za-z0-9._-]*\.css' /tmp/h.html | head -3
+          echo "cards-block=$(grep -c 'BLOCK:CARDS' /tmp/h.html || true)"
+          echo "tap-44=$(grep -c 'min-height: 44px' /tmp/h.html || true)"
+          echo "v19-marker=$(grep -c 'phase 9.1, design, 2nd pass' /tmp/h.html || true)"
+
       - name: Install Playwright
         run: npm i playwright@latest && npx playwright install --with-deps chromium
 
@@ -61,7 +76,7 @@ jobs:
 
           // ---- wait for the new stylesheet to be live (deploy may still be running)
           {
-            const p = await b.newPage({ viewport: { width: 360, height: 800 }, userAgent: UA });
+            const p = await b.newPage({ viewport: { width: 768, height: 1024 }, userAgent: UA });
             let live = false;
             for (let i = 0; i < 30; i++) {
               try {
