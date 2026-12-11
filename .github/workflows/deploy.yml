@@ -234,3 +234,48 @@ jobs:
           [ "$swr" -ge 1 ] || { echo "FAIL: homepage does not register the service worker"; exit 1; }
           [ "$tcl" -ge 1 ] || { echo "FAIL: homepage lost its theme-color meta"; exit 1; }
           echo "OK: PWA manifest, service worker, icons and offline fallback all live"
+
+      # 11 Dec 2026 (phase 6.5 Open Graph / Twitter): a share card is now part of
+      # the shipped site, so it is asserted on every deploy like the tokens,
+      # beacon and analytics tags. Counts and field names only — never a value.
+      - name: Post-deploy Open Graph + Twitter card check
+        run: |
+          set -uo pipefail
+          U="https://digipincode.india-in.workers.dev"
+          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          TS=$(date +%s)
+
+          img=$(curl -s -o /tmp/og.png -w '%{http_code}' --max-time 30 -A "$GB" "$U/og-image.png?cb=$TS")
+          itype=$(curl -s -o /dev/null -w '%{content_type}' --max-time 30 -A "$GB" "$U/og-image.png?cb=$TS")
+          isz=$(wc -c < /tmp/og.png)
+          echo "og-image=$img type=$itype bytes=$isz"
+          [ "$img" = "200" ] || { echo "FAIL: /og-image.png returned $img"; exit 1; }
+          case "$itype" in image/png*) ;; *) echo "FAIL: /og-image.png content-type is $itype"; exit 1;; esac
+          [ "$isz" -ge 20000 ] || { echo "FAIL: /og-image.png is too small to be a real card ($isz B)"; exit 1; }
+          node -e '
+            const fs=require("fs");
+            const b=fs.readFileSync("/tmp/og.png");
+            if(b.slice(1,4).toString()!=="PNG"){ console.error("FAIL: og-image.png is not a PNG"); process.exit(1); }
+            const w=b.readUInt32BE(16), h=b.readUInt32BE(20);
+            console.log("og-image dimensions "+w+"x"+h);
+            if(w!==1200||h!==630){ console.error("FAIL: og-image.png must be 1200x630"); process.exit(1); }
+          ' || exit 1
+
+          for P in / /states /india-IN-state-delhi/; do
+            c=$(curl -s -o /tmp/ogp.html -w '%{http_code}' --max-time 40 -A "$GB" "$U${P}?cb=$TS")
+            ot=$(grep -c 'property="og:title"' /tmp/ogp.html || true)
+            oi=$(grep -c 'property="og:image" content="https://digipincode.india-in.workers.dev/og-image.png"' /tmp/ogp.html || true)
+            ou=$(grep -c 'property="og:url" content="https://digipincode.india-in.workers.dev' /tmp/ogp.html || true)
+            ow=$(grep -c 'property="og:image:width" content="1200"' /tmp/ogp.html || true)
+            oh=$(grep -c 'property="og:image:height" content="630"' /tmp/ogp.html || true)
+            oa=$(grep -c 'property="og:image:alt"' /tmp/ogp.html || true)
+            tc=$(grep -c 'name="twitter:card" content="summary_large_image"' /tmp/ogp.html || true)
+            ti=$(grep -c 'name="twitter:image"' /tmp/ogp.html || true)
+            echo "route=$P status=$c og:title=$ot og:image=$oi og:url=$ou w=$ow h=$oh alt=$oa twitter:card-large=$tc twitter:image=$ti"
+            [ "$c" = "200" ] || { echo "FAIL: $P returned $c"; exit 1; }
+            [ "$ot" -ge 1 ] && [ "$oi" -ge 1 ] && [ "$ou" -ge 1 ] || { echo "FAIL: $P is missing og:title / og:image / og:url"; exit 1; }
+            [ "$ow" -ge 1 ] && [ "$oh" -ge 1 ] && [ "$oa" -ge 1 ] || { echo "FAIL: $P is missing og:image dimensions or alt"; exit 1; }
+            [ "$tc" -ge 1 ] || { echo "FAIL: $P does not declare twitter:card=summary_large_image"; exit 1; }
+            [ "$ti" -ge 1 ] || { echo "FAIL: $P has no twitter:image"; exit 1; }
+          done
+          echo "OK: Open Graph + Twitter card live on /, /states and a state route with a real 1200x630 PNG"
