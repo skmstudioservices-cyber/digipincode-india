@@ -1,1 +1,1 @@
-{"note": "phase 6.4 fix 2: HTML cache v8->v9 so the PWA head block reaches cached pages (commit 8169851); redeploy and re-run the PWA gate", "repos": ["digipincode-india"], "requested_at": "2026-12-11T02:00:00Z"}
+{"note": "phase 6.5 complete: Open Graph + Twitter cards on every route, /og-image.png 1200x630 verified, CACHE_VERSION v11 (commits 568dc40, c4b34ab, 6898582, 359ef04, 2bf47e3); redeploy and re-run the OG gate", "repos": ["digipincode-india"], "requested_at": "2026-12-11T02:44:00Z"}
