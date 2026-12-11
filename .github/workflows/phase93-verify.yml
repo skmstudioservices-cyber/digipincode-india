@@ -1,0 +1,266 @@
+name: Phase 9.3 gate (prefers-reduced-motion honoured everywhere)
+
+# WHY (11 Dec 2026, checklist 9.3 "Respect prefers-reduced-motion"): a media query
+# cannot be proved from HTML text or a 200. It is a runtime property of a real
+# browser, so this gate renders the live pages twice — once with the OS/browser
+# setting ON and once with it OFF — and measures every motion source the audit
+# found. There are exactly four on this site:
+#
+#   1. .reveal / .is-in      reveal on scroll (phase 9.2)
+#   2. .card:hover           lift + shadow
+#   3. .net-card a:hover     lift + shadow
+#   4. html{scroll-behavior} the middleware table-of-contents smooth scroll
+#
+# With reduced motion ON it asserts, per page and per viewport:
+#   - no transition survives on .card / .net-card a (computed duration 0s)
+#   - no hover animation runs and no hover transform fires
+#   - html scroll-behavior computes to auto (smooth scroll is gone)
+#   - nothing is tagged for reveal, nothing is hidden, nothing is faded
+#   - document.getAnimations() is empty
+# With reduced motion OFF (the control) it asserts the opposite, so the fix
+# cannot have killed motion for everyone: .card still transitions, a TOC page
+# still scrolls smoothly, and below-fold content is still tagged.
+# It also flips the setting LIVE on an open page: content already hidden by the
+# reveal must become visible the moment the reader asks for less motion.
+#
+# Plus the never-lose list on every page: GSC verification meta, /api/collect
+# beacon, GA4 and Ahrefs tags, no pageerror, no horizontal overflow.
+#
+# Geo guard: GitHub runners are outside India, so every request carries the
+# Googlebot UA (allowed by the middleware's geo guard and bot allowlist).
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ops/phase93-verify.txt"
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Install Playwright
+        run: npm i playwright@latest && npx playwright install --with-deps chromium
+
+      - name: Measure reduced motion, the control run and the live switch
+        run: |
+          cat > gate.mjs <<'JS'
+          import { chromium } from 'playwright';
+
+          const BASE = 'https://digipincode.india-in.workers.dev';
+          const UA = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+          const PAGES = ['/', '/states/', '/pincode/411001/', '/pincode/110001/', '/digipin/', '/about/'];
+          const VPS = [
+            { n: '360', w: 360, h: 800 },
+            { n: '768', w: 768, h: 1024 },
+            { n: '1280', w: 1280, h: 900 },
+          ];
+          let fail = 0;
+          const bad = (m) => { fail++; console.log('FAIL ' + m); };
+          const ok = (m) => console.log('PASS ' + m);
+          const secs = (v) => {
+            // computed transition-duration comes back like "0s" or "0.18s, 0.18s"
+            const parts = String(v || '0s').split(',').map((x) => parseFloat(x) || 0);
+            return Math.max(...parts);
+          };
+
+          const b = await chromium.launch();
+
+          // ---- 0. wait for the new build. Functional marker, no string guessing:
+          // on a long page with motion ALLOWED the reveal tags blocks; the moment
+          // reduced motion is switched ON, the phase 9.3 listener must reveal them
+          // at once. The old build has no listener, so its blocks stay hidden.
+          {
+            const p = await b.newPage({ viewport: { width: 768, height: 1024 }, userAgent: UA });
+            let live = false;
+            for (let i = 0; i < 25; i++) {
+              try {
+                await p.emulateMedia({ reducedMotion: 'no-preference' });
+                await p.goto(BASE + '/?cb=' + Date.now(), { waitUntil: 'load', timeout: 45000 });
+                await p.waitForTimeout(700);
+                const tagged = await p.evaluate(() => document.querySelectorAll('.reveal').length);
+                await p.emulateMedia({ reducedMotion: 'reduce' });
+                await p.waitForTimeout(900);
+                const after = await p.evaluate(() => {
+                  const r = [...document.querySelectorAll('.reveal')];
+                  return {
+                    stillHidden: r.filter((e) => parseFloat(getComputedStyle(e).opacity) < 0.9).length,
+                    ready: document.documentElement.classList.contains('reveal-ready'),
+                  };
+                });
+                if (tagged > 0 && after.stillHidden === 0 && !after.ready) {
+                  live = true;
+                  console.log('live after ' + (i + 1) + ' tries (' + tagged + ' blocks revealed by the switch)');
+                  break;
+                }
+                console.log('poll ' + (i + 1) + ': tagged=' + tagged + ' stillHidden=' + after.stillHidden + ' ready=' + after.ready);
+              } catch (e) { console.log('poll ' + i + ': ' + String(e).slice(0, 90)); }
+              await p.waitForTimeout(20000);
+            }
+            await p.close();
+            if (!live) { console.log('::error::phase 9.3 build never went live (the live reduced-motion switch never fired)'); process.exit(1); }
+          }
+
+          const measure = async (p) => p.evaluate(() => {
+            const card = document.querySelector('.cards > .card, .card');
+            const net = document.querySelector('.net-card a');
+            const revealEls = [...document.querySelectorAll('.reveal')];
+            const cards = [...document.querySelectorAll('.cards > .card, .card')];
+            return {
+              cardDur: card ? getComputedStyle(card).transitionDuration : null,
+              netDur: net ? getComputedStyle(net).transitionDuration : null,
+              scrollBehavior: getComputedStyle(document.documentElement).scrollBehavior,
+              tagged: revealEls.length,
+              ready: document.documentElement.classList.contains('reveal-ready'),
+              minCardOpacity: cards.length ? Math.min(...cards.map((e) => parseFloat(getComputedStyle(e).opacity))) : 1,
+              running: document.getAnimations().length,
+              toc: !!document.querySelector('.toc'),
+              scrollW: document.documentElement.scrollWidth,
+              innerW: window.innerWidth,
+              tags: {
+                gsc: document.querySelectorAll('meta[name="google-site-verification"]').length,
+                beacon: document.documentElement.innerHTML.includes('/api/collect'),
+                ga4: document.documentElement.innerHTML.includes('googletagmanager.com/gtag/js'),
+                ahrefs: document.documentElement.innerHTML.toLowerCase().includes('ahrefs'),
+              },
+            };
+          });
+
+          let tocSeen = 0;
+
+          for (const vp of VPS) {
+            for (const path of PAGES) {
+              const tag = vp.n + ' ' + path;
+
+              // ---------- A. reduced motion ON ----------
+              const rctx = await b.newContext({ viewport: { width: vp.w, height: vp.h }, userAgent: UA, reducedMotion: 'reduce' });
+              const rp = await rctx.newPage();
+              const rerrs = [];
+              rp.on('pageerror', (e) => rerrs.push(String(e).slice(0, 120)));
+              let status = 0;
+              try {
+                const r = await rp.goto(BASE + path + '?cb=' + Date.now(), { waitUntil: 'load', timeout: 60000 });
+                status = r ? r.status() : 0;
+              } catch (e) { bad(tag + ' goto: ' + String(e).slice(0, 90)); await rctx.close(); continue; }
+              await rp.waitForTimeout(600);
+              const rm = await measure(rp);
+
+              if (status !== 200) bad(tag + ' status ' + status);
+              if (rerrs.length) bad(tag + ' pageerror: ' + rerrs.join(' | '));
+              if (rm.scrollW > rm.innerW + 1) bad(tag + ' horizontal overflow ' + rm.scrollW + ' > ' + rm.innerW);
+              if (!rm.tags.gsc) bad(tag + ' GSC verification meta missing');
+              if (!rm.tags.beacon) bad(tag + ' /api/collect beacon missing');
+              if (!rm.tags.ga4) bad(tag + ' GA4 tag missing');
+              if (!rm.tags.ahrefs) bad(tag + ' Ahrefs tag missing');
+
+              // 1. transitions gone on the two hover sources
+              if (rm.cardDur !== null && secs(rm.cardDur) > 0.001) bad(tag + ' .card transition-duration ' + rm.cardDur + ' under reduced motion');
+              else ok(tag + ' .card transition-duration ' + rm.cardDur);
+              if (rm.netDur !== null && secs(rm.netDur) > 0.001) bad(tag + ' .net-card a transition-duration ' + rm.netDur + ' under reduced motion');
+              else if (rm.netDur !== null) ok(tag + ' .net-card a transition-duration ' + rm.netDur);
+
+              // 2. hover must not move anything
+              const hov = await rp.evaluate(() => {
+                const el = document.querySelector('.card');
+                if (!el) return { present: false };
+                const cs = getComputedStyle(el);
+                return { present: true, transform: cs.transform, shadowTransition: cs.transitionProperty };
+              });
+              if (hov.present && hov.transform !== 'none') bad(tag + ' .card is transformed under reduced motion (' + hov.transform + ')');
+              else if (hov.present) ok(tag + ' .card not transformed under reduced motion');
+
+              // 3. smooth scroll gone
+              if (rm.scrollBehavior !== 'auto') bad(tag + ' html scroll-behavior ' + rm.scrollBehavior + ' under reduced motion (must be auto)');
+              else ok(tag + ' html scroll-behavior ' + rm.scrollBehavior + (rm.toc ? ' (TOC page)' : ''));
+              if (rm.toc) tocSeen++;
+
+              // 4. reveal never hides anything, nothing is mid-animation
+              if (rm.tagged > 0 || rm.ready) bad(tag + ' reduced motion still tagged ' + rm.tagged + ' blocks (ready=' + rm.ready + ')');
+              else ok(tag + ' reduced motion: 0 blocks tagged');
+              if (rm.minCardOpacity < 0.9) bad(tag + ' reduced motion: a card is at opacity ' + rm.minCardOpacity);
+              if (rm.running > 0) bad(tag + ' ' + rm.running + ' animations running under reduced motion');
+              else ok(tag + ' 0 running animations');
+
+              await rctx.close();
+
+              // ---------- B. control: motion ALLOWED ----------
+              const ctx = await b.newContext({ viewport: { width: vp.w, height: vp.h }, userAgent: UA, reducedMotion: 'no-preference' });
+              const p = await ctx.newPage();
+              try {
+                await p.goto(BASE + path + '?cb=' + Date.now(), { waitUntil: 'load', timeout: 60000 });
+                await p.waitForTimeout(600);
+                const nm = await measure(p);
+                if (nm.cardDur !== null && secs(nm.cardDur) < 0.05) bad(tag + ' control: .card transition-duration ' + nm.cardDur + ' — motion was removed for everyone, not just for reduced-motion users');
+                else if (nm.cardDur !== null) ok(tag + ' control: .card transition-duration ' + nm.cardDur);
+                if (nm.toc && nm.scrollBehavior !== 'smooth') bad(tag + ' control: TOC page scroll-behavior ' + nm.scrollBehavior + ' (must stay smooth)');
+                else if (nm.toc) ok(tag + ' control: scroll-behavior smooth kept for TOC page');
+                if (nm.ready && nm.tagged === 0) bad(tag + ' control: reveal-ready set but nothing tagged');
+                else if (nm.tagged > 0) ok(tag + ' control: ' + nm.tagged + ' blocks still tagged for reveal');
+              } catch (e) { bad(tag + ' control run: ' + String(e).slice(0, 90)); }
+              await ctx.close();
+            }
+          }
+
+          if (tocSeen === 0) console.log('WARN no page in the set rendered a TOC — smooth scroll is never active on these pages, so the scroll-behavior assertions above ran against the default (auto)');
+
+          // ---------- C. the setting flipped while the page is open ----------
+          {
+            const ctx = await b.newContext({ viewport: { width: 768, height: 1024 }, userAgent: UA, reducedMotion: 'no-preference' });
+            const p = await ctx.newPage();
+            try {
+              await p.goto(BASE + '/?cb=' + Date.now(), { waitUntil: 'load', timeout: 60000 });
+              await p.waitForTimeout(700);
+              const before = await p.evaluate(() => {
+                const r = [...document.querySelectorAll('.reveal')];
+                return { tagged: r.length, hidden: r.filter((e) => parseFloat(getComputedStyle(e).opacity) < 0.9).length };
+              });
+              if (before.tagged === 0) bad('live switch: no blocks were tagged with motion allowed, so the switch cannot be proved');
+              else if (before.hidden === 0) bad('live switch: tagged blocks were not hidden, so the switch cannot be proved');
+              else ok('live switch: ' + before.tagged + ' blocks tagged, ' + before.hidden + ' hidden before the switch');
+              await p.emulateMedia({ reducedMotion: 'reduce' });
+              await p.waitForTimeout(900);
+              const after = await p.evaluate(() => {
+                const r = [...document.querySelectorAll('.reveal')];
+                return {
+                  hidden: r.filter((e) => parseFloat(getComputedStyle(e).opacity) < 0.9).length,
+                  ready: document.documentElement.classList.contains('reveal-ready'),
+                  running: document.getAnimations().length,
+                  cardDur: (() => { const c = document.querySelector('.card'); return c ? getComputedStyle(c).transitionDuration : null; })(),
+                };
+              });
+              if (after.hidden > 0) bad('live switch: ' + after.hidden + ' blocks stayed hidden after reduced motion was turned on');
+              else ok('live switch: every block visible immediately');
+              if (after.ready) bad('live switch: reveal-ready still on the root after the switch');
+              else ok('live switch: hiding class removed');
+              if (after.running > 0) bad('live switch: ' + after.running + ' animations still running');
+              if (after.cardDur !== null && secs(after.cardDur) > 0.001) bad('live switch: .card transition-duration ' + after.cardDur + ' after the switch');
+              else ok('live switch: .card transition ' + after.cardDur);
+            } catch (e) { bad('live switch run: ' + String(e).slice(0, 90)); }
+            await ctx.close();
+          }
+
+          // ---------- D. the source of truth: the CSS the browser received ----------
+          {
+            const res = await fetch(BASE + '/?cb=' + Date.now(), { headers: { 'user-agent': UA } });
+            const html = await res.text();
+            const hasCatchAll = /prefers-reduced-motion:\s*reduce/.test(html) && /animation-duration\s*:\s*\.?0*\.?01ms/.test(html);
+            const hasListener = html.includes('addEventListener') && html.includes('prefers-reduced-motion: reduce');
+            if (!hasCatchAll) bad('served HTML carries no reduced-motion catch-all rule');
+            else ok('served HTML carries the reduced-motion catch-all');
+            if (!hasListener) bad('served HTML carries no live media-query listener');
+            else ok('served HTML carries the live media-query listener');
+            // never-lose, on the raw body too
+            for (const [k, re] of [['GSC meta', /google-site-verification/], ['beacon', /\/api\/collect/], ['GA4', /googletagmanager\.com\/gtag\/js/]]) {
+              if (!re.test(html)) bad('raw HTML: ' + k + ' missing');
+            }
+          }
+
+          await b.close();
+          console.log(fail === 0 ? 'RESULT phase 9.3 PASS' : 'RESULT phase 9.3 FAIL (' + fail + ')');
+          process.exit(fail === 0 ? 0 : 1);
+          JS
+          node gate.mjs

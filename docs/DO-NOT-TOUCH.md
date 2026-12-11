@@ -15,6 +15,7 @@ for that exact change in that exact conversation**. Audits, sweeps, crons and
 | build preflight / gate steps | presence | this is what stops a bad deploy shipping. **Machine-enforced since 11 Dec 2026 (phase 6.7)** by `scripts/preflight.mjs`, wired as `prebuild` — a missing gate step, frozen file or safety tag fails `npm run build` before Astro starts, so it fails the deploy |
 | `public/robots.txt` bot policy | allow-list | the D1 read incident policy (2 Nov 2026) — relax one bot at a time, with a baseline row |
 | ad tags and beacon script in `src/layouts/Base.astro` | presence | revenue and measurement must survive every deploy |
+| the `prefers-reduced-motion` rules in `src/layouts/Base.astro` and the TOC override in `src/middleware.ts` | presence | accessibility (phase 9.3): a reader who asked for less motion must never get it back. Machine-enforced by 8 `motion:` checks in `scripts/preflight.mjs` |
 
 ## Before changing a title or meta
 

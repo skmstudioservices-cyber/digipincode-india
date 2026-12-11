@@ -170,6 +170,23 @@ const insightChecks = [
 ];
 for (const [id, ok, detail] of insightChecks) check(id, ok, detail);
 
+// ---------------------------------------------------------------- reduced motion (9.3)
+// Phase 9.3 audited every motion source on the site and found exactly four. Each
+// one is asserted here so a later refactor cannot quietly re-introduce movement
+// for a reader who asked for less of it. Content is never hidden by these rules —
+// only the movement is removed.
+const motionChecks = [
+  ['motion:catch-all', base.includes('animation-duration: .01ms !important') && base.includes('transition-duration: .01ms !important'), 'reduced-motion catch-all for any transition/animation'],
+  ['motion:scroll-catch-all', base.includes('scroll-behavior: auto !important'), 'reduced-motion scroll-behavior override'],
+  ['motion:card-no-transition', base.includes('.card, .net-card a { transition: none !important; }'), '.card and .net-card a lose their transition'],
+  ['motion:card-no-lift', base.includes('.card:hover, .net-card a:hover, .net-card a:focus-visible { transform: none; }'), 'hover lift removed under reduced motion'],
+  ['motion:reveal-never-hides', base.includes('.reveal-ready .reveal, .reveal-ready .reveal.is-in { opacity: 1; transform: none; transition: none; }'), 'reveal can never hide content under reduced motion'],
+  ['motion:script-guard', base.includes("matchMedia('(prefers-reduced-motion: reduce)').matches) return"), 'reveal script tags nothing under reduced motion'],
+  ['motion:live-listener', base.includes('mq.addEventListener'), 'a preference turned on mid-session reveals everything at once'],
+  ['motion:toc-smooth-scroll', read('src/middleware.ts').includes('@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}'), 'the middleware TOC smooth scroll has a reduced-motion override'],
+];
+for (const [id, ok, detail] of motionChecks) check(id, ok, detail);
+
 // Ad tags: this site has none yet (Monetag activates after 50 clicks). If any ad
 // marker is present it must stay, so a removal fails the build instead of
 // silently costing revenue. Absence is reported, not failed.

@@ -358,6 +358,21 @@ const COLLECTING = 'Coming soon — we are collecting this from government recor
         }
         if (!targets.length) return;
         document.documentElement.classList.add('reveal-ready');
+        // Phase 9.3 (11 Dec 2026) — a reader who turns reduced motion ON while
+        // the page is open must not be left with hidden blocks: reveal every
+        // target at once and drop the hiding class. (At load the guard above
+        // already returned, so calm() is a no-op until the setting changes.)
+        try {
+          var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+          var calm = function () {
+            if (!mq.matches) return;
+            for (var n = 0; n < targets.length; n++) targets[n].classList.add('is-in');
+            document.documentElement.classList.remove('reveal-ready');
+          };
+          if (mq.addEventListener) mq.addEventListener('change', calm);
+          else if (mq.addListener) mq.addListener(calm);
+          calm();
+        } catch (e2) {}
         var io = new IntersectionObserver(function (entries) {
           for (var j = 0; j < entries.length; j++) {
             if (entries[j].isIntersecting) {
@@ -413,8 +428,32 @@ const COLLECTING = 'Coming soon — we are collecting this from government recor
   .card { position: relative; }
   .card > a:first-of-type { position: static; }
   .card > a:first-of-type::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+  /* ⛔ DO NOT TOUCH (docs/DO-NOT-TOUCH.md, row 'prefers-reduced-motion'): the
+     rules in this block are frozen by the owner rule of 27 Nov 2026 and are
+     machine-enforced by 8 motion: checks in scripts/preflight.mjs. */
+  /* ---- Phase 9.3 (11 Dec 2026) — respect prefers-reduced-motion ----
+     AUDITED EVERY MOTION SOURCE on the site (transition, animation, @keyframes,
+     scroll-behavior, scrollIntoView across src/, public/ and the service
+     worker). There are exactly four, and each one now honours the setting:
+       1. .reveal / .is-in  — reveal on scroll (phase 9.2) → nothing is tagged
+       2. .card hover       — lift + shadow               → no transition, no lift
+       3. .net-card a hover — lift + shadow               → no transition, no lift
+       4. html{scroll-behavior:smooth} (middleware TOC)   → scroll-behavior: auto
+     public/sw.js animates nothing and public/offline/ ships no transition, so
+     there is no fifth place to fix.
+     The catch-all below is belt and braces: ANY transition or animation added
+     later is neutralised without a new exception, and an animation already
+     running is cut to a single 0.01ms frame. Only movement is removed — every
+     hover still changes colour, so no feedback is lost, and nothing is hidden. */
   @media (prefers-reduced-motion: reduce) {
-    .card { transition: none; }
+    *, *::before, *::after {
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important;
+      scroll-behavior: auto !important;
+    }
+    .card, .net-card a { transition: none !important; }
+    .card:hover, .net-card a:hover, .net-card a:focus-visible { transform: none; }
     /* Phase 9.2 — belt and braces: the script never tags anything under reduced
        motion, and this rule guarantees the reveal cannot hide content even if a
        class survives from a cached page. */
