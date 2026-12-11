@@ -16,7 +16,11 @@ import { cf, ctxFor } from './lib/cf';
 // HTML cache -> every URL became a cold render -> a D1 read storm on each release
 // (3 deploys on 29 Oct = 3 full recrawls). Bump this constant by hand when the
 // page template changes and you need a global purge.
-const CACHE_VERSION = 'v8' // bumped 11 Dec 2026: Tailwind v4 CSS bundle shipped, stale HTML (2.25 days old) still pointed at a deleted /_astro/_path_*.css
+const CACHE_VERSION = 'v9' // bumped 11 Dec 2026 (phase 6.4): the PWA head block (manifest link + service-worker
+// registration) must reach the HTML, and the edge key ignores query strings, so a ?cb= fetch cannot
+// bypass it. Costed before bumping: pincode-india-db read 3,446 rows on 11 Dec up to 07:05 IST against
+// the 5M/day cap (2.07M on 10 Dec, 3.54M on 9 Dec — crawler storms the geo/bot guards now stop), so one
+// re-warm is cheap today. Previous bump: v7 -> v8, Tailwind v4 CSS bundle.
 const PAGE_TTL = 60 * 60 * 24 * 7; // 7 days
 const SKIP = ['/api/', '/search', '/saved', '/sitemap', '/404'];
 
