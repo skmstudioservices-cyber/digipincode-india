@@ -22,7 +22,11 @@ export async function GET({ request, locals }) {
   try {
     const db = dbFor(locals);
     const cache = (globalThis as any).caches?.default;
-    const key = new Request(request.url, { method: 'GET' });
+    // Phase 10.3 (11 Dec 2026): the cache key carries a version. The child sitemaps
+    // are edge-cached for 24h, so without a version bump a template change to the URL
+    // it emits would keep serving the old XML for a day. Bump this when the emitted
+    // URL shape changes.
+    const key = new Request(request.url + (request.url.includes('?') ? '&' : '?') + 'sm=103', { method: 'GET' });
     if (cache) {
       try {
         const hit = await cache.match(key);

@@ -48,7 +48,8 @@ async function buildPart({ request, params, locals }): Promise<Response> {
   const i = parseInt(m[1], 10);
 
   const cache = (globalThis as any).caches?.default;
-  const key = new Request(request.url, { method: 'GET' });
+  // Phase 10.3 (11 Dec 2026): version in the cache key — see sitemap.xml.ts.
+  const key = new Request(request.url + (request.url.includes('?') ? '&' : '?') + 'sm=103', { method: 'GET' });
   if (cache) {
     try {
       const hit = await cache.match(key);
@@ -64,7 +65,7 @@ async function buildPart({ request, params, locals }): Promise<Response> {
 
   if (i === 0) {
     try {
-      const r = await db.prepare('SELECT url_path FROM url_index WHERE ' + VALID + ' ORDER BY url_path LIMIT ?').bind(CHUNK).all();
+      const r = await db.prepare('SELECT url_path, kind, state_slug, district_slug, pincode FROM url_index WHERE ' + VALID + ' ORDER BY url_path LIMIT ?').bind(CHUNK).all();
       results = (r as any).results || [];
       if (results.length === CHUNK) {
         const nextStart = results[results.length - 1].url_path;
@@ -81,7 +82,7 @@ async function buildPart({ request, params, locals }): Promise<Response> {
 
     if (startCursor) {
       try {
-        const r = await db.prepare('SELECT url_path FROM url_index WHERE url_path > ? AND ' + VALID + ' ORDER BY url_path LIMIT ?').bind(startCursor, CHUNK).all();
+        const r = await db.prepare('SELECT url_path, kind, state_slug, district_slug, pincode FROM url_index WHERE url_path > ? AND ' + VALID + ' ORDER BY url_path LIMIT ?').bind(startCursor, CHUNK).all();
         results = (r as any).results || [];
         if (results.length === CHUNK) {
           const nextStart = results[results.length - 1].url_path;
@@ -106,7 +107,7 @@ async function buildPart({ request, params, locals }): Promise<Response> {
           let cur = nearestIdx;
           let curCursor = nearestCursor;
           while (cur < i && curCursor) {
-            const nx = await db.prepare('SELECT url_path FROM url_index WHERE url_path > ? AND ' + VALID + ' ORDER BY url_path LIMIT ?').bind(curCursor, CHUNK).all();
+            const nx = await db.prepare('SELECT url_path, kind, state_slug, district_slug, pincode FROM url_index WHERE url_path > ? AND ' + VALID + ' ORDER BY url_path LIMIT ?').bind(curCursor, CHUNK).all();
             const arr = (nx as any).results || [];
             if (!arr.length) { curCursor = null; break; }
             curCursor = arr[arr.length - 1].url_path;
@@ -114,13 +115,13 @@ async function buildPart({ request, params, locals }): Promise<Response> {
             try { await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(`part_start_15k_v3_${cur}`, curCursor).run(); } catch {}
           }
           if (cur === i && curCursor) {
-            const r4 = await db.prepare('SELECT url_path FROM url_index WHERE url_path > ? AND ' + VALID + ' ORDER BY url_path LIMIT ?').bind(curCursor, CHUNK).all();
+            const r4 = await db.prepare('SELECT url_path, kind, state_slug, district_slug, pincode FROM url_index WHERE url_path > ? AND ' + VALID + ' ORDER BY url_path LIMIT ?').bind(curCursor, CHUNK).all();
             results = (r4 as any).results || [];
           }
         } else {
           // Bounded OFFSET fallback if no cursor exists
           const offset = i * CHUNK;
-          const r5 = await db.prepare('SELECT url_path FROM url_index WHERE ' + VALID + ' ORDER BY url_path LIMIT ? OFFSET ?').bind(CHUNK, offset).all();
+          const r5 = await db.prepare('SELECT url_path, kind, state_slug, district_slug, pincode FROM url_index WHERE ' + VALID + ' ORDER BY url_path LIMIT ? OFFSET ?').bind(CHUNK, offset).all();
           results = (r5 as any).results || [];
           if (results.length) {
             try {
@@ -141,8 +142,17 @@ async function buildPart({ request, params, locals }): Promise<Response> {
   const today = new Date().toISOString().slice(0, 10);
   let xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
   for (const r of results as any[]) {
-    const p = String(r.url_path || '').trim().replace(/^\/+|\/+$/g, '');
+    let p = String(r.url_path || '').trim().replace(/^\/+|\/+$/g, '');
     if (!p) continue;
+    // Phase 10.3 (11 Dec 2026): the canonical pincode URL is the PLAIN form
+    // (…-district-{d}-pincode-{p}), because that is what every internal link on the
+    // site points at. url_index stores the older …-city-{office}-… form, which the
+    // link gate measured as 19,572 sitemap URLs with zero inbound internal links.
+    // Emit the plain form here; the router 301s the city form to it. The keyset
+    // cursor still uses r.url_path, so pagination is unchanged.
+    if (r.kind === 'pincode' && r.pincode && r.state_slug && r.district_slug) {
+      p = `india-IN-state-${r.state_slug}-district-${r.district_slug}-pincode-${r.pincode}`;
+    }
     xml += `  <url>\n    <loc>${base}/${p}/</loc>\n    <lastmod>${today}</lastmod>\n  </url>\n`;
   }
   xml += '</urlset>';

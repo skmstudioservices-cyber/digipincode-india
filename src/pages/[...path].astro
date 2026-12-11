@@ -15,7 +15,7 @@ import {
 } from '../lib/db';
 import { BASE, parseSubSegment } from '../lib/urls';
 import { stateUrl, districtUrl, subUrl, villageUrl, pincodeUrl } from '../lib/flaturls';
-import { flatState, flatDistrict, flatSub, flatVillage, flatPincode } from '../lib/slug';
+import { flatState, flatDistrict, flatSub, flatVillage } from '../lib/slug';
 import { FRESHNESS, fmtDate, fmtStamp, newestStamp } from '../config/site';
 // Phase 8.1 (11 Dec 2026): locality names on pincode pages. LOCALITIES is a
 // static list of real area -> pincode pairs taken from the blogspot posts that
@@ -148,6 +148,16 @@ if (segs.length === 1 && segs[0].startsWith('india-IN-')) {
     // the hierarchy renderer gets the slugs the village actually has.
     const row = await DB.prepare('SELECT kind,state_slug,district_slug,sub_slug,village_slug,pincode FROM url_index WHERE url_path IN (?, ?)').bind(slug, `/${slug}`).first();
     if (row) {
+      // ===== BLOCK:PINCODE-CANONICAL (phase 10.3, 11 Dec 2026) =====
+      // url_index stores the pincode page as "…-city-{office}-pincode-{p}", but every
+      // internal link on the site (tehsil page, village page, breadcrumbs) uses
+      // pincodeUrl() = "…-pincode-{p}". Measured by the phase-10.3 link gate: 19,572
+      // sitemap URLs had zero inbound internal links for exactly this reason. The plain
+      // form is the canonical one (it is what 19,572 links point at), so the city form
+      // now 301s to it instead of rendering a second, unlinked copy of the same page.
+      if (row.kind === 'pincode' && String(slug).includes('-city-')) {
+        return Astro.redirect(pincodeUrl(row.state_slug, row.district_slug, row.pincode), 301);
+      }
       p = `/${row.state_slug}`;
       if (row.kind === 'district') p += `/district-${row.district_slug}`;
       else if (row.kind === 'subdistrict') p += `/district-${row.district_slug}/tehsil-${row.sub_slug}`;
@@ -297,7 +307,7 @@ if (!wasFlat) {
   else if (dist && !sd && !vil && !pin) fp = flatDistrict(dist.name, state.name);
   else if (sd && !vil && !pin) fp = flatSub(sd.name, dist.name, state.name);
   else if (vil) fp = flatVillage(vil.name, vil.pincode, sd?.name || vil.sub_district_name || '', dist.name, state.name);
-  else if (pin && data.pin) fp = flatPincode(pin, data.pin.taluk || data.pin.office_name || '', dist.name, state.name);
+  else if (pin && data.pin) fp = pincodeUrl(state.slug, dist.slug, pin);   // phase 10.3: plain form is the canonical pincode URL (see BLOCK:PINCODE-CANONICAL)
   if (fp && Astro.url.pathname.replace(/\/$/, '') !== fp.replace(/\/$/, '')) return Astro.redirect(fp, 301);
 }
 
