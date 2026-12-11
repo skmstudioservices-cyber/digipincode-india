@@ -1,1 +1,1 @@
-phase 10.5 gate — post-deploy verify (12 Dec 2026 00:45 IST)
+phase 10.5 gate — final verify after h3 (12 Dec 2026 00:48 IST)
