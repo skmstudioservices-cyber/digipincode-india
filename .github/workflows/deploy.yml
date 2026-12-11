@@ -261,7 +261,10 @@ jobs:
             if(w!==1200||h!==630){ console.error("FAIL: og-image.png must be 1200x630"); process.exit(1); }
           ' || exit 1
 
-          for P in / /states /india-IN-state-delhi/; do
+          # /digipin/ and /status/ own their <head> instead of using the Base
+          # layout, so they are read here too — a self-contained head is exactly
+          # where a card silently goes missing.
+          for P in / /states /india-IN-state-delhi/ /digipin/ /status/; do
             c=$(curl -s -o /tmp/ogp.html -w '%{http_code}' --max-time 40 -A "$GB" "$U${P}?cb=$TS")
             ot=$(grep -c 'property="og:title"' /tmp/ogp.html || true)
             oi=$(grep -c 'property="og:image" content="https://digipincode.india-in.workers.dev/og-image.png"' /tmp/ogp.html || true)
@@ -278,4 +281,4 @@ jobs:
             [ "$tc" -ge 1 ] || { echo "FAIL: $P does not declare twitter:card=summary_large_image"; exit 1; }
             [ "$ti" -ge 1 ] || { echo "FAIL: $P has no twitter:image"; exit 1; }
           done
-          echo "OK: Open Graph + Twitter card live on /, /states and a state route with a real 1200x630 PNG"
+          echo "OK: Open Graph + Twitter card live on /, /states, a state route, /digipin/ and /status/ with a real 1200x630 PNG"
