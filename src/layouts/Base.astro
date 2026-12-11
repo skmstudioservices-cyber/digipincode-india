@@ -410,6 +410,10 @@ const COLLECTING = 'Coming soon — we are collecting this from government recor
 
   .note { background: #fff7e8; border-left: 4px solid var(--accent); padding: .7rem 1rem; font-size: .88rem; border-radius: 0 10px 10px 0; margin: 1rem 0; }
   .updated { font-size: .8rem; color: var(--muted); margin-top: 2rem; }
+  /* Phase 8.2 (11 Dec 2026): a field or section with no data keeps its place and
+     says so. Muted, never red — an absent record is not an error. */
+  .not-recorded { background: #f8fafc; border: 1px dashed var(--line); border-radius: 10px; padding: .6rem .9rem; font-size: .88rem; color: var(--muted); margin: .6rem 0; }
+  .not-recorded strong { color: var(--navy); }
   ul.plain { padding-left: 1.2rem; } ul.plain li { margin: .3rem 0; }
 
   .save-btn { position: fixed; bottom: 16px; left: 16px; z-index: 9998; border: none; border-radius: 8px; padding: 10px 14px; font-size: 14px; font-weight: 600; cursor: pointer; color: #fff; background: var(--blue); box-shadow: 0 2px 8px rgba(0,0,0,.25); font-family: system-ui, sans-serif; }

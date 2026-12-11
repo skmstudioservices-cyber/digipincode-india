@@ -38,8 +38,14 @@ const DB = dbFor(Astro.locals);
 const faqLd = (faq) => ({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
 const crumbLd = (items) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map((it, i) => ({ '@type': 'ListItem', position: i + 1, name: it[0], ...(it[1] ? { item: it[1] } : {}) })) });
 const L = (n) => Number(n ?? 0).toLocaleString('en-IN');
-// Render nullable data fields as "Not available" (never a bare "null"/blank).
-const nv = (x) => { const s = x === null || x === undefined ? '' : String(x).trim(); return (!s || s.toLowerCase() === 'null') ? 'Not available' : s; };
+// Phase 8.2 (11 Dec 2026): a conditional field is never dropped. When the data
+// holds no value the field stays where it is and says "Not recorded", so a reader
+// (and a crawler) can tell "we have no record of this" apart from "this page has
+// no such field". Applies to field values, whole sections and the post-office block.
+const NR = 'Not recorded';
+const nrLine = (what) => `<p class="not-recorded">${what} not recorded in our directory yet.</p>`;
+// Render nullable data fields as "Not recorded" (never a bare "null"/blank/"—").
+const nv = (x) => { const s = x === null || x === undefined ? '' : String(x).trim(); return (!s || s.toLowerCase() === 'null') ? NR : s; };
 // A value that is safe to put in JSON-LD: empty when the field is missing, so a
 // schema property is omitted rather than shipped as the literal "Not available".
 const sv = (x) => { const s = x === null || x === undefined ? '' : String(x).trim(); return (!s || s.toLowerCase() === 'null') ? '' : s; };
@@ -255,7 +261,7 @@ if (!dist) {
     [`How many villages are in ${dist.name} district?`, st?.village_count ? `${dist.name} district covers ${L(st.village_count)} villages${st.total_population ? ` with a combined population of about ${L(st.total_population)}` : ''}.` : `Pick a tehsil below to see every village with its pincode and population.`],
   ];
   extraSections = `<h2>Tehsils of ${dist.name}</h2><div class="cards">${sds.map(x => `<div class="card"><a href="${subUrl(state.slug, dist.slug, x.slug)}">${x.name}</a><p class="d">Tehsil / Taluk — villages & pincodes</p></div>`).join('')}</div>`
-    + (top.length ? `<h2>Largest villages in ${dist.name}</h2><div class="cards">${top.map(v => `<div class="card"><a href="${villageUrl(state.slug, dist.slug, v.sub_district_slug || '', v.slug, v.pincode)}">${v.name}</a><p class="d">📮 ${v.pincode}${v.population ? ` · 👥 ${L(v.population)}` : ''}</p></div>`).join('')}</div>` : '');
+    + `<h2>Largest villages in ${dist.name}</h2>` + (top.length ? `<div class="cards">${top.map(v => `<div class="card"><a href="${villageUrl(state.slug, dist.slug, v.sub_district_slug || '', v.slug, v.pincode)}">${v.name}</a><p class="d">📮 ${v.pincode}${v.population ? ` · 👥 ${L(v.population)}` : ''}</p></div>`).join('')}</div>` : nrLine(`Village names for ${dist.name} district are`));
 } else if (sd && !vil && !pin) {
   // ---------- TEHSIL / TALUK ----------
   const vs = data.villages, sibs = data.siblings || [];
@@ -280,7 +286,7 @@ if (!dist) {
     [`How many villages are in ${sd.name}?`, `${sd.name} in ${dist.name}, ${state.name} has ${vs.length} village${vs.length === 1 ? '' : 's'} listed in our directory${totalPop ? ` with a combined population of about ${L(totalPop)}` : ''}.`],
     [`Which pincodes cover ${sd.name}?`, pincodes.length ? `${sd.name} villages use ${pincodes.length} pincodes: ${pincodes.slice(0, 8).join(', ')}${pincodes.length > 8 ? ' and more' : ''}. Open any village page for its exact pincode.` : `Pincode details for ${sd.name} villages are listed on each village page.`],
   ];
-  extraSections = (pincodes.length ? `<h2>Pincodes in ${sd.name}</h2><div class="cards">${pincodes.map(p => `<div class="card"><a href="${pincodeUrl(state.slug, dist.slug, p)}">📮 Pincode ${p}</a><p class="d">Post office & served villages</p></div>`).join('')}</div>` : '')
+  extraSections = `<h2>Pincodes in ${sd.name}</h2>` + (pincodes.length ? `<div class="cards">${pincodes.map(p => `<div class="card"><a href="${pincodeUrl(state.slug, dist.slug, p)}">📮 Pincode ${p}</a><p class="d">Post office & served villages</p></div>`).join('')}</div>` : nrLine(`Pincode numbers for ${sd.name} ${wordLabel.toLowerCase()} are`))
     + (top.length ? `<h2>Largest villages in ${sd.name}</h2><div class="cards">${top.map(v => `<div class="card"><a href="${villageUrl(state.slug, dist.slug, sd.slug, v.slug, v.pincode)}">${v.name}</a><p class="d">📮 ${v.pincode}${v.population ? ` · 👥 ${L(v.population)}` : ''}</p></div>`).join('')}</div>` : '')
     + `<h2>All villages in ${sd.name}</h2><div class="cards">${vs.map(v => `<div class="card"><a href="${villageUrl(state.slug, dist.slug, sd.slug, v.slug, v.pincode)}">${v.name}</a><p class="d">📮 ${v.pincode}${v.population ? ` · 👥 ${L(v.population)}` : ''}${v.lgd_code ? ` · LGD ${v.lgd_code}` : ''}</p></div>`).join('')}</div>`
     + (sibs.length ? `<section class="linkfarm"><h3>Explore ${dist.name} district</h3><div class="lf-links">${sibs.map(x => `<a href="${subUrl(state.slug, dist.slug, x.slug)}">${x.name}</a>`).join('')}<a href="${districtUrl(state.slug, dist.slug)}">${dist.name} district ›</a></div></section>` : '');
@@ -312,11 +318,11 @@ if (!dist) {
   if (vil.population) chips.push(`👥 ${L(vil.population)} people`);
   if (tehsilVillages > 0) chips.push(`🗺️ ${tehsilVillages} villages in ${tehsilName || 'area'}`);
   if (vil.digipin) chips.push('🛰️ DIGIPIN');
-  intro = `<strong>${vil.name}</strong> is a village in ${tehsilName ? `${tehsilName} ${wordLabel.toLowerCase()} of ` : ''}<strong>${districtName} district</strong>${tehsilVillages > 1 ? `, one of ${tehsilVillages} villages that make up ${tehsilName} ${wordLabel.toLowerCase()}` : ''}. ${vil.population ? `Around ${L(vil.population)} people live here in ${L(vil.households)} households.` : ''} Mail for the village is delivered under pincode <a href="${pincodeUrl(state.slug, dist.slug, vil.pincode)}">${vil.pincode}</a>.${tehsilName ? '' : ' Tehsil details for this village are being collected from public sources and will be updated soon.'}`;
+  intro = `<strong>${vil.name}</strong> is a village in ${tehsilName ? `${tehsilName} ${wordLabel.toLowerCase()} of ` : ''}<strong>${districtName} district</strong>${tehsilVillages > 1 ? `, one of ${tehsilVillages} villages that make up ${tehsilName} ${wordLabel.toLowerCase()}` : ''}. ${vil.population ? `Around ${L(vil.population)} people live here in ${L(vil.households)} households.` : ''} Mail for the village is delivered under pincode <a href="${pincodeUrl(state.slug, dist.slug, vil.pincode)}">${vil.pincode}</a>.${tehsilName ? '' : ' The tehsil for this village is not recorded in our directory yet.'}`;
   faq = [
     [`What is the pincode of ${vil.name} village?`, `The pincode of ${vil.name} is ${vil.pincode}.${office ? ` It is served by the ${office.office_name} post office (${office.office_type}) in ${nv(office.taluk)}, ${districtName} district, ${stateName}.` : ''}`],
     [`Which district and state does ${vil.name} belong to?`, `${vil.name} is a village in ${tehsilName ? `${tehsilName} ${wordLabel.toLowerCase()} of ` : ''}${districtName} district, ${stateName}${tehsilVillages ? ` — one of ${tehsilVillages} villages in ${tehsilName} ${wordLabel.toLowerCase()}` : ''}.`],
-    [`Which panchayat does ${vil.name} belong to?`, p ? `${vil.name} is administered by ${p.local_body_name} (${p.local_body_type}, LGD code ${p.lgd_code}) in ${p.block_name} block.` : `Panchayat details for ${vil.name} are being verified.`],
+    [`Which panchayat does ${vil.name} belong to?`, p ? `${vil.name} is administered by ${p.local_body_name} (${p.local_body_type}, LGD code ${p.lgd_code}) in ${p.block_name} block.` : `Panchayat details for ${vil.name} are not recorded in our directory yet.`],
     [`What is the population of ${vil.name}?`, vil.population ? `As per census data, ${vil.name} has a population of ${L(vil.population)} living in ${L(vil.households)} households.` : `Population data for ${vil.name} is not available in the current census extract.`],
   ];
   extraSections = `<h2>Administrative location of ${vil.name}</h2><div class="cards">
@@ -329,14 +335,15 @@ if (!dist) {
     <h2>${vil.name} village profile</h2><div class="factgrid">
       <div class="fact"><div class="k">Pincode</div><div class="v">${vil.pincode}</div></div>
       <div class="fact"><div class="k">District</div><div class="v">${districtName}</div></div>
-      <div class="fact"><div class="k">${wordLabel}</div><div class="v">${tehsilName || 'Collecting from public sources'}</div></div>
-      <div class="fact"><div class="k">LGD Code</div><div class="v">${vil.lgd_code ?? '—'}</div></div>
-      <div class="fact"><div class="k">Census Code</div><div class="v">${vil.census_code ?? '—'}</div></div>
-      <div class="fact"><div class="k">Population</div><div class="v">${vil.population ? L(vil.population) : '—'}</div></div>
-      <div class="fact"><div class="k">Households</div><div class="v">${vil.households ? L(vil.households) : '—'}</div></div>
-      ${vil.digipin ? `<div class="fact"><div class="k">DIGIPIN</div><div class="v">${vil.digipin}</div></div>` : ''}
+      <div class="fact"><div class="k">${wordLabel}</div><div class="v">${nv(tehsilName)}</div></div>
+      <div class="fact"><div class="k">LGD Code</div><div class="v">${nv(vil.lgd_code)}</div></div>
+      <div class="fact"><div class="k">Census Code</div><div class="v">${nv(vil.census_code)}</div></div>
+      <div class="fact"><div class="k">Population</div><div class="v">${vil.population ? L(vil.population) : NR}</div></div>
+      <div class="fact"><div class="k">Households</div><div class="v">${vil.households ? L(vil.households) : NR}</div></div>
+      <div class="fact"><div class="k">DIGIPIN</div><div class="v">${nv(vil.digipin)}</div></div>
     </div>`
-    + (office ? `<h2>Post office serving ${vil.name}</h2><div class="factgrid"><div class="fact"><div class="k">Office</div><div class="v">${office.office_name}</div></div><div class="fact"><div class="k">Type</div><div class="v">${office.office_type}</div></div><div class="fact"><div class="k">Delivery</div><div class="v">${office.delivery}</div></div><div class="fact"><div class="k">Division</div><div class="v">${office.division}</div></div><div class="fact"><div class="k">Region</div><div class="v">${office.region}</div></div><div class="fact"><div class="k">Circle</div><div class="v">${office.circle}</div></div></div>` : '')
+    + `<h2>Post office serving ${vil.name}</h2><div class="factgrid"><div class="fact"><div class="k">Office</div><div class="v">${nv(office?.office_name)}</div></div><div class="fact"><div class="k">Type</div><div class="v">${nv(office?.office_type)}</div></div><div class="fact"><div class="k">Delivery</div><div class="v">${nv(office?.delivery)}</div></div><div class="fact"><div class="k">Division</div><div class="v">${nv(office?.division)}</div></div><div class="fact"><div class="k">Region</div><div class="v">${nv(office?.region)}</div></div><div class="fact"><div class="k">Circle</div><div class="v">${nv(office?.circle)}</div></div></div>`
+    + (office ? '' : nrLine(`Post office details for ${vil.name} are`))
     + (sibs.length ? `<h2>Other villages in ${tehsilName || 'this tehsil'}</h2><div class="cards">${sibs.map(v => `<div class="card"><a href="${villageUrl(state.slug, dist.slug, tehsilSlug, v.slug, v.pincode)}">${v.name}</a><p class="d">📮 ${v.pincode}${v.population ? ` · 👥 ${L(v.population)}` : ''}</p></div>`).join('')}</div>` : '');
 } else if (pin) {
   // ---------- PINCODE (office page, district level) ----------
@@ -388,9 +395,9 @@ if (!dist) {
       <div class="fact"><div class="k">Region</div><div class="v">${nv(data_.region)}</div></div>
       <div class="fact"><div class="k">Delivery</div><div class="v">${nv(data_.delivery)}</div></div>
     </div>`
-    + (locs.length ? `<h2>Areas and localities in pincode ${pin}</h2><p>${locs.length} localit${locs.length > 1 ? 'ies are' : 'y is'} mapped to pincode ${pin} in ${data_.district_name} district, ${data_.state_name}.</p><div class="cards">${locs.map(l => `<div class="card"><a href="/pin-code/${l.slug}/">${l.name}</a><p class="d">📍 ${data_.district_name} district · 📮 ${pin}</p></div>`).join('')}</div>` : '')
-    + (vs.length ? `<h2>Villages under pincode ${pin}</h2><p>${vs.length} village${vs.length > 1 ? 's are' : ' is'} mapped to pincode ${pin} in ${data_.district_name} district, ${data_.state_name}.</p><div class="cards">${vs.map(v => `<div class="card"><a href="${villageUrl(v.state_slug || state.slug, v.district_slug || dist.slug, v.sub_district_slug || '', v.slug, v.pincode)}">${v.name}</a><p class="d">${v.sub_district_name ? `${v.sub_district_name} ${subWordLocal(state.slug)} · ` : ''}${data_.district_name} district${v.population ? ` · 👥 ${L(v.population)}` : ''}</p>${v.ai_description ? `<p class="d">${v.ai_description}</p>` : ''}</div>`).join('')}</div>` : '')
-    + (ps.length ? `<h2>Panchayats under pincode ${pin}</h2><div class="cards">${ps.map(p => `<div class="card"><a href="/panchayat/${p.lgd_code}">${p.local_body_name}</a></div>`).join('')}</div>` : '');
+    + (locs.length ? `<h2>Areas and localities in pincode ${pin}</h2><p>${locs.length} localit${locs.length > 1 ? 'ies are' : 'y is'} mapped to pincode ${pin} in ${data_.district_name} district, ${data_.state_name}.</p><div class="cards">${locs.map(l => `<div class="card"><a href="/pin-code/${l.slug}/">${l.name}</a><p class="d">📍 ${data_.district_name} district · 📮 ${pin}</p></div>`).join('')}</div>` : `<h2>Areas and localities in pincode ${pin}</h2>` + nrLine(`Locality names for pincode ${pin} are`))
+    + `<h2>Villages under pincode ${pin}</h2>` + (vs.length ? `<p>${vs.length} village${vs.length > 1 ? 's are' : ' is'} mapped to pincode ${pin} in ${data_.district_name} district, ${data_.state_name}.</p><div class="cards">${vs.map(v => `<div class="card"><a href="${villageUrl(v.state_slug || state.slug, v.district_slug || dist.slug, v.sub_district_slug || '', v.slug, v.pincode)}">${v.name}</a><p class="d">${v.sub_district_name ? `${v.sub_district_name} ${subWordLocal(state.slug)} · ` : ''}${data_.district_name} district${v.population ? ` · 👥 ${L(v.population)}` : ''}</p>${v.ai_description ? `<p class="d">${v.ai_description}</p>` : ''}</div>`).join('')}</div>` : nrLine(`Village names for pincode ${pin} are`))
+    + `<h2>Panchayats under pincode ${pin}</h2>` + (ps.length ? `<div class="cards">${ps.map(p => `<div class="card"><a href="/panchayat/${p.lgd_code}">${p.local_body_name}</a></div>`).join('')}</div>` : nrLine(`Panchayat names for pincode ${pin} are`));
 }
 
 function subWordLocal(s) { return s && ['andhra-pradesh','telangana','karnataka','kerala','tamil-nadu','puducherry','maharashtra','gujarat','goa','lakshadweep','andaman-and-nicobar-islands','dadra-and-nagar-haveli','dadra-and-nagar-haveli-and-daman-and-diu','daman-and-diu'].includes(s) ? 'taluk' : 'tehsil'; }

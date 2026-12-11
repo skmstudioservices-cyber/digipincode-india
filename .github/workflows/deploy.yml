@@ -239,6 +239,40 @@ jobs:
           [ "$nv3" -ge 1 ] || { echo "FAIL: pincode 400002 does not state that no village/locality is recorded"; exit 1; }
           echo "OK: pincode pages name district, villages, tehsil and localities"
 
+      # 11 Dec 2026 (phase 8.2): a conditional field or section is no longer
+      # dropped when the data has no value — it keeps its place and says
+      # "Not recorded". Pincode 400002 is the proof case: zero villages and zero
+      # locality names on record, so all three list sections must still render,
+      # each with its not-recorded sentence. Counts only; nothing is printed that
+      # is not already public on the page.
+      - name: Post-deploy not-recorded check (empty sections stay labelled)
+        run: |
+          set -uo pipefail
+          U="https://digipincode.india-in.workers.dev"
+          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          TS=$(date +%s)
+          c=$(curl -sL -o /tmp/nr400002.html -w '%{http_code}' --max-time 40 -A "$GB" "$U/india-IN-state-maharashtra-district-mumbai-pincode-400002/?cb=$TS")
+          echo "pincode-400002=$c bytes=$(wc -c < /tmp/nr400002.html)"
+          [ "$c" = "200" ] || { echo "FAIL: pincode 400002 returned $c"; exit 1; }
+          vl=$(grep -c 'Villages under pincode 400002' /tmp/nr400002.html || true)
+          vn=$(grep -c 'Village names for pincode 400002 are not recorded' /tmp/nr400002.html || true)
+          pn=$(grep -c 'Panchayats under pincode 400002' /tmp/nr400002.html || true)
+          lh=$(grep -c 'Areas and localities in pincode 400002' /tmp/nr400002.html || true)
+          ln=$(grep -c 'Locality names for pincode 400002 are not recorded' /tmp/nr400002.html || true)
+          st=$(grep -c 'class="not-recorded"' /tmp/nr400002.html || true)
+          gs=$(grep -c 'name="google-site-verification"' /tmp/nr400002.html || true)
+          bc=$(grep -c '/api/collect' /tmp/nr400002.html || true)
+          echo "villages-heading=$vl villages-line=$vn panchayats-heading=$pn localities-heading=$lh localities-line=$ln not-recorded-blocks=$st verification-meta=$gs beacon=$bc"
+          [ "$vl" -ge 1 ] || { echo "FAIL: villages section dropped when empty"; exit 1; }
+          [ "$vn" -ge 1 ] || { echo "FAIL: villages section has no not-recorded line"; exit 1; }
+          [ "$pn" -ge 1 ] || { echo "FAIL: panchayats section dropped when empty"; exit 1; }
+          [ "$lh" -ge 1 ] || { echo "FAIL: localities section dropped when empty"; exit 1; }
+          [ "$ln" -ge 1 ] || { echo "FAIL: localities section has no not-recorded line"; exit 1; }
+          [ "$st" -ge 2 ] || { echo "FAIL: not-recorded blocks missing ($st)"; exit 1; }
+          [ "$gs" -ge 1 ] || { echo "FAIL: GSC verification meta missing on the not-recorded page"; exit 1; }
+          [ "$bc" -ge 1 ] || { echo "FAIL: beacon missing on the not-recorded page"; exit 1; }
+          echo "OK: empty sections keep their place and say Not recorded"
+
       # 11 Dec 2026 (phase 6.4 PWA): manifest, service worker and offline fallback
       # are now part of the shipped site, so they are asserted on every deploy the
       # same way the tokens, beacon and analytics tags are. Counts and field names

@@ -12,13 +12,17 @@ if (!panchayat) return Astro.redirect('/404');
 
 const villages = await getVillagesByPanchayat(dbFor(Astro.locals), lgd_code);
 
+// Phase 8.2 (11 Dec 2026): no conditional field is dropped. A missing value stays
+// in its place and says "Not recorded", so the page never looks half-built.
+const NR = 'Not recorded';
+const nrLine = (what) => `<p class="not-recorded">${what} not recorded in our directory yet.</p>`;
 const BASE = 'https://digipincode.india-in.workers.dev';
 const url = `${BASE}/panchayat/${panchayat.lgd_code}`;
 const villageNames = villages.slice(0, 4).map(v => v.name).join(', ');
 const faq = [
   [`What is ${panchayat.local_body_name}?`, `${panchayat.local_body_name} is a ${panchayat.local_body_type} in ${panchayat.block_name} block, ${panchayat.district_name} district, ${panchayat.state_name}, with LGD code ${panchayat.lgd_code}.`],
   [`How many villages are under ${panchayat.local_body_name}?`, villages.length ? `${panchayat.local_body_name} administers ${villages.length} village${villages.length === 1 ? '' : 's'}, including ${villageNames}.` : `Village mapping for this panchayat is being updated.`],
-  [`What is the population of ${panchayat.local_body_name}?`, panchayat.population ? `As per census data, ${panchayat.local_body_name} covers a population of ${panchayat.population.toLocaleString('en-IN')} across ${panchayat.households?.toLocaleString('en-IN') ?? '—'} households in ${panchayat.area_km2} km².` : `Population data is not available for this panchayat yet.`],
+  [`What is the population of ${panchayat.local_body_name}?`, panchayat.population ? `As per census data, ${panchayat.local_body_name} covers a population of ${panchayat.population.toLocaleString('en-IN')} across ${panchayat.households?.toLocaleString('en-IN') ?? NR} households in ${panchayat.area_km2} km².` : `Population for ${panchayat.local_body_name} is not recorded in our directory yet.`],
 ];
 const faqLd = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) };
 const breadcrumb = {
@@ -74,28 +78,25 @@ const panchayatLd = {
     <div class="fact"><div class="k">Block</div><div class="v">{panchayat.block_name}</div></div>
     <div class="fact"><div class="k">District</div><div class="v">{panchayat.district_name}</div></div>
     <div class="fact"><div class="k">State</div><div class="v">{panchayat.state_name}</div></div>
-    <div class="fact"><div class="k">Population</div><div class="v">{panchayat.population?.toLocaleString('en-IN') ?? '—'}</div></div>
-    <div class="fact"><div class="k">Households</div><div class="v">{panchayat.households?.toLocaleString('en-IN') ?? '—'}</div></div>
-    <div class="fact"><div class="k">Area</div><div class="v">{panchayat.area_km2 ? `${panchayat.area_km2} km²` : '—'}</div></div>
-    {panchayat.head_name && <div class="fact"><div class="k">Sarpanch</div><div class="v">{panchayat.head_name}</div></div>}
+    <div class="fact"><div class="k">Population</div><div class="v">{panchayat.population?.toLocaleString('en-IN') ?? NR}</div></div>
+    <div class="fact"><div class="k">Households</div><div class="v">{panchayat.households?.toLocaleString('en-IN') ?? NR}</div></div>
+    <div class="fact"><div class="k">Area</div><div class="v">{panchayat.area_km2 ? `${panchayat.area_km2} km²` : NR}</div></div>
+    <div class="fact"><div class="k">Sarpanch</div><div class="v">{panchayat.head_name || NR}</div></div>
+    <div class="fact"><div class="k">Official website</div><div class="v">{panchayat.website ? <a href={panchayat.website} rel="noopener">Website</a> : NR}</div></div>
   </div>
 
-  {panchayat.website && (
-    <p>🌐 Official website: <a href={panchayat.website} rel="noopener">{panchayat.website}</a></p>
-  )}
-
-  {villages.length > 0 && (
-    <>
-      <h2>Villages under {panchayat.local_body_name}</h2>
-      <div class="cards">
-        {villages.map(v => (
-          <div class="card">
-            <a href={`/village/${v.slug}`}>{v.name}</a>
-            {v.pincode && <p class="d">📮 Pincode {v.pincode}</p>}
-          </div>
-        ))}
-      </div>
-    </>
+  <h2>Villages under {panchayat.local_body_name}</h2>
+  {villages.length > 0 ? (
+    <div class="cards">
+      {villages.map(v => (
+        <div class="card">
+          <a href={`/village/${v.slug}`}>{v.name}</a>
+          <p class="d">📮 {v.pincode ? `Pincode ${v.pincode}` : 'Pincode not recorded'}</p>
+        </div>
+      ))}
+    </div>
+  ) : (
+    <Fragment set:html={nrLine(`Village names for ${panchayat.local_body_name} are`)} />
   )}
 
   <h2>Frequently asked questions</h2>

@@ -16,7 +16,7 @@ import { cf, ctxFor } from './lib/cf';
 // HTML cache -> every URL became a cold render -> a D1 read storm on each release
 // (3 deploys on 29 Oct = 3 full recrawls). Bump this constant by hand when the
 // page template changes and you need a global purge.
-const CACHE_VERSION = 'v12' // bumped 11 Dec 2026 (phase 8.1): the pincode-page template changed (localities + tehsil + coverage line), so cached pincode HTML must be re-rendered. Cost basis: pincode-india-db read 20,619 rows on 11 Dec to 04:55 UTC = 0.41% of the 5M cap.
+const CACHE_VERSION = 'v13' // bumped 11 Dec 2026 (phase 8.2): every conditional field/section now renders a "Not recorded" label instead of being dropped, so cached HTML from v12 must be re-rendered. No new D1 statement: the same rows feed the same page.
 // v10 -> v11 because the /digipin/ head fix (canonical + og:url onto the serving host) landed AFTER v10 had
 // already cached that page, so the gate kept reading v10 HTML. Lesson logged: make every page edit of a phase
 // BEFORE the single cache bump, never between two bumps.

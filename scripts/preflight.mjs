@@ -105,6 +105,28 @@ const pincodeChecks = [
 ];
 for (const [id, ok, detail] of pincodeChecks) check(id, ok, detail);
 
+// ---------------------------------------------------------------- conditional fields (8.2)
+// A field or a whole section with no data must keep its place and say
+// "Not recorded" — never be dropped, and never render a bare em-dash. Each
+// section is asserted by the exact sentence its empty state emits, so a
+// refactor that turns the empty state back into '' fails the build.
+const pan = read('src/pages/panchayat/[lgd_code].astro');
+const nrChecks = [
+  ['nr:label', route.includes("const NR = 'Not recorded'"), 'single "Not recorded" label constant'],
+  ['nr:helper', route.includes('const nrLine'), 'empty-section sentence helper'],
+  ['nr:pincode-localities', route.includes('Locality names for pincode'), 'localities section kept when empty'],
+  ['nr:pincode-villages', route.includes('Village names for pincode'), 'villages section kept when empty'],
+  ['nr:pincode-panchayats', route.includes('Panchayat names for pincode'), 'panchayats section kept when empty'],
+  ['nr:district-villages', route.includes('Village names for ${dist.name} district are'), 'district village list kept when empty'],
+  ['nr:tehsil-pincodes', route.includes('Pincode numbers for'), 'tehsil pincode list kept when empty'],
+  ['nr:village-digipin', route.includes('<div class="k">DIGIPIN</div>'), 'village DIGIPIN field always rendered'],
+  ['nr:village-office', route.includes('Post office serving ${vil.name}</h2><div class="factgrid">'), 'post-office block always rendered'],
+  ['nr:panchayat-sarpanch', pan.includes('panchayat.head_name || NR'), 'panchayat Sarpanch field always rendered'],
+  ['nr:panchayat-villages', pan.includes('Village names for ${panchayat.local_body_name} are'), 'panchayat village list kept when empty'],
+  ['nr:style', base.includes('.not-recorded'), 'not-recorded style in the layout'],
+];
+for (const [id, ok, detail] of nrChecks) check(id, ok, detail);
+
 // Ad tags: this site has none yet (Monetag activates after 50 clicks). If any ad
 // marker is present it must stay, so a removal fails the build instead of
 // silently costing revenue. Absence is reported, not failed.
@@ -133,6 +155,7 @@ if (has(WF)) {
     'Post-deploy live check',
     'Post-deploy rendered-page check',
     'Post-deploy pincode-page content check',
+    'Post-deploy not-recorded check',
     'Post-deploy PWA check',
     'Post-deploy Open Graph + Twitter card check',
     'Post-deploy CDN cache-rule check',
