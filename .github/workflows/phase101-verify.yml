@@ -191,15 +191,54 @@ jobs:
               fails.append(("/sitemap.xml", "http=%s locs=%d" % (sc, len(locs))))
           if locs and not locs[0].startswith(BASE):
               fails.append(("/sitemap.xml", "first loc not on canonical host: " + locs[0]))
+          segs = lambda p: [x for x in p.split("/") if x]
+          # The directory's canonical URL is ONE flat segment (src/lib/slug.ts, LOCKED):
+          #   /india-IN-state-{s}-district-{d}-subdistrict-{sd}-tehsil-{t}-...-village-{v}-pincode-{p}/
+          # The hierarchy URLs (/bihar/district-patna/...) are 301s to these, so the
+          # sitemap lists the flat shape and these are the shapes the gate samples.
+          def kind_of(p):
+              if not p.startswith("/india-IN-"):
+                  return None
+              if "-village-" in p:
+                  return "village"
+              if "-pincode-" in p:
+                  return "pincode"
+              if "-tehsil-" in p or "-subdistrict-" in p:
+                  return "tehsil"
+              if "-district-" in p:
+                  return "district"
+              if "-state-" in p:
+                  return "state"
+              return None
+
+          # Walk the child sitemaps until every kind has two samples (or the list ends),
+          # so the sample is chosen from what the sitemap really publishes instead of
+          # from a guessed order.
+          paths = []
+          seen = set()
+          WANT = {k: 2 for k in ("state", "district", "tehsil", "village", "pincode")}
           if "<sitemapindex" in sitemap[:400]:
-              pool = []
-              for child in locs[:3]:
+              for child in locs[:10]:
                   ccode, ch, cxml = fetch(child[len(BASE):] if child.startswith(BASE) else child)
-                  if ccode == 200:
-                      pool += re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", cxml)
+                  if ccode != 200:
+                      continue
+                  for u in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", cxml):
+                      if u.startswith(BASE):
+                          q = u[len(BASE):]
+                          if q not in seen:
+                              seen.add(q)
+                              paths.append(q)
+                  have = {}
+                  for q in paths:
+                      k = kind_of(q)
+                      if k:
+                          have[k] = have.get(k, 0) + 1
+                  if all(have.get(k, 0) >= n for k, n in WANT.items()):
+                      break
           else:
-              pool = locs
-          paths = [u[len(BASE):] if u.startswith(BASE) else u for u in pool if u.startswith(BASE)]
+              for u in locs:
+                  if u.startswith(BASE):
+                      paths.append(u[len(BASE):])
 
           FIXED = [("/", "home"), ("/digipin/", "digipin"), ("/status/", "status"),
                    ("/states", "states"), ("/about", "about"), ("/contact", "contact"),
@@ -207,37 +246,30 @@ jobs:
                    ("/disclaimer", "disclaimer"), ("/sitemap/", "html-sitemap")]
           RESERVED = {p for p, _ in FIXED} | {"/search", "/saved", "/saved/", "/admin"}
 
-          def pick(pred, n=2):
+          def pick(kind, n=2):
               out = []
-              for p in paths:
-                  if pred(p) and p not in out and p not in RESERVED:
-                      out.append(p)
+              for q in paths:
+                  if q not in RESERVED and kind_of(q) == kind:
+                      out.append(q)
                       if len(out) == n:
                           break
               return out
 
-          segs = lambda p: [x for x in p.split("/") if x]
-          # The directory's canonical URL is ONE flat segment (src/lib/slug.ts, LOCKED):
-          #   /india-IN-state-{s}-district-{d}-subdistrict-{sd}-tehsil-{t}-...-village-{v}-pincode-{p}/
-          # The hierarchy URLs (/bihar/district-patna/...) are 301s to these, so the
-          # sitemap lists the flat shape and these are the shapes the gate samples.
-          def flat(kind):
-              if kind == "state":
-                  return lambda p: p.startswith("/india-IN-") and "-state-" in p and "-district-" not in p
-              if kind == "district":
-                  return lambda p: p.startswith("/india-IN-") and "-district-" in p and "-tehsil-" not in p
-              if kind == "tehsil":
-                  return lambda p: p.startswith("/india-IN-") and "-tehsil-" in p and "-village-" not in p
-              if kind == "village":
-                  return lambda p: p.startswith("/india-IN-") and "-village-" in p
-              return lambda p: p.startswith("/india-IN-") and "-pincode-" in p and "-village-" not in p
-          dyn = []
+          dyn, missing_kinds = [], []
           for kind in ("state", "district", "tehsil", "village", "pincode"):
-              dyn += pick(flat(kind), 2)
+              got = pick(kind)
+              if got:
+                  dyn += got
+              else:
+                  missing_kinds.append(kind)
 
           # ---------- the matrix ----------
-          if len(dyn) < 5:
-              fails.append(("/sitemap.xml", "only %d template samples found in the sitemap" % len(dyn)))
+          sampled_kinds = sorted({kind_of(q) for q in dyn if kind_of(q)})
+          # Head correctness is this row's job; sitemap coverage is row 10.2's. So a kind
+          # that the sitemap does not publish is reported, never failed — but the gate
+          # must exercise at least two real directory pages or it proves nothing.
+          if len(dyn) < 2:
+              fails.append(("/sitemap.xml", "no directory page could be sampled from %d sitemap URLs" % len(paths)))
           for p, t in FIXED:
               check(p, True, 200, t)
           for p in dyn:
@@ -268,6 +300,9 @@ jobs:
           print("robots.txt  Googlebot group disallows: %s" % (gbot_dis or "none"))
           print("sitemap     http=%s locs=%d pool=%d first=%s" % (sc, len(locs), len(paths), locs[0] if locs else "-"))
           print("sitemap     pool sample: %s" % " ".join(paths[:3]))
+          if missing_kinds:
+              print("sitemap     kinds with NO row in the sitemap (INFO, row 10.2 owns coverage): %s"
+                    % ",".join(missing_kinds))
           info = [p for p in [r[0] for r in rows] if p in paths]
           print("sitemap     listed (INFO, row 10.2 owns equality): %d of %d sampled" % (len(info), len(rows)))
           if redirects:
