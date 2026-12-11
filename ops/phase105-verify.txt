@@ -1,1 +1,1 @@
-phase 10.5 gate — structured data validation on 10 live route types
+phase 10.5 gate re-run — discovery mode (12 Dec 2026 00:30 IST)
