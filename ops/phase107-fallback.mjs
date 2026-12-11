@@ -81,9 +81,14 @@ else pass('/search code contains no LIKE predicate (comments excluded)');
 // ---------------------------------------------------------------- leg 3: live
 console.log('\n== Leg 3 — the live host answers from the static index ==');
 
+// GitHub runners sit outside India, and the site's geo guard 403s every non-IN
+// request except an allowlisted UA. The Googlebot UA is the established
+// convention in this repo (phase94-verify.yml, phase106-served.mjs) — a real
+// visitor check still needs the cache-buster, which every call carries.
+const UA = process.env.GATE_UA || 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
 const get = async (path) => {
   const url = `${origin}${path}${path.includes('?') ? '&' : '?'}cb=${Date.now()}`;
-  const res = await fetch(url, { headers: { 'cache-control': 'no-cache' } });
+  const res = await fetch(url, { headers: { 'user-agent': UA, 'cache-control': 'no-cache' }, redirect: 'follow' });
   return { status: res.status, body: await res.text(), url };
 };
 
@@ -106,14 +111,18 @@ for (const q of ['110001', 'ludhiana', 'new delhi', 'bengaluru', '560001']) {
 try {
   const home = await get('/');
   const checks = [
-    ['GSC verification meta', /name="google-site-verification"/],
-    ['beacon script', /\/beacon|beacon\.js|data-beacon/],
-    ['GA4 tag', /gtag\(|googletagmanager/],
-    ['ad tag', /monetag|zone|adsbygoogle|ad-zone/i],
+    ['GSC verification meta', /name="google-site-verification"/, true],
+    ['beacon script', /sendBeacon\(|\/api\/collect/, true],
+    ['GA4 tag', /googletagmanager\.com\/gtag\/js/, true],
+    // No ad network is deployed on digipincode today, so this is reported, not
+    // failed — a tag that appears must survive a deploy, a tag that never
+    // existed is not a regression.
+    ['ad tag', /monetag|adsbygoogle|data-zone|ad-zone/i, false],
   ];
-  for (const [label, re] of checks) {
+  for (const [label, re, required] of checks) {
     if (re.test(home.body)) pass(`homepage 200 · ${label} present`);
-    else fail(`homepage 200 · ${label} MISSING`);
+    else if (required) fail(`homepage 200 · ${label} MISSING`);
+    else info(`homepage 200 · ${label} not deployed on this site (nothing to preserve)`);
   }
   if (home.status !== 200) fail(`homepage → ${home.status}`);
 } catch (e) {

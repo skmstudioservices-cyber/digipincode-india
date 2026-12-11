@@ -1,1 +1,1 @@
-trigger 2026-12-11T20:35:00Z
+trigger 2026-12-11T20:35:51Z · pass 2: geo-guard UA + ad-tag reporting
