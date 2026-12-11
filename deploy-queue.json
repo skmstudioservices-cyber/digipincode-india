@@ -1,1 +1,1 @@
-{"note": "phase 8.1: pincode pages name district, villages with tehsil, and localities; new post-deploy pincode content gate", "repos": ["digipincode-india"], "requested_at": "2026-12-11T05:46:00Z"}
+{"note": "phase 8.1: pincode page content gate reads the flat canonical URL", "repos": ["digipincode-india"], "requested_at": "2026-12-11T05:52:00Z"}
