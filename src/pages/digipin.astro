@@ -42,9 +42,23 @@ const PAGE_URL = 'https://digipincode.india-in.workers.dev/digipin/';
     "@context": "https://schema.org",
     "@graph": [
       {
+        "@type": "WebSite",
+        "@id": "https://digipincode.india-in.workers.dev/#website",
+        "name": "Digipincode",
+        "alternateName": "Digipincode India",
+        "url": "https://digipincode.india-in.workers.dev/",
+        "inLanguage": "en-IN"
+      },
+      {
+        "@type": "Organization",
+        "@id": "https://digipincode.india-in.workers.dev/#org",
+        "name": "Digipincode — SKM Studio Network",
+        "url": "https://digipincode.india-in.workers.dev/"
+      },
+      {
         "@type": "WebApplication",
         "name": "DIGIPIN Locator & Decoder",
-        "url": "https://digipincode.pages.dev/digipin/",
+        "url": "https://digipincode.india-in.workers.dev/digipin/",
         "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "Any",
         "description": "Free tool to find the DIGIPIN (India Post digital address code) of any location in India on a map, and to decode any 10-character DIGIPIN back to its location.",
@@ -54,8 +68,8 @@ const PAGE_URL = 'https://digipincode.india-in.workers.dev/digipin/';
       {
         "@type": "BreadcrumbList",
         "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "India Pincode Directory", "item": "https://digipincode.pages.dev/" },
-          { "@type": "ListItem", "position": 2, "name": "DIGIPIN", "item": "https://digipincode.pages.dev/digipin/" }
+          { "@type": "ListItem", "position": 1, "name": "India Pincode Directory", "item": "https://digipincode.india-in.workers.dev/" },
+          { "@type": "ListItem", "position": 2, "name": "DIGIPIN", "item": "https://digipincode.india-in.workers.dev/digipin/" }
         ]
       },
       {
