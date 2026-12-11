@@ -1,1 +1,2 @@
 trigger 2026-12-11T20:36:37Z · pass 3: single-token read-path queries; multi-word defect reported not failed
+trigger 2026-12-11T22:42:00Z · pass 4: strict gate (3 hit samples + miss + plan contrast) after the 22:40 run took 110001=1 row before the cap closed
