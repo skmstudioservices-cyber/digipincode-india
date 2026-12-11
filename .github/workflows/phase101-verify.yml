@@ -1,0 +1,274 @@
+name: Phase 10.1 gate (verification tag, canonical, indexability)
+
+# WHY (11 Dec 2026, checklist 10.1 "Verification tag present, canonical correct,
+# indexable"): three separate things can be wrong while the page returns 200 —
+# the GSC verification tag can be missing (ownership lost), the canonical can be
+# absent, relative, on the wrong host, or carry a query string (Google picks a
+# different URL), and a page that declares index,follow can still be noindexed by
+# a header. None of that is visible in a status code.
+#
+# This gate fetches a real page from every template as GOOGLEBOT (the crawler's
+# own view, which also proves the geo guard and the bot guard do not block it)
+# and asserts, per URL:
+#   - the expected HTTP status (200, or 404 for the missing-page probe)
+#   - at least one google-site-verification meta, and every one of them a known
+#     token (an unknown token means a stray value was pasted into the head)
+#   - exactly ONE <link rel="canonical">: absolute, https, on the canonical host,
+#     path equal to the requested path (trailing slash normalised), no query
+#     string, no doubled slash
+#   - og:url equals the canonical when the page declares og:url
+#   - the EFFECTIVE robots directive (meta robots + X-Robots-Tag, most
+#     restrictive wins) matches the page's intent: indexable pages must not be
+#     noindexed by either layer; /search, /saved and /admin must be noindexed
+#   - robots.txt Googlebot group does not disallow an indexable path
+#   - /sitemap.xml answers 200 with at least one <loc> on the canonical host
+#
+# INFO only (not a fail): whether each indexable URL is listed in the sitemap —
+# that equality is checklist row 10.2 and gets its own gate.
+#
+# Zero writes. No D1 statement. Read-only fetches.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ops/phase101-verify.txt"
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check head + indexability on every template
+        run: |
+          python3 - <<'PY'
+          import re, sys, urllib.request, urllib.error
+
+          BASE = "https://digipincode.india-in.workers.dev"
+          UA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+          T1 = "GlkDu5ZL-CyyKjwPSj9d9X3Y2qsHUj_qAwRwxiLr7nI"
+          T2 = "Y_eKs_NNxezM-xRutg7oqy5Ga7qwl1W_ZbIPLGmn3pI"
+          KNOWN = {T1, T2}
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          OPENER = urllib.request.build_opener(NoRedirect)
+
+          def fetch(path, limit=25_000_000):
+              url = path if path.startswith("http") else BASE + path
+              req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html,application/xhtml+xml"})
+              try:
+                  with OPENER.open(req, timeout=60) as r:
+                      body = r.read(limit).decode("utf-8", "replace")
+                      return r.status, dict(r.headers), body
+              except urllib.error.HTTPError as e:
+                  body = e.read(limit).decode("utf-8", "replace")
+                  return e.code, dict(e.headers), body
+              except Exception as e:
+                  return 0, {}, "FETCH_ERROR: %s" % e
+
+          fails, rows, redirects = [], [], []
+
+          def check(path, expect_indexable, expect_status=200, tag=""):
+              code, hdrs, html = fetch(path)
+              notes = []
+              ok = True
+              if code == 0:
+                  fails.append((path, "unreachable: " + html[:120]))
+                  rows.append((path, tag, "ERR", "-", "-", "-", "-", "FAIL"))
+                  return
+              if code in (301, 302, 303, 307, 308):
+                  # A sitemap URL that redirects is checklist row 10.2's defect, not
+                  # 10.1's: record it and check the head of nothing. Reported, not failed.
+                  redirects.append((path, str(code), hdrs.get("location", hdrs.get("Location", ""))))
+                  rows.append((path, tag, str(code), "-", "-", "index" if expect_indexable else "noindex", "-", "REDIR (10.2)"))
+                  return
+              strict = (expect_status == 200)
+              if code != expect_status:
+                  ok = False; notes.append("http=%s want %s" % (code, expect_status))
+
+              if not strict:
+                  # A 404 probe is answered by the catch-all's own head: no gsv tag and
+                  # no canonical is correct there. Only the robots directive is asserted.
+                  meta_robots = " ".join(re.findall(r'<meta[^>]+name=["\']robots["\'][^>]*content=["\']([^"\']*)["\']', html, re.I))
+                  xrt = ""
+                  for k, v in hdrs.items():
+                      if k.lower() == "x-robots-tag":
+                          xrt = v
+                  blocked = "noindex" in (meta_robots + " " + xrt).lower()
+                  if (not expect_indexable) and not blocked:
+                      ok = False; notes.append("missing noindex on a non-indexable page")
+                  if not ok:
+                      fails.append((path, "; ".join(notes)))
+                  rows.append((path, tag, str(code), "-", "-", "noindex", "noindex" if blocked else "index",
+                               ("PASS" if ok else "FAIL — " + "; ".join(notes))))
+                  return
+
+              # --- verification tags ---
+              gsv = re.findall(r'<meta[^>]+name=["\']google-site-verification["\'][^>]*content=["\']([^"\']*)["\']', html, re.I)
+              gsv += re.findall(r'<meta[^>]+content=["\']([^"\']*)["\'][^>]*name=["\']google-site-verification["\']', html, re.I)
+              gsv = [g.strip() for g in gsv]
+              if not gsv:
+                  ok = False; notes.append("no gsv tag")
+              elif any(g not in KNOWN for g in gsv):
+                  ok = False; notes.append("unknown gsv value")
+
+              # --- canonical ---
+              cans = re.findall(r'<link[^>]+rel=["\']canonical["\'][^>]*>', html, re.I)
+              cans += re.findall(r'<link[^>]+href=["\'][^"\']+["\'][^>]*rel=["\']canonical["\']', html, re.I)
+              can = ""
+              if len(cans) != 1:
+                  ok = False; notes.append("canonical count=%d" % len(cans))
+              if cans:
+                  m = re.search(r'href=["\']([^"\']+)["\']', cans[0], re.I)
+                  can = m.group(1) if m else ""
+                  if not can.startswith("https://"):
+                      ok = False; notes.append("canonical not absolute https")
+                  elif not can.startswith(BASE):
+                      ok = False; notes.append("canonical host wrong")
+                  else:
+                      cpath = can[len(BASE):] or "/"
+                      want = path if path != "" else "/"
+                      if cpath != want and cpath.rstrip("/") != want.rstrip("/"):
+                          ok = False; notes.append("canonical path %s != %s" % (cpath, want))
+                      if "?" in can or "//" in cpath:
+                          ok = False; notes.append("canonical has query or //")
+
+              # --- og:url must equal canonical ---
+              og = re.search(r'<meta[^>]+property=["\']og:url["\'][^>]*content=["\']([^"\']+)["\']', html, re.I)
+              if og and can and og.group(1).strip() != can:
+                  ok = False; notes.append("og:url != canonical")
+
+              # --- effective robots ---
+              meta_robots = " ".join(re.findall(r'<meta[^>]+name=["\']robots["\'][^>]*content=["\']([^"\']*)["\']', html, re.I))
+              xrt = ""
+              for k, v in hdrs.items():
+                  if k.lower() == "x-robots-tag":
+                      xrt = v
+              blob = (meta_robots + " " + xrt).lower()
+              blocked = "noindex" in blob
+              if expect_indexable and blocked:
+                  ok = False; notes.append("noindex on an indexable page")
+              if (not expect_indexable) and not blocked:
+                  ok = False; notes.append("missing noindex on a non-indexable page")
+
+              verdict = "PASS" if ok else "FAIL"
+              if not ok:
+                  fails.append((path, "; ".join(notes)))
+              rows.append((
+                  path, tag, str(code), str(len(gsv)),
+                  "1" if len(cans) == 1 else str(len(cans)),
+                  ("index" if expect_indexable else "noindex"),
+                  ("noindex" if blocked else "index"),
+                  verdict + ("" if ok else " — " + "; ".join(notes)),
+              ))
+
+          # ---------- robots.txt: Googlebot group ----------
+          rc, rh, robots = fetch("/robots.txt")
+          gbot_dis = []
+          if rc == 200:
+              grp, in_google = [], False
+              for line in robots.splitlines():
+                  s = line.strip()
+                  if s.lower().startswith("user-agent:"):
+                      ua = s.split(":", 1)[1].strip().lower()
+                      in_google = (ua == "googlebot")
+                  elif in_google and s.lower().startswith("disallow:"):
+                      p = s.split(":", 1)[1].strip()
+                      if p:
+                          gbot_dis.append(p)
+          else:
+              fails.append(("/robots.txt", "http=%s" % rc))
+
+          # ---------- sample from the live sitemap ----------
+          sc, sh, sitemap = fetch("/sitemap.xml")
+          locs = re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", sitemap)
+          if sc != 200 or not locs:
+              fails.append(("/sitemap.xml", "http=%s locs=%d" % (sc, len(locs))))
+          if locs and not locs[0].startswith(BASE):
+              fails.append(("/sitemap.xml", "first loc not on canonical host: " + locs[0]))
+          if "<sitemapindex" in sitemap[:400]:
+              pool = []
+              for child in locs[:3]:
+                  ccode, ch, cxml = fetch(child[len(BASE):] if child.startswith(BASE) else child)
+                  if ccode == 200:
+                      pool += re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", cxml)
+          else:
+              pool = locs
+          paths = [u[len(BASE):] if u.startswith(BASE) else u for u in pool if u.startswith(BASE)]
+
+          FIXED = [("/", "home"), ("/digipin/", "digipin"), ("/status/", "status"),
+                   ("/states", "states"), ("/about", "about"), ("/contact", "contact"),
+                   ("/privacy-policy", "privacy"), ("/terms", "terms"),
+                   ("/disclaimer", "disclaimer"), ("/sitemap/", "html-sitemap")]
+          RESERVED = {p for p, _ in FIXED} | {"/search", "/saved", "/admin"}
+
+          def pick(pred, n=2):
+              out = []
+              for p in paths:
+                  if pred(p) and p not in out and p not in RESERVED:
+                      out.append(p)
+                      if len(out) == n:
+                          break
+              return out
+
+          segs = lambda p: [x for x in p.split("/") if x]
+          dyn = []
+          dyn += pick(lambda p: len(segs(p)) == 1 and not p.startswith("/india-IN-"), 1)
+          dyn += pick(lambda p: len(segs(p)) == 2 and "/district-" in p, 2)
+          dyn += pick(lambda p: len(segs(p)) == 3 and ("/tehsil-" in p or "/taluk-" in p), 2)
+          dyn += pick(lambda p: len(segs(p)) >= 4 and "/village-" in p, 2)
+          dyn += pick(lambda p: len(segs(p)) == 3 and segs(p)[-1].startswith("pincode-"), 2)
+
+          # ---------- the matrix ----------
+          if len(dyn) < 5:
+              fails.append(("/sitemap.xml", "only %d template samples found in the sitemap" % len(dyn)))
+          for p, t in FIXED:
+              check(p, True, 200, t)
+          for p in dyn:
+              s = segs(p)
+              t = ("village" if "/village-" in p else "pincode" if s[-1].startswith("pincode-")
+                   else "tehsil" if ("tehsil-" in p or "taluk-" in p) else "district" if "/district-" in p else "state")
+              check(p, True, 200, t + "*")
+          for p, t in [("/search", "search"), ("/saved", "saved"), ("/admin", "admin")]:
+              check(p, False, 200, t)
+          check("/zz-phase101-not-a-page", False, 404, "404")
+
+          # ---------- robots.txt disallow on an indexable path ----------
+          for p, t in FIXED:
+              for dis in gbot_dis:
+                  if dis != "/" and (p == dis or p.startswith(dis)):
+                      fails.append((p, "robots.txt Googlebot disallows " + dis))
+
+          # ---------- report ----------
+          print("=" * 108)
+          print("PHASE 10.1 — verification tag · canonical · indexability  (Googlebot UA)")
+          print("=" * 108)
+          hdr = ("%-52s %-12s %-4s %-4s %-4s %-8s %-8s %s" %
+                 ("URL", "template", "http", "gsv", "can", "want", "got", "verdict"))
+          print(hdr)
+          print("-" * 108)
+          for r in rows:
+              print("%-52s %-12s %-4s %-4s %-4s %-8s %-8s %s" % r)
+          print("-" * 108)
+          print("robots.txt  Googlebot group disallows: %s" % (gbot_dis or "none"))
+          print("sitemap     http=%s locs=%d pool=%d first=%s" % (sc, len(locs), len(paths), locs[0] if locs else "-"))
+          info = [p for p in [r[0] for r in rows] if p in paths]
+          print("sitemap     listed (INFO, row 10.2 owns equality): %d of %d sampled" % (len(info), len(rows)))
+          if redirects:
+              print("redirects   (INFO, row 10.2 owns sitemap=final-URL): %d" % len(redirects))
+              for r in redirects:
+                  print("            %s -> %s %s" % r)
+          print("=" * 108)
+          if fails:
+              print("FAIL — %d problem(s):" % len(fails))
+              for p, why in fails:
+                  print("  · %s — %s" % (p, why))
+              sys.exit(1)
+          print("PASS — every sampled page carries a known verification tag, one correct")
+          print("       self-referencing canonical, and the robots directive its template intends.")
+          PY
