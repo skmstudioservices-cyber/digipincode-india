@@ -211,7 +211,7 @@ jobs:
             console.log("manifest OK: icons="+m.icons.length+" sizes="+sizes+" start="+m.start_url);
           ' || exit 1
 
-          for P in /sw.js /offline.html /icon-192.png /icon-512.png /icon-maskable-512.png; do
+          for P in /sw.js /offline/ /icon-192.png /icon-512.png /icon-maskable-512.png; do
             c=$(curl -s -o /tmp/pwa.bin -w '%{http_code}' --max-time 30 -A "$GB" "$U${P}?cb=$TS")
             b=$(wc -c < /tmp/pwa.bin)
             echo "asset=$P status=$c bytes=$b"
@@ -220,10 +220,10 @@ jobs:
           done
 
           swc=$(curl -s --max-time 30 -A "$GB" "$U/sw.js?cb=$TS" | grep -c 'addEventListener("fetch"\|addEventListener('"'"'fetch'"'"'' || true)
-          offc=$(curl -s --max-time 30 -A "$GB" "$U/offline.html?cb=$TS" | grep -ci 'you are offline' || true)
+          offc=$(curl -s --max-time 30 -A "$GB" "$U/offline/?cb=$TS" | grep -ci 'you are offline' || true)
           echo "sw-fetch-handler=$swc offline-heading=$offc"
           [ "$swc" -ge 1 ] || { echo "FAIL: /sw.js has no fetch handler"; exit 1; }
-          [ "$offc" -ge 1 ] || { echo "FAIL: /offline.html does not render its heading"; exit 1; }
+          [ "$offc" -ge 1 ] || { echo "FAIL: /offline/ does not render its heading"; exit 1; }
 
           [ -f /tmp/home.html ] || { echo "FAIL: homepage HTML from the previous step is missing"; exit 1; }
           man=$(grep -c 'rel="manifest"' /tmp/home.html || true)

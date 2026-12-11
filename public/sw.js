@@ -25,7 +25,7 @@ const ASSET_CACHE = `digipincode-assets-${CACHE_VERSION}`;
 const PAGE_CACHE = `digipincode-pages-${CACHE_VERSION}`;
 const PAGE_CACHE_LIMIT = 20;
 
-const OFFLINE_URL = '/offline.html';
+const OFFLINE_URL = '/offline/';
 const SHELL_ASSETS = [
   OFFLINE_URL,
   '/manifest.webmanifest',
