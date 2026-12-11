@@ -1,1 +1,1 @@
-trigger 2026-12-11T20:35:51Z · pass 2: geo-guard UA + ad-tag reporting
+trigger 2026-12-11T20:36:37Z · pass 3: single-token read-path queries; multi-word defect reported not failed
