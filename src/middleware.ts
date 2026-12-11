@@ -16,7 +16,7 @@ import { cf, ctxFor } from './lib/cf';
 // HTML cache -> every URL became a cold render -> a D1 read storm on each release
 // (3 deploys on 29 Oct = 3 full recrawls). Bump this constant by hand when the
 // page template changes and you need a global purge.
-const CACHE_VERSION = 'v16' // bumped 11 Dec 2026 (phase 8.5): the Diwali / Chhath / Karva Chauth 2026 pages were removed, the homepage festival banner and the /chhath/ nav + footer links went with them, and the old URLs now 301 to "/" in this same file. Cached v15 HTML still carries the banner and the dead links, so the edge key must move. Purge plan: the bump IS the purge — the key becomes /v16/<path>, every v15 entry expires on PAGE_TTL and is never read again. Cost is one cold render pass over whatever gets requested; the 301 answers before any render or D1 read, so the removed URLs cost nothing. No D1 statement added, no schema change.
+const CACHE_VERSION = 'v17' // bumped 11 Dec 2026 (phase 9.1): the layout beacon now sends a real 'leave' row (true dwell + max scroll) beside the 5s 'view' heartbeat, the collector normalises every path to one shape, and the homepage title, description, chips and FAQ schema changed. Purge plan: the bump IS the purge — the edge key moves to /v17/<path>, every v16 entry expires on PAGE_TTL (7 days) and is never read again. Cost: one cold render pass over whatever gets requested. No D1 statement added.
 // v10 -> v11 because the /digipin/ head fix (canonical + og:url onto the serving host) landed AFTER v10 had
 // already cached that page, so the gate kept reading v10 HTML. Lesson logged: make every page edit of a phase
 // BEFORE the single cache bump, never between two bumps.

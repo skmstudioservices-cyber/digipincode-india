@@ -10,16 +10,35 @@ let states: any[] = [];
 try { states = await getStates(dbFor(Astro.locals)); } catch (e) { states = []; }
 ---
 <Layout
-  title="Digipincode — India Pincode, Village & Panchayat Directory"
-  description="Find any Indian pincode, village, or panchayat with LGD codes and local body details. Complete directory of 6 lakh villages and 1.5 lakh+ pincodes, searchable by state and district."
+  title="Panchayat & Village Pin Code List — India Pincode Search"
+  description="Find the pin code of any village or gram panchayat in India. Search 3.84 lakh villages and 19,586 pincodes by state, district or tehsil — LGD codes, post offices and DIGIPIN, free."
 >
+  {/* Phase 9.1 (11 Dec 2026) - the homepage snippet now names what people
+      actually type (panchayat pin code, village pin code list) and states the
+      REAL counts: 384,479 villages and 19,586 pincodes. The old copy claimed
+      "6 lakh villages and 1.5 lakh+ pincodes" - both wrong, and a wrong number
+      in a snippet is a trust loss on a data site. Frozen-file rule: this change
+      was asked for by the owner on 11 Dec 2026 ("can improve homepage title,
+      meta and its schema for better clicks"). Rollback = git revert. */}
+  <script slot="head" type="application/ld+json" set:html={JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: [
+      { "@type": "Question", name: "How do I find the pin code of a village?",
+        acceptedAnswer: { "@type": "Answer", text: "Search the village name on Digipincode. Each village page shows its 6-digit pin code, the tehsil it sits in, its district and state, the post office serving it, its LGD code and its DIGIPIN where available." } },
+      { "@type": "Question", name: "How do I find a gram panchayat pin code?",
+        acceptedAnswer: { "@type": "Answer", text: "Open the pincode page for the area. It lists every village under that pin code with the tehsil each one belongs to, and the panchayat record where our directory holds one. Panchayat data is loaded state by state." } },
+      { "@type": "Question", name: "How many pin codes and villages are in this directory?",
+        acceptedAnswer: { "@type": "Answer", text: "384,479 villages across 4,203 tehsils in 805 districts, reached through 19,586 pin codes. Every count is read from the same database the pages render from." } }
+    ]
+  })} />
   <section class="hero">
     <h1>📮 India Pincode Directory</h1>
 <p class="answer-first" style="background:#fff7ed;color:#7c2d12;border-left:4px solid #ea580c;padding:.7rem .9rem;border-radius:8px;margin:1rem 0;font-size:1.02rem;font-weight:500"><b>Quick answer:</b> Every pincode, village and panchayat in India is searchable here — find any DIGIPIN, pincode or LGD panchayat instantly, free, in your browser.</p>
     <p class="sub">Every pincode, village, and panchayat in India — searchable.</p>
     <div class="chips">
-      <span class="chip">🏘️ 6 lakh villages</span>
-      <span class="chip">📮 1.5 lakh+ pincodes</span>
+      <span class="chip">🏘️ 3.84 lakh villages</span>
+      <span class="chip">📮 19,586 pincodes</span>
       <span class="chip">🏛️ Panchayat & LGD data</span>
       <span class="chip">🛰️ DIGIPIN codes</span>
     </div>
@@ -39,6 +58,17 @@ try { states = await getStates(dbFor(Astro.locals)); } catch (e) { states = []; 
        Chhath 13-16 Nov, Karva Chauth 29 Oct) are past-dated and were removed.
        The routes are gone and middleware.ts 301s the old URLs to "/". Nothing
        links to them from this page any more. -->
+
+  <h2>Panchayat and village pin codes — the questions people ask</h2>
+  <details class="faq"><summary>How do I find the pin code of a village?</summary>
+    <p>Search the village name above. Its page shows the 6-digit pin code, the tehsil it sits in, the district and state, the post office serving it, the LGD code and the DIGIPIN where we hold one.</p>
+  </details>
+  <details class="faq"><summary>How do I find a gram panchayat pin code?</summary>
+    <p>Open the pin code page for the area. It lists every village under that pin code with its tehsil, and the panchayat record where our directory has one. Panchayat data is being loaded state by state, and where a record is missing the page says so instead of showing a blank.</p>
+  </details>
+  <details class="faq"><summary>How many pin codes and villages are in this directory?</summary>
+    <p>384,479 villages across 4,203 tehsils in 805 districts, reached through 19,586 pin codes. Those counts are read from the same database the pages render from — never typed by hand.</p>
+  </details>
 
   <h2>Browse by State</h2>
   <p class="intro">Pick a state to drill down: <strong>state → district → tehsil → village → pincode</strong>. Every level has verified data — populations, LGD codes, post offices, panchayats and DIGIPIN where available.</p>

@@ -34,6 +34,14 @@ export async function POST({ request, locals }: any) {
 
     const host = String(b.host || '').slice(0, 100);
     let path = String(b.path || '').slice(0, 180);
+    // Phase 9.1 (11 Dec 2026): ONE page must produce ONE path shape. Until now a
+    // client that sent an absolute URL, a client that sent a bare hostname+path
+    // and a client that sent a clean pathname all landed as different strings, so
+    // the homepage was counted twice ("/" 113 rows vs "digipincode.india-in.workers.dev/"
+    // 74 rows). Normalise to "<host><pathname>" on every write, from any client.
+    path = path.replace(/^https?:\/\/[^/]+/i, '');        // absolute URL -> pathname
+    if (host && path.indexOf(host) === 0) path = path.slice(host.length); // already prefixed
+    if (path && path.charAt(0) !== '/') path = '/' + path;
     if (host && path.indexOf(host) !== 0) path = host + path;
     const ref = String(b.ref || '').slice(0, 200);
     const event = String(b.event || 'view').slice(0, 40);
