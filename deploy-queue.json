@@ -1,1 +1,1 @@
-{"note":"phase 10.4 — meta description 70-165 characters everywhere: compact templates for state/district/tehsil/village/pincode + a render-time clamp in Base.astro so no future page can leave the range","repos":["digipincode-india"],"requested_at":"2026-12-11T17:45:00Z"}
+{"note":"phase 10.4 — meta description 70-165 characters everywhere: compact templates + render-time clamp in Base.astro, plus CACHE_VERSION v26 so the cached HTML picks the new copy up","repos":["digipincode-india"],"requested_at":"2026-12-11T17:56:00Z"}
