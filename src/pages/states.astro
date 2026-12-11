@@ -2,7 +2,8 @@
 import { dbFor } from '../lib/cf';
 import Layout from '../layouts/Base.astro';
 import { getStates, getDataStamps } from '../lib/db';
-import { stateUrl } from '../lib/urls';
+// Phase 10.3 (11 Dec 2026): canonical flat state URL — see the note in index.astro.
+import { stateUrl } from '../lib/flaturls';
 import { newestStamp, fmtStamp } from '../config/site';
 
 export const prerender = false;

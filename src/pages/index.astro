@@ -2,7 +2,11 @@
 import { dbFor } from '../lib/cf';
 import Layout from '../layouts/Base.astro';
 import { getStates } from '../lib/db';
-import { stateUrl } from '../lib/urls';
+// Phase 10.3 (11 Dec 2026): link the CANONICAL flat state URL, not the hierarchy form.
+// lib/urls.ts stateUrl() returns "/{state}", which 301s to "/india-IN-state-{state}/"; the
+// link gate measured all 37 state pages with zero inbound internal links because the only
+// page linking them pointed at a redirect. flaturls.stateUrl() has the same signature.
+import { stateUrl } from '../lib/flaturls';
 
 export const prerender = false;
 // D1-resilience (16 Oct 2026): never 500 if D1 is over-quota/slow — fall back to a static list.

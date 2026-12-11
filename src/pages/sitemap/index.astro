@@ -6,7 +6,9 @@ import { dbFor } from '../../lib/cf';
 // The full 104k-page catalogue stays in the XML sitemap (/sitemap.xml).
 import Layout from '../../layouts/Base.astro';
 import { getStates } from '../../lib/db';
-import { stateUrl } from '../../lib/urls';
+// Phase 10.3 (11 Dec 2026): canonical flat state URL — the hierarchy form 301s, so a link
+// to it is not an internal link to the canonical state page. Same signature.
+import { stateUrl } from '../../lib/flaturls';
 
 export const prerender = false;
 const db = dbFor(Astro.locals);
