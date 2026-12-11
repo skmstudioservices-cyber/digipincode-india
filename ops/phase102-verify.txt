@@ -1,1 +1,1 @@
-phase 10.2 gate run 2 2026-12-11T15:52:10Z — after the two-form fix 57af6b8
+phase 10.2 re-gate: sitemap pincode URLs are now the plain canonical form (11 Dec 2026)

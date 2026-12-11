@@ -1,1 +1,1 @@
-{"note":"phase 10.2 — sitemap lists only final URLs: flat url_index lookup fixed, 49,270 unresolvable URL shapes filtered out, /saved dropped","repos":["digipincode-india"],"requested_at":"2026-12-11T15:55:00Z"}
+{"note":"phase 10.3 — every canonical URL has an inbound internal link: pincode canonical is the plain URL, district pages link all their pincodes, hub pages link canonical state URLs","repos":["digipincode-india"],"requested_at":"2026-12-11T16:55:00Z"}
