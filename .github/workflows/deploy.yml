@@ -168,6 +168,15 @@ jobs:
           [ "$gat" -ge 1 ] || { echo "FAIL: GA4 tag missing from the rendered page"; exit 1; }
           [ "$ahf" -ge 1 ] || { echo "FAIL: Ahrefs analytics tag missing from the rendered page"; exit 1; }
           [ "$pn" -ge 1 ] || { echo "FAIL: no content marker (pincode) in the rendered page"; exit 1; }
+          # 11 Dec 2026 (phase 9.1): the homepage snippet and the beacon fix are now
+          # asserted on every deploy, so a later refactor cannot silently drop them.
+          ttl=$(grep -o '<title>[^<]*</title>' /tmp/home.html | head -1 || true)
+          faq=$(grep -c 'FAQPage' /tmp/home.html || true)
+          lv=$(grep -c '_leaveSent' /tmp/home.html || true)
+          echo "title=[$ttl] faq-schema=$faq beacon-leave=$lv"
+          echo "$ttl" | grep -qi 'panchayat' || { echo "FAIL: homepage title lost the panchayat phrase (phase 9.1 snippet)"; exit 1; }
+          [ "$faq" -ge 1 ] || { echo "FAIL: homepage lost the FAQPage schema"; exit 1; }
+          [ "$lv" -ge 1 ] || { echo "FAIL: beacon client lost the leave event (dwell/scroll fix)"; exit 1; }
           echo "OK: rendered page carries verification meta, beacon, GA4, Ahrefs tag and real content"
           # 11 Dec 2026 (phase 6.3): only the homepage was read after a deploy, so a
           # broken /states or state page could still ship green. Read two deep routes
