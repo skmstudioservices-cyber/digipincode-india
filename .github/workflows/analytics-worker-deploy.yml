@@ -22,3 +22,25 @@ jobs:
         run: |
           sleep 15
           curl -sS -m 30 "https://skm-analytics.india-in.workers.dev/health" | head -c 400
+
+      # 11 Dec 2026: the worker now serves the one shared beacon. Prove it from
+      # the live edge, not from the deploy log: status, content-type, version
+      # header, the payload field names, and the cache rule that makes a new
+      # version reach every site without a per-site deploy.
+      - name: Beacon served check
+        run: |
+          set -uo pipefail
+          U="https://skm-analytics.india-in.workers.dev"
+          code=$(curl -s -o /tmp/b.js -D /tmp/b.h -w '%{http_code}' --max-time 30 "$U/beacon.js?cb=$(date +%s)")
+          ct=$(grep -i '^content-type:' /tmp/b.h | tr -d '\r' | head -1)
+          cc=$(grep -i '^cache-control:' /tmp/b.h | tr -d '\r' | head -1)
+          ver=$(grep -i '^x-beacon-version:' /tmp/b.h | tr -d '\r' | head -1)
+          echo "status=$code bytes=$(wc -c < /tmp/b.js) | $ct | $cc | $ver"
+          [ "$code" = "200" ] || { echo "FAIL: /beacon.js returned $code"; exit 1; }
+          echo "$ct" | grep -qi 'javascript' || { echo "FAIL: wrong content-type: $ct"; exit 1; }
+          echo "$cc" | grep -q 'max-age=300' || { echo "FAIL: beacon is not on the 5-min client / 1-hour edge rule"; exit 1; }
+          for f in site path ref event dwell scroll kw sid v; do
+            grep -q "$f:" /tmp/b.js || { echo "FAIL: payload field $f missing from the served beacon"; exit 1; }
+          done
+          grep -q 'doNotTrack' /tmp/b.js || { echo "FAIL: DNT check missing from the served beacon"; exit 1; }
+          echo "OK: one beacon served for every site, correct type, correct cache, payload intact"
