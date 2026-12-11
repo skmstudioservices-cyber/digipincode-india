@@ -346,6 +346,20 @@ jobs:
           loc=${loc:-0}
           echo "curl  /status/ x-robots-tag noindex = $loc (want 0)"
           [ "$loc" = "0" ] || fail=1
+          # The three things a deploy must never remove: verification tokens,
+          # the first-party beacon, and the analytics/ad tags.
+          gsv2=$(curl -s -m 30 -A "$UA" "$B/" | grep -o 'name="google-site-verification"' | wc -l)
+          echo "survive verification tokens on /   = $gsv2 (want 2)"
+          [ "$gsv2" -ge 2 ] || fail=1
+          bcn=$(curl -s -m 30 -A "$UA" "$B/" | grep -c "sendBeacon('/api/collect'" || true); bcn=${bcn:-0}
+          echo "survive beacon on /                = $bcn (want >=1)"
+          [ "$bcn" -ge 1 ] || fail=1
+          ga4=$(curl -s -m 30 -A "$UA" "$B/" | grep -c 'googletagmanager.com/gtag/js' || true); ga4=${ga4:-0}
+          echo "survive GA4 tag on /               = $ga4 (want >=1)"
+          [ "$ga4" -ge 1 ] || fail=1
+          ahrefs=$(curl -s -m 30 -A "$UA" "$B/" | grep -c 'analytics.ahrefs.com/analytics.js' || true); ahrefs=${ahrefs:-0}
+          echo "survive Ahrefs tag on /            = $ahrefs (want >=1)"
+          [ "$ahrefs" -ge 1 ] || fail=1
           if [ "$fail" = "0" ]; then
             echo "PASS — raw bytes agree with the parsed head"
           else
