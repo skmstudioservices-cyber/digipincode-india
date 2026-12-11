@@ -323,6 +323,56 @@ const COLLECTING = 'Coming soon — we are collecting this from government recor
       } catch (e) {}
     })();
   </script>
+  <script is:inline>
+    /* Phase 9.2 (11 Dec 2026) — reveal on scroll, no layout shift.
+       WHAT THIS REPLACED: every card, fact and FAQ used to animate on page load
+       (see the note in the stylesheet above). Below-fold content finished its
+       animation before it was ever seen, which is decoration, and the hero fade
+       delayed the largest paint.
+       WHAT THIS DOES: tags only the content that is BELOW the fold at load, hides
+       it with opacity + translateY (compositor-only, so no reflow and no CLS), and
+       reveals each block once when it enters the viewport.
+       THREE SAFETY RULES, because a hidden block is lost content:
+         1. never tag anything already on screen — what the reader can see is never
+            hidden, so LCP and the first screen are untouched;
+         2. never tag an element with no box (collapsed <details>, display:none);
+         3. a 6s failsafe reveals anything the observer missed (print, odd engines).
+       prefers-reduced-motion: nothing is tagged at all, so the page is simply
+       static. */
+    (function () {
+      try {
+        if (!('IntersectionObserver' in window)) return;
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        var SEL = '.cards > .card, .fact, details.faq, .digipin-banner';
+        var els = document.querySelectorAll(SEL);
+        var vh = window.innerHeight || 800;
+        var targets = [];
+        for (var i = 0; i < els.length; i++) {
+          var e = els[i];
+          var r = e.getBoundingClientRect();
+          if (r.height === 0) continue;                 // no box: never hide
+          if (!e.offsetParent) continue;                // inside a hidden parent
+          if (r.top < vh - 40) continue;                // already on screen
+          e.classList.add('reveal');
+          targets.push(e);
+        }
+        if (!targets.length) return;
+        document.documentElement.classList.add('reveal-ready');
+        var io = new IntersectionObserver(function (entries) {
+          for (var j = 0; j < entries.length; j++) {
+            if (entries[j].isIntersecting) {
+              entries[j].target.classList.add('is-in');
+              io.unobserve(entries[j].target);
+            }
+          }
+        }, { rootMargin: '0px 0px -8% 0px', threshold: 0.01 });
+        for (var k = 0; k < targets.length; k++) io.observe(targets[k]);
+        setTimeout(function () {
+          for (var m = 0; m < targets.length; m++) targets[m].classList.add('is-in');
+        }, 6000);
+      } catch (err) {}
+    })();
+  </script>
 </body>
 </html>
 
@@ -343,19 +393,20 @@ const COLLECTING = 'Coming soon — we are collecting this from government recor
   body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; max-width: 1020px; margin: 0 auto; padding: 0 .9rem 2rem; color: var(--text); background: var(--bg); line-height: 1.6; }
   a { color: var(--blue); }
 
-  @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-  .hero { animation: fadeIn .45s ease both; }
-  .card, .fact { animation: fadeUp .45s ease both; }
-  .card:nth-child(2), .fact:nth-child(2) { animation-delay: .05s; }
-  .card:nth-child(3), .fact:nth-child(3) { animation-delay: .1s; }
-  .card:nth-child(4), .fact:nth-child(4) { animation-delay: .15s; }
-  .card:nth-child(5), .fact:nth-child(5) { animation-delay: .2s; }
-  .card:nth-child(n+6), .fact:nth-child(n+6) { animation-delay: .25s; }
-  details.faq { animation: fadeUp .4s ease both; }
-  details.faq:nth-child(2) { animation-delay: .06s; }
-  details.faq:nth-child(3) { animation-delay: .12s; }
-  details.faq:nth-child(n+4) { animation-delay: .18s; }
+  /* Phase 9.2 (11 Dec 2026) — motion that explains, not decorates.
+     Before: .card / .fact / details.faq all ran fadeUp on page LOAD, staggered by
+     nth-child. Content 2,000px below the fold played its animation before the
+     reader arrived, so scrolling down showed nothing moving — decoration that
+     described nothing. The hero also faded in, delaying the largest paint.
+     Now: the hero paints immediately, and content below the fold reveals ONCE as
+     it enters the viewport (IntersectionObserver in the inline script at the end
+     of this file adds .is-in). Only opacity + transform animate, so no box ever
+     changes size or position: zero layout shift.
+     Progressive enhancement: the hiding rule is scoped to .reveal-ready, a class
+     the script only sets after it has tagged elements. No JS, an old browser, or
+     prefers-reduced-motion and nothing is ever hidden. */
+  .reveal-ready .reveal { opacity: 0; transform: translateY(10px); }
+  .reveal-ready .reveal.is-in { opacity: 1; transform: none; transition: opacity .38s ease, transform .38s ease; }
   .card { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
   .card:hover { transform: translateY(-3px); box-shadow: 0 6px 18px rgba(18,38,63,.12); border-left-color: var(--accent); }
   /* Whole card is clickable — the first link stretches over the card (stretched link). */
@@ -363,8 +414,11 @@ const COLLECTING = 'Coming soon — we are collecting this from government recor
   .card > a:first-of-type { position: static; }
   .card > a:first-of-type::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
   @media (prefers-reduced-motion: reduce) {
-    .hero, .card, .fact, details.faq { animation: none; }
     .card { transition: none; }
+    /* Phase 9.2 — belt and braces: the script never tags anything under reduced
+       motion, and this rule guarantees the reveal cannot hide content even if a
+       class survives from a cached page. */
+    .reveal-ready .reveal, .reveal-ready .reveal.is-in { opacity: 1; transform: none; transition: none; }
   }
 
   .site-head { position: sticky; top: 0; z-index: 50; background: var(--navy); margin: 0 -.9rem; padding: .6rem .9rem; display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; justify-content: space-between; box-shadow: 0 2px 10px rgba(18,38,63,.25); }

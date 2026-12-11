@@ -1,0 +1,246 @@
+name: Phase 9.2 gate (reveal on scroll, zero layout shift)
+
+# WHY (11 Dec 2026, checklist 9.2 "motion that explains, not decorates — reveal on
+# scroll, no layout shift"): this cannot be proved from HTML text or a 200. It is a
+# runtime property of a real browser, so this gate renders the live pages and
+# measures the four things the phase claims:
+#
+#   1. BELOW-FOLD ONLY. Content already on the first screen is never tagged, so
+#      nothing the reader can see at load is ever hidden (LCP untouched).
+#   2. IT ACTUALLY REVEALS. Below-fold blocks start at opacity 0 and reach
+#      opacity 1 as they enter the viewport; after a full scroll ZERO blocks are
+#      left hidden. A block that never reveals is lost content, so this is a hard
+#      fail, not a warning.
+#   3. NO LAYOUT SHIFT. Cumulative Layout Shift, measured from buffered
+#      layout-shift entries across the whole scroll, must stay under 0.02. Only
+#      opacity and transform animate, so the expected value is 0.000.
+#   4. IT DEGRADES. Under prefers-reduced-motion the script must tag nothing, and
+#      the raw HTML must contain no server-side hiding class at all — so a browser
+#      with no JS, or a reader who asked for less motion, gets a static, fully
+#      readable page.
+#
+# Plus the never-lose list: GSC verification meta, /api/collect beacon, GA4 and
+# Ahrefs tags must all still be present after the change, and no pageerror or
+# horizontal overflow may appear at 360 / 768 / 1280.
+#
+# Geo guard: GitHub runners are outside India, so every request carries the
+# Googlebot UA (allowed by the middleware's geo guard and bot allowlist).
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ops/phase92-verify.txt"
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Diagnose the deployed homepage HTML
+        run: |
+          U="https://digipincode.india-in.workers.dev"
+          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          TS=$(date +%s)
+          curl -s -A "$GB" --max-time 40 "$U/?cb=$TS" -o /tmp/h.html
+          echo "bytes=$(wc -c < /tmp/h.html)"
+          echo "reveal-script=$(grep -c 'reveal-ready' /tmp/h.html || true)"
+          echo "reveal-class-in-html=$(grep -c 'class=\"reveal\"' /tmp/h.html || true)"
+          echo "old-fadeup=$(grep -c 'fadeUp' /tmp/h.html || true)"
+          echo "gsc-meta=$(grep -c 'google-site-verification' /tmp/h.html || true)"
+          echo "beacon=$(grep -c '/api/collect' /tmp/h.html || true)"
+          echo "ga4=$(grep -c 'googletagmanager.com/gtag/js' /tmp/h.html || true)"
+          echo "ahrefs=$(grep -c 'ahrefs' /tmp/h.html || true)"
+
+      - name: Install Playwright
+        run: npm i playwright@latest && npx playwright install --with-deps chromium
+
+      - name: Measure reveal, layout shift and degradation
+        run: |
+          cat > gate.mjs <<'JS'
+          import { chromium } from 'playwright';
+
+          const BASE = 'https://digipincode.india-in.workers.dev';
+          const UA = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+          const PAGES = ['/', '/states/', '/pincode/411001/'];
+          const VPS = [
+            { n: '360', w: 360, h: 800 },
+            { n: '768', w: 768, h: 1024 },
+            { n: '1280', w: 1280, h: 900 },
+          ];
+          let fail = 0;
+          const bad = (m) => { fail++; console.log('FAIL ' + m); };
+          const ok = (m) => console.log('PASS ' + m);
+
+          const b = await chromium.launch();
+
+          // ---- wait for the new build to be live. Marker = the phase 9.2 script
+          // itself; the old deploy has no 'reveal-ready' anywhere.
+          {
+            const p = await b.newPage({ viewport: { width: 768, height: 1024 }, userAgent: UA });
+            let live = false;
+            for (let i = 0; i < 30; i++) {
+              try {
+                const r = await p.goto(BASE + '/?cb=' + Date.now(), { waitUntil: 'load', timeout: 45000 });
+                const html = await p.content();
+                if (r && r.status() === 200 && html.includes('reveal-ready')) {
+                  live = true;
+                  console.log('live after ' + (i + 1) + ' tries');
+                  break;
+                }
+              } catch (e) { console.log('poll ' + i + ': ' + String(e).slice(0, 90)); }
+              await p.waitForTimeout(20000);
+            }
+            await p.close();
+            if (!live) { console.log('::error::phase 9.2 script never went live'); process.exit(1); }
+          }
+
+          const scrollAll = async (p) => {
+            await p.evaluate(() => new Promise((done) => {
+              let y = 0;
+              const step = () => {
+                y += 350;
+                window.scrollTo(0, y);
+                if (y < document.body.scrollHeight) setTimeout(step, 70);
+                else done();
+              };
+              step();
+            }));
+            await p.waitForTimeout(1200);
+          };
+
+          for (const vp of VPS) {
+            for (const path of PAGES) {
+              const tag = vp.n + ' ' + path;
+              const ctx = await b.newContext({ viewport: { width: vp.w, height: vp.h }, userAgent: UA });
+              const p = await ctx.newPage();
+              const errs = [];
+              p.on('pageerror', (e) => errs.push(String(e).slice(0, 120)));
+              let status = 0;
+              try {
+                const r = await p.goto(BASE + path + '?cb=' + Date.now(), { waitUntil: 'load', timeout: 60000 });
+                status = r ? r.status() : 0;
+              } catch (e) { bad(tag + ' goto: ' + String(e).slice(0, 90)); await ctx.close(); continue; }
+              await p.waitForTimeout(700);
+
+              // CLS from the very first paint, buffered.
+              await p.evaluate(() => {
+                window.__cls = 0;
+                try {
+                  new PerformanceObserver((l) => {
+                    for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value;
+                  }).observe({ type: 'layout-shift', buffered: true });
+                } catch (e) {}
+              });
+
+              const before = await p.evaluate(() => {
+                const vh = window.innerHeight;
+                const all = [...document.querySelectorAll('.cards > .card, .fact, details.faq, .digipin-banner')];
+                const tagged = all.filter((e) => e.classList.contains('reveal'));
+                const onScreen = all.filter((e) => { const r = e.getBoundingClientRect(); return r.top < vh - 40 && r.height > 0; });
+                return {
+                  total: all.length,
+                  tagged: tagged.length,
+                  onScreen: onScreen.length,
+                  onScreenTagged: onScreen.filter((e) => e.classList.contains('reveal')).length,
+                  hiddenNow: tagged.filter((e) => parseFloat(getComputedStyle(e).opacity) < 0.9).length,
+                  readyClass: document.documentElement.classList.contains('reveal-ready'),
+                  scrollW: document.documentElement.scrollWidth,
+                  innerW: window.innerWidth,
+                  tags: {
+                    gsc: document.querySelectorAll('meta[name="google-site-verification"]').length,
+                    beacon: document.documentElement.innerHTML.includes('/api/collect'),
+                    ga4: document.documentElement.innerHTML.includes('googletagmanager.com/gtag/js'),
+                    ahrefs: document.documentElement.innerHTML.toLowerCase().includes('ahrefs'),
+                  },
+                };
+              });
+
+              if (status !== 200) bad(tag + ' status ' + status);
+              if (errs.length) bad(tag + ' pageerror: ' + errs.join(' | '));
+              if (before.scrollW > before.innerW + 1) bad(tag + ' horizontal overflow ' + before.scrollW + ' > ' + before.innerW);
+              if (!before.tags.gsc) bad(tag + ' GSC verification meta missing');
+              if (!before.tags.beacon) bad(tag + ' /api/collect beacon missing');
+              if (!before.tags.ga4) bad(tag + ' GA4 tag missing');
+              if (!before.tags.ahrefs) bad(tag + ' Ahrefs tag missing');
+
+              // 1. below-fold only — nothing on the first screen may be hidden
+              if (before.onScreenTagged > 0) bad(tag + ' ' + before.onScreenTagged + ' on-screen blocks were tagged (content visible at load must never be hidden)');
+              else ok(tag + ' first screen untouched (' + before.onScreen + ' blocks on screen, 0 tagged)');
+
+              if (before.tagged === 0) {
+                ok(tag + ' nothing below the fold to reveal on this page at ' + vp.n + 'px');
+                await ctx.close();
+                continue;
+              }
+
+              // 2. they start hidden (proves the reveal is doing something)
+              if (before.hiddenNow === 0) bad(tag + ' tagged blocks are not hidden before scroll (reveal is a no-op)');
+              else ok(tag + ' ' + before.tagged + ' below-fold blocks hidden at load, ' + before.hiddenNow + ' confirmed at opacity 0');
+
+              // 3. scroll the whole page, then nothing may be left hidden
+              await scrollAll(p);
+              const after = await p.evaluate(() => {
+                const tagged = [...document.querySelectorAll('.reveal')];
+                return {
+                  still: tagged.filter((e) => !e.classList.contains('is-in')).length,
+                  hidden: tagged.filter((e) => parseFloat(getComputedStyle(e).opacity) < 0.9).length,
+                  cls: +(window.__cls || 0).toFixed(4),
+                  scrolled: window.scrollY,
+                };
+              });
+
+              if (after.still > 0) bad(tag + ' ' + after.still + ' blocks never revealed after a full scroll');
+              if (after.hidden > 0) bad(tag + ' ' + after.hidden + ' blocks still at opacity < 0.9 after a full scroll');
+              if (after.hidden === 0) ok(tag + ' all ' + before.tagged + ' blocks revealed (scrollY ' + after.scrolled + ')');
+
+              // 4. layout shift
+              if (after.cls > 0.02) bad(tag + ' CLS ' + after.cls + ' (must be < 0.02)');
+              else ok(tag + ' CLS ' + after.cls);
+
+              await ctx.close();
+
+              // 5. prefers-reduced-motion: nothing tagged at all
+              const rctx = await b.newContext({ viewport: { width: vp.w, height: vp.h }, userAgent: UA, reducedMotion: 'reduce' });
+              const rp = await rctx.newPage();
+              try {
+                await rp.goto(BASE + path + '?cb=' + Date.now(), { waitUntil: 'load', timeout: 60000 });
+                await rp.waitForTimeout(600);
+                const rm = await rp.evaluate(() => {
+                  const all = [...document.querySelectorAll('.cards > .card, .fact, details.faq, .digipin-banner')];
+                  return {
+                    tagged: document.querySelectorAll('.reveal').length,
+                    ready: document.documentElement.classList.contains('reveal-ready'),
+                    minOpacity: all.length ? Math.min(...all.map((e) => parseFloat(getComputedStyle(e).opacity))) : 1,
+                  };
+                });
+                if (rm.tagged > 0 || rm.ready) bad(tag + ' reduced-motion still tagged ' + rm.tagged + ' blocks (ready=' + rm.ready + ')');
+                else ok(tag + ' reduced-motion: 0 tagged, content static');
+                if (rm.minOpacity < 0.9) bad(tag + ' reduced-motion opacity ' + rm.minOpacity + ' (content hidden)');
+              } catch (e) { bad(tag + ' reduced-motion run: ' + String(e).slice(0, 90)); }
+              await rctx.close();
+            }
+          }
+
+          // 6. no-JS safety: the server must never ship a hiding class.
+          {
+            const p = await b.newPage({ viewport: { width: 768, height: 1024 }, userAgent: UA });
+            for (const path of PAGES) {
+              const r = await p.goto(BASE + path + '?cb=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 60000 });
+              const html = await p.content();
+              const bad1 = (html.match(/class="[^"]*\breveal\b/g) || []).length;
+              const bad2 = html.includes('class="reveal-ready"') || html.includes('<html class="reveal-ready');
+              if (bad1 > 0 || bad2) bad(path + ' server HTML ships a hiding class (reveal=' + bad1 + ')');
+              else ok(path + ' server HTML ships no hiding class — readable with JS off');
+            }
+            await p.close();
+          }
+
+          await b.close();
+          console.log(fail === 0 ? 'RESULT phase 9.2 PASS' : 'RESULT phase 9.2 FAIL (' + fail + ')');
+          process.exit(fail === 0 ? 0 : 1);
+          JS
+          node gate.mjs
