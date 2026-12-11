@@ -1,0 +1,1 @@
+phase 9.2 gate — push this file to re-run the reveal-on-scroll + CLS measurement (11 Dec 2026)
