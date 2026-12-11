@@ -13,6 +13,10 @@ const title = 'Network Status — SKM Studio Network';
 <meta name="description" content="Live status of every site on the SKM Studio Network — one place to check what is up.">
 <meta name="google-site-verification" content="GlkDu5ZL-CyyKjwPSj9d9X3Y2qsHUj_qAwRwxiLr7nI" />
 <meta name="robots" content="index,follow">
+<!-- phase 10.1 (11 Dec 2026): this page declares index,follow but shipped with no
+     canonical. Every other indexable route gets one from Base.astro; this file has
+     its own head, so it has to declare its own. Self-referencing, canonical host. -->
+<link rel="canonical" href="https://digipincode.india-in.workers.dev/status/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="SKM Studio Network">
 <meta property="og:locale" content="en_IN">

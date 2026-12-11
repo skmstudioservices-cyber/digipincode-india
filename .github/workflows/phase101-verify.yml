@@ -205,7 +205,7 @@ jobs:
                    ("/states", "states"), ("/about", "about"), ("/contact", "contact"),
                    ("/privacy-policy", "privacy"), ("/terms", "terms"),
                    ("/disclaimer", "disclaimer"), ("/sitemap/", "html-sitemap")]
-          RESERVED = {p for p, _ in FIXED} | {"/search", "/saved", "/admin"}
+          RESERVED = {p for p, _ in FIXED} | {"/search", "/saved", "/saved/", "/admin"}
 
           def pick(pred, n=2):
               out = []
@@ -217,12 +217,23 @@ jobs:
               return out
 
           segs = lambda p: [x for x in p.split("/") if x]
+          # The directory's canonical URL is ONE flat segment (src/lib/slug.ts, LOCKED):
+          #   /india-IN-state-{s}-district-{d}-subdistrict-{sd}-tehsil-{t}-...-village-{v}-pincode-{p}/
+          # The hierarchy URLs (/bihar/district-patna/...) are 301s to these, so the
+          # sitemap lists the flat shape and these are the shapes the gate samples.
+          def flat(kind):
+              if kind == "state":
+                  return lambda p: p.startswith("/india-IN-") and "-state-" in p and "-district-" not in p
+              if kind == "district":
+                  return lambda p: p.startswith("/india-IN-") and "-district-" in p and "-tehsil-" not in p
+              if kind == "tehsil":
+                  return lambda p: p.startswith("/india-IN-") and "-tehsil-" in p and "-village-" not in p
+              if kind == "village":
+                  return lambda p: p.startswith("/india-IN-") and "-village-" in p
+              return lambda p: p.startswith("/india-IN-") and "-pincode-" in p and "-village-" not in p
           dyn = []
-          dyn += pick(lambda p: len(segs(p)) == 1 and not p.startswith("/india-IN-"), 1)
-          dyn += pick(lambda p: len(segs(p)) == 2 and "/district-" in p, 2)
-          dyn += pick(lambda p: len(segs(p)) == 3 and ("/tehsil-" in p or "/taluk-" in p), 2)
-          dyn += pick(lambda p: len(segs(p)) >= 4 and "/village-" in p, 2)
-          dyn += pick(lambda p: len(segs(p)) == 3 and segs(p)[-1].startswith("pincode-"), 2)
+          for kind in ("state", "district", "tehsil", "village", "pincode"):
+              dyn += pick(flat(kind), 2)
 
           # ---------- the matrix ----------
           if len(dyn) < 5:
@@ -230,11 +241,10 @@ jobs:
           for p, t in FIXED:
               check(p, True, 200, t)
           for p in dyn:
-              s = segs(p)
-              t = ("village" if "/village-" in p else "pincode" if s[-1].startswith("pincode-")
-                   else "tehsil" if ("tehsil-" in p or "taluk-" in p) else "district" if "/district-" in p else "state")
+              t = ("village" if "-village-" in p else "pincode" if "-pincode-" in p
+                   else "tehsil" if "-tehsil-" in p else "district" if "-district-" in p else "state")
               check(p, True, 200, t + "*")
-          for p, t in [("/search", "search"), ("/saved", "saved"), ("/admin", "admin")]:
+          for p, t in [("/search", "search"), ("/saved/", "saved"), ("/admin", "admin")]:
               check(p, False, 200, t)
           check("/zz-phase101-not-a-page", False, 404, "404")
 
@@ -257,6 +267,7 @@ jobs:
           print("-" * 108)
           print("robots.txt  Googlebot group disallows: %s" % (gbot_dis or "none"))
           print("sitemap     http=%s locs=%d pool=%d first=%s" % (sc, len(locs), len(paths), locs[0] if locs else "-"))
+          print("sitemap     pool sample: %s" % " ".join(paths[:3]))
           info = [p for p in [r[0] for r in rows] if p in paths]
           print("sitemap     listed (INFO, row 10.2 owns equality): %d of %d sampled" % (len(info), len(rows)))
           if redirects:
