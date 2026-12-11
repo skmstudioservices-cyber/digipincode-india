@@ -1,9 +1,1 @@
-trigger at 2026-12-10T03:45:00Z
-# Push-trigger path for d1-usage-check.yml (workflow_dispatch is unreachable from the
-# GitHub App). Touch this file to force one gate print. No D1 table reads: the job
-# queries the GraphQL analytics dataset and the D1 Insights API only.
-trigger at 2026-12-10T05:45:00Z
-trigger at 2026-12-10T07:50:00Z
-trigger at 2026-12-10T07:58:00Z
-trigger at 2026-12-10T08:05:00Z
-trigger at 2026-12-10T10:35:00Z
+usage print 2026-12-11T20:37:27Z · phase 10.7 run: confirm the daily read cap that deferred leg 2
