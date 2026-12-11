@@ -1,5 +1,5 @@
 ---
-import { SITE, NAV_LINKS, FOOTER_LINKS, FRESHNESS, fmtDate, SHOW_FACILITIES } from '../config/site';
+import { SITE, NAV_LINKS, FOOTER_LINKS, FRESHNESS, fmtDate, fmtStamp, SHOW_FACILITIES } from '../config/site';
 // Tailwind v4 utilities (theme + utilities layers only, no preflight) — phase 6.2
 import '../styles/tailwind.css';
 interface Props {
@@ -8,6 +8,10 @@ interface Props {
   image?: string;
   imageAlt?: string;
   ogType?: 'website' | 'article';
+  // Phase 8.3 (11 Dec 2026): the section's real data stamp (from D1's import
+  // log). Optional — a page that does not pass one keeps the documented
+  // FRESHNESS.dataVerified fallback, so no page loses its freshness line.
+  dataUpdated?: string;
 }
 const {
   title = 'Digipincode — India Pincode, Village & Panchayat Directory',
@@ -15,7 +19,9 @@ const {
   image = '/og-image.png',
   imageAlt = 'Digipincode — India pincode, village and panchayat directory',
   ogType = 'website',
+  dataUpdated = FRESHNESS.dataVerified,
 } = Astro.props;
+const dataUpdatedLabel = fmtStamp(dataUpdated) || fmtDate(FRESHNESS.dataVerified);
 const BASE = 'https://digipincode.india-in.workers.dev';
 // Phase 6.5: one real 1200×630 PNG, resolved to an absolute URL on the
 // canonical host so every scraper (Facebook, X, WhatsApp, LinkedIn, Slack)
@@ -260,7 +266,7 @@ const COLLECTING = 'Coming soon — we are collecting this from government recor
     </div>
     <p class="muted">
       Page last updated <time datetime={FRESHNESS.codeUpdated}>{fmtDate(FRESHNESS.codeUpdated)}</time> ·
-      India Post & LGD data verified <time datetime={FRESHNESS.dataVerified}>{fmtDate(FRESHNESS.dataVerified)}</time> ·
+      India Post &amp; LGD data verified <time datetime={dataUpdated.slice(0, 10)}>{dataUpdatedLabel}</time> ·
       directory online since <time datetime={FRESHNESS.firstPublished}>{fmtDate(FRESHNESS.firstPublished)}</time>
     </p>
     <p class="muted">© {new Date().getFullYear()} {SITE.name} · SKM Studio Network · Data: India Post & LGD Directory <a href="/admin" title="Admin" style="color:#8fa8c7;text-decoration:none;padding:0 .3rem">·</a></p>
@@ -410,6 +416,8 @@ const COLLECTING = 'Coming soon — we are collecting this from government recor
 
   .note { background: #fff7e8; border-left: 4px solid var(--accent); padding: .7rem 1rem; font-size: .88rem; border-radius: 0 10px 10px 0; margin: 1rem 0; }
   .updated { font-size: .8rem; color: var(--muted); margin-top: 2rem; }
+  /* Phase 8.3: the per-section real data stamp */
+  .lastupd { font-size: .82rem; color: var(--muted); margin: .2rem 0 1.2rem; }
   /* Phase 8.2 (11 Dec 2026): a field or section with no data keeps its place and
      says so. Muted, never red — an absent record is not an error. */
   .not-recorded { background: #f8fafc; border: 1px dashed var(--line); border-radius: 10px; padding: .6rem .9rem; font-size: .88rem; color: var(--muted); margin: .6rem 0; }

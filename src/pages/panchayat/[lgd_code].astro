@@ -3,14 +3,18 @@ import { dbFor } from '../../lib/cf';
 import Layout from '../../layouts/Base.astro';
 // Panchayat page — SSR from LGD data
 export const prerender = false;
-import { getPanchayatByCode, getVillagesByPanchayat } from '../../lib/db';
-import { FRESHNESS, fmtDate } from '../../config/site';
+import { getPanchayatByCode, getVillagesByPanchayat, getDataStamps } from '../../lib/db';
+import { FRESHNESS, fmtDate, fmtStamp, newestStamp } from '../../config/site';
 
 const { lgd_code } = Astro.params;
 const panchayat = await getPanchayatByCode(dbFor(Astro.locals), lgd_code);
 if (!panchayat) return Astro.redirect('/404');
 
 const villages = await getVillagesByPanchayat(dbFor(Astro.locals), lgd_code);
+// Phase 8.3: real data stamp — the LGD import date, else the village import.
+const stamps = await getDataStamps(dbFor(Astro.locals));
+const updated = newestStamp(panchayat.updated_at, stamps.panchayats, stamps.villages);
+const updatedLabel = fmtStamp(updated);
 
 // Phase 8.2 (11 Dec 2026): no conditional field is dropped. A missing value stays
 // in its place and says "Not recorded", so the page never looks half-built.
@@ -47,6 +51,7 @@ const panchayatLd = {
 <Layout
   title={`${panchayat.local_body_name}, ${panchayat.district_name} — Villages, Population & LGD Code`}
   description={`${panchayat.local_body_name} (${panchayat.local_body_type}) in ${panchayat.district_name}, ${panchayat.state_name}: ${villages.length} villages, population, households, area, LGD code and block details.`}
+  dataUpdated={updated}
 >
   <Fragment slot="head">
     <script type="application/ld+json" set:html={JSON.stringify(breadcrumb)} />
@@ -117,5 +122,6 @@ const panchayatLd = {
   </div>
 
   <p class="note">Panchayat details from the Ministry of Panchayati Raj's Local Government Directory (LGD).</p>
-  <p class="updated">✅ Data verified {fmtDate(FRESHNESS.dataVerified)}</p>
+  {updatedLabel ? <p class="lastupd">🕒 Last updated <time datetime={updated.slice(0, 10)}>{updatedLabel}</time> — this is the date the source data for this page last changed.</p> : null}
+  <p class="updated">✅ Data verified {updatedLabel || fmtDate(FRESHNESS.dataVerified)}</p>
 </Layout>

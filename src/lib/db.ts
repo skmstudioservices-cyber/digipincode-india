@@ -1,5 +1,6 @@
 // lib/db.ts — D1 query helpers
 import type { D1Database } from '@cloudflare/workers-types';
+import { DATA_STAMPS_FALLBACK } from '../config/site';
 
 type DB = D1Database;
 
@@ -23,6 +24,56 @@ export async function withRetry<T>(op: () => Promise<T>, tries = 3): Promise<T> 
     }
   }
   throw lastErr;
+}
+
+// ---------------------------------------------------------------------------
+// Phase 8.3 (11 Dec 2026) — real data stamps per section.
+//
+// "Last updated" must come from the data itself, not from a date typed into a
+// config file. seed_applied IS the import log: one row per seed file with the
+// UTC applied_at. The newest applied_at per file prefix is the real date that
+// section's data last changed (01 states, 02 districts, 03 sub-districts,
+// 04 pincodes, 05 villages, 06 LGD panchayats).
+//
+// Cost: ONE aggregate statement returning ONE row, over a 55-row table, memoised
+// per isolate for 6 hours. A cold isolate reads 55 rows once — never per page.
+// Any failure returns the documented fallback so a page never loses the line.
+export type DataStamps = {
+  states: string; districts: string; subdistricts: string;
+  pincodes: string; villages: string; panchayats: string;
+};
+
+let _stamps: { at: number; v: DataStamps } | null = null;
+const STAMPS_TTL_MS = 6 * 60 * 60 * 1000;
+
+export async function getDataStamps(db: DB): Promise<DataStamps> {
+  const now = Date.now();
+  if (_stamps && now - _stamps.at < STAMPS_TTL_MS) return _stamps.v;
+  try {
+    const r: any = await withRetry(() =>
+      db.prepare(`
+        SELECT MAX(CASE WHEN file LIKE '01-%' THEN applied_at END) AS states,
+               MAX(CASE WHEN file LIKE '02-%' THEN applied_at END) AS districts,
+               MAX(CASE WHEN file LIKE '03-%' THEN applied_at END) AS subdistricts,
+               MAX(CASE WHEN file LIKE '04-%' THEN applied_at END) AS pincodes,
+               MAX(CASE WHEN file LIKE '05-%' THEN applied_at END) AS villages,
+               MAX(CASE WHEN file LIKE '06-%' THEN applied_at END) AS panchayats
+        FROM seed_applied
+      `).first()
+    );
+    const v: DataStamps = {
+      states: r?.states || DATA_STAMPS_FALLBACK.states,
+      districts: r?.districts || DATA_STAMPS_FALLBACK.districts,
+      subdistricts: r?.subdistricts || DATA_STAMPS_FALLBACK.subdistricts,
+      pincodes: r?.pincodes || DATA_STAMPS_FALLBACK.pincodes,
+      villages: r?.villages || DATA_STAMPS_FALLBACK.villages,
+      panchayats: r?.panchayats || DATA_STAMPS_FALLBACK.panchayats,
+    };
+    _stamps = { at: now, v };
+    return v;
+  } catch {
+    return { ...DATA_STAMPS_FALLBACK };
+  }
 }
 
 export async function getStates(db: DB) {

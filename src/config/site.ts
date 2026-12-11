@@ -49,3 +49,38 @@ export function fmtDate(iso: string): string {
     day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
   });
 }
+
+// ---------------------------------------------------------------------------
+// Phase 8.3 (11 Dec 2026): "Last updated" comes from the REAL data timestamp,
+// never from a hand-typed date. The live values are read at runtime from D1
+// (seed_applied is the import log — one row per seed file, with applied_at in
+// UTC); the constants below are only a fallback for the case where that read
+// fails, so a page never loses its freshness line. Update them when a real
+// import lands, never to look fresh.
+export const DATA_STAMPS_FALLBACK = {
+  states: '2026-09-17',
+  districts: '2026-09-17',
+  subdistricts: '2026-09-17',
+  pincodes: '2026-09-17',
+  villages: '2026-09-21',
+  panchayats: '',
+} as const;
+
+// A D1 stamp ('2026-09-17 05:11:45', UTC) -> '17 September 2026' in IST.
+// Date-only display: the reader needs the day the data changed, not the clock.
+export function fmtStamp(stamp?: string | null): string {
+  const s = (stamp || '').trim();
+  if (!s) return '';
+  const iso = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s) ? `${s.replace(' ', 'T')}Z` : s;
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-IN', {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata',
+  });
+}
+
+// Newest of two date strings ('YYYY-MM-DD' or a full D1 stamp). Empty loses.
+export function newestStamp(...stamps: (string | null | undefined)[]): string {
+  const clean = stamps.map((x) => (x || '').trim()).filter(Boolean).sort();
+  return clean.length ? clean[clean.length - 1] : '';
+}

@@ -127,6 +127,29 @@ const nrChecks = [
 ];
 for (const [id, ok, detail] of nrChecks) check(id, ok, detail);
 
+// ---------------------------------------------------------------- real data stamp (8.3)
+// "Last updated" must come from the real D1 import log, not a typed-in date.
+// These checks fail the build if the stamp source, the per-section line or the
+// layout prop disappears in a refactor.
+const dbSrc = read('src/lib/db.ts');
+const siteSrc = read('src/config/site.ts');
+const statesSrc = read('src/pages/states.astro');
+const locSrc = read('src/pages/pin-code/[slug].astro');
+const stampChecks = [
+  ['updated:stamps-helper', dbSrc.includes('export async function getDataStamps'), 'getDataStamps() in lib/db.ts'],
+  ['updated:seed-log-source', dbSrc.includes('FROM seed_applied'), 'stamp read from the D1 import log'],
+  ['updated:fallback', siteSrc.includes('DATA_STAMPS_FALLBACK'), 'documented fallback stamps'],
+  ['updated:formatter', siteSrc.includes('export function fmtStamp'), 'fmtStamp() IST formatter'],
+  ['updated:layout-prop', base.includes('dataUpdated?: string'), 'layout dataUpdated prop'],
+  ['updated:route-line', route.includes('class="lastupd"'), 'last-updated line on hierarchy pages'],
+  ['updated:per-pincode-stamp', route.includes('pin?.updated_at'), 'pincode page uses its own row stamp'],
+  ['updated:states-line', statesSrc.includes('class="lastupd"'), 'last-updated line on the states index'],
+  ['updated:panchayat-line', pan.includes('class="lastupd"'), 'last-updated line on panchayat pages'],
+  ['updated:locality-line', locSrc.includes('class="lastupd"'), 'last-updated line on locality pages'],
+  ['updated:style', base.includes('.lastupd'), 'last-updated style in the layout'],
+];
+for (const [id, ok, detail] of stampChecks) check(id, ok, detail);
+
 // Ad tags: this site has none yet (Monetag activates after 50 clicks). If any ad
 // marker is present it must stay, so a removal fails the build instead of
 // silently costing revenue. Absence is reported, not failed.
@@ -156,6 +179,7 @@ if (has(WF)) {
     'Post-deploy rendered-page check',
     'Post-deploy pincode-page content check',
     'Post-deploy not-recorded check',
+    'Post-deploy last-updated check',
     'Post-deploy PWA check',
     'Post-deploy Open Graph + Twitter card check',
     'Post-deploy CDN cache-rule check',

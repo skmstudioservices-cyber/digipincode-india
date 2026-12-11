@@ -11,11 +11,12 @@ import {
   getDistrictBySlug, getSubDistricts, getDistrictVillageStats, getTopVillagesByDistrict,
   getSubDistrictBySlug, getVillages, getVillageBySlug, getSiblingVillages, getSubdistrictVillageStats,
   getPincode, getVillagesByPincode, getPanchayatsByPincode, getPanchayatByVillage,
+  getDataStamps,
 } from '../lib/db';
 import { BASE, parseSubSegment } from '../lib/urls';
 import { stateUrl, districtUrl, subUrl, villageUrl, pincodeUrl } from '../lib/flaturls';
 import { flatState, flatDistrict, flatSub, flatVillage, flatPincode } from '../lib/slug';
-import { FRESHNESS, fmtDate } from '../config/site';
+import { FRESHNESS, fmtDate, fmtStamp, newestStamp } from '../config/site';
 // Phase 8.1 (11 Dec 2026): locality names on pincode pages. LOCALITIES is a
 // static list of real area -> pincode pairs taken from the blogspot posts that
 // earned impressions, so the reverse map below costs ZERO D1 reads.
@@ -200,6 +201,19 @@ if (!dist) {
     getPanchayatsByPincode(DB, pin),
   ]);
 }
+
+// Phase 8.3 (11 Dec 2026): the REAL data stamp for this section, read from the
+// D1 import log (seed_applied) once per isolate — one row, memoised, never per
+// page. A pincode page uses its own row's updated_at, which is already in hand,
+// so that level adds no read at all.
+const stamps = await getDataStamps(DB);
+let updated = '';
+if (!dist) updated = newestStamp(stamps.states, stamps.districts);
+else if (!sd && !vil && !pin) updated = newestStamp(stamps.districts, stamps.subdistricts);
+else if (sd && !vil && !pin) updated = newestStamp(stamps.subdistricts, stamps.villages);
+else if (vil) updated = newestStamp(stamps.villages, stamps.pincodes);
+else if (pin) updated = newestStamp((data as any).pin?.updated_at, stamps.pincodes);
+const updatedLabel = fmtStamp(updated);
 
 // ===== BLOCK:CANONICAL-301 ===== hierarchy URL -> flat canonical (no loop:
 // the flat request sets wasFlat and falls through, so it is never re-redirected)
@@ -402,7 +416,7 @@ if (!dist) {
 
 function subWordLocal(s) { return s && ['andhra-pradesh','telangana','karnataka','kerala','tamil-nadu','puducherry','maharashtra','gujarat','goa','lakshadweep','andaman-and-nicobar-islands','dadra-and-nagar-haveli','dadra-and-nagar-haveli-and-daman-and-diu','daman-and-diu'].includes(s) ? 'taluk' : 'tehsil'; }
 ---
-<Layout title={title} description={desc}>
+<Layout title={title} description={desc} dataUpdated={updated}>
   <Fragment slot="head">
     <script type="application/ld+json" set:html={JSON.stringify(crumbLd(crumbItems))} />
     <script type="application/ld+json" set:html={JSON.stringify(faqLd(faq))} />
@@ -415,6 +429,7 @@ function subWordLocal(s) { return s && ['andhra-pradesh','telangana','karnataka'
     <div class="chips">{chips.map(c => <span class="chip">{c}</span>)}</div>
   </section>
   <p class="intro" set:html={intro} />
+  {updatedLabel ? <p class="lastupd">🕒 Last updated <time datetime={updated.slice(0, 10)}>{updatedLabel}</time> — this is the date the source data for this page last changed.</p> : null}
   <Fragment set:html={extraSections} />
   <h2>Frequently asked questions</h2>
   {faq.map(([q, a]) => (

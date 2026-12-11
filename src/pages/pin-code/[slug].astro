@@ -1,6 +1,9 @@
 ---
 import Layout from '../../layouts/Base.astro';
 import { LOCALITIES, titleCase } from '../../data/localities.js';
+import { getDataStamps } from '../../lib/db';
+import { dbFor } from '../../lib/cf';
+import { fmtStamp } from '../../config/site';
 // Locality "X Pin Code" landing pages (B10b) — built from real blogspot data.
 // Data is a static import, so these pages read ZERO rows from D1.
 export const prerender = false;
@@ -11,6 +14,11 @@ if (!loc) return Astro.redirect('/404');
 
 const name = titleCase(loc.slug);
 const pin = loc.pin;
+// Phase 8.3: real data stamp (the pincode import date). The locality list itself
+// is a static import, so this adds one memoised row read per isolate, not per page.
+const stamps = await getDataStamps(dbFor(Astro.locals));
+const updated = stamps.pincodes;
+const updatedLabel = fmtStamp(updated);
 const BASE = 'https://digipincode.india-in.workers.dev';
 const url = `${BASE}/pin-code/${slug}/`;
 
@@ -39,6 +47,7 @@ const crumbLd = {
 <Layout
   title={`${name} Pin Code — ${pin} | Post Office, Area & Address Details`}
   description={`${name} pin code is ${pin}. Post office, delivery area, nearby localities and how to write an address with PIN ${pin}.`}
+  dataUpdated={updated}
 >
   <Fragment slot="head">
     <script type="application/ld+json" set:html={JSON.stringify(placeLd)} />
@@ -84,5 +93,6 @@ const crumbLd = {
     <details class="faq"><summary>{q}</summary><p>{a}</p></details>
   ))}
 
+  {updatedLabel ? <p class="lastupd">🕒 Last updated <time datetime={updated.slice(0, 10)}>{updatedLabel}</time> — this is the date the source data for this page last changed.</p> : null}
   <p class="updated">Looking for another area? <a href="/states">Browse pin codes by state</a>.</p>
 </Layout>

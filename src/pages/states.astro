@@ -1,18 +1,23 @@
 ---
 import { dbFor } from '../lib/cf';
 import Layout from '../layouts/Base.astro';
-import { getStates } from '../lib/db';
+import { getStates, getDataStamps } from '../lib/db';
 import { stateUrl } from '../lib/urls';
-import { FRESHNESS, fmtDate } from '../config/site';
+import { newestStamp, fmtStamp } from '../config/site';
 
 export const prerender = false;
 // D1-resilience (16 Oct 2026): never 500 if D1 is over-quota/slow — fall back to an empty list.
 let states: any[] = [];
 try { states = await getStates(dbFor(Astro.locals)); } catch (e) { states = []; }
+// Phase 8.3: the real data stamp for the state/district index (one memoised row).
+const stamps = await getDataStamps(dbFor(Astro.locals));
+const updated = newestStamp(stamps.states, stamps.districts);
+const updatedLabel = fmtStamp(updated);
 ---
 <Layout
   title="All States of India — Pincode, Village & Panchayat Directory | Digipincode"
   description={`Browse all ${states.length} states and union territories of India — each with its full district, tehsil, village, panchayat and pincode directory.`}
+  dataUpdated={updated}
 >
   <nav class="breadcrumb" aria-label="Breadcrumb">
     <a href="/">Home</a> › All States
@@ -42,5 +47,6 @@ try { states = await getStates(dbFor(Astro.locals)); } catch (e) { states = []; 
     ))}
   </div>
 
-  <p class="updated">✅ Data verified {fmtDate(FRESHNESS.dataVerified)} · <a href="/">Back to search</a></p>
+  {updatedLabel ? <p class="lastupd">🕒 Last updated <time datetime={updated.slice(0, 10)}>{updatedLabel}</time> — this is the date the source data for this page last changed.</p> : null}
+  <p class="updated">✅ Data verified {updatedLabel} · <a href="/">Back to search</a></p>
 </Layout>

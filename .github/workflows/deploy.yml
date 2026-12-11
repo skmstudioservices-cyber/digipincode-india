@@ -275,6 +275,47 @@ jobs:
           [ "$bc" -ge 1 ] || { echo "FAIL: beacon missing on the not-recorded page"; exit 1; }
           echo "OK: empty sections keep their place and say Not recorded"
 
+      # 11 Dec 2026 (phase 8.3): every data section carries a "Last updated" date
+      # taken from the real D1 import log (seed_applied / the row's own
+      # updated_at), never from a typed-in config value. This gate proves the line
+      # renders on four different sections — the states index, a state, a district
+      # and a pincode page — with a real date inside it, and that the GSC
+      # verification meta and the analytics beacon survived the edit.
+      # Counts and dates only — never a token, never a body value.
+      - name: Post-deploy last-updated check (real data stamp on every section)
+        run: |
+          set -uo pipefail
+          U="https://digipincode.india-in.workers.dev"
+          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          TS=$(date +%s)
+          fail=0
+          for P in "/states" "/india-IN-state-maharashtra" "/india-IN-state-maharashtra-district-pune" "/india-IN-state-maharashtra-district-mumbai-pincode-400002"; do
+            c=$(curl -sL -o /tmp/lu.html -w '%{http_code}' --max-time 40 -A "$GB" "$U${P}?cb=$TS")
+            n=$(grep -o 'class="lastupd"' /tmp/lu.html | wc -l | tr -d ' ')
+            d=$(grep -o 'Last updated <time datetime="[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}"' /tmp/lu.html | head -1 | sed 's/.*datetime="//;s/"$//')
+            src=$(grep -c 'this is the date the source data for this page last changed' /tmp/lu.html || true)
+            gs=$(grep -c 'name="google-site-verification"' /tmp/lu.html || true)
+            bc=$(grep -c '/api/collect' /tmp/lu.html || true)
+            echo "${P} status=$c bytes=$(wc -c < /tmp/lu.html) lastupd=$n stamp=$d source-sentence=$src verification-meta=$gs beacon=$bc"
+            [ "$c" = "200" ] || { echo "FAIL: ${P} returned $c"; fail=1; }
+            [ "$n" -ge 1 ] || { echo "FAIL: ${P} has no last-updated line"; fail=1; }
+            echo "$d" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' || { echo "FAIL: ${P} last-updated stamp is not a real date ($d)"; fail=1; }
+            [ "$src" -ge 1 ] || { echo "FAIL: ${P} last-updated line is missing its source sentence"; fail=1; }
+            [ "$gs" -ge 1 ] || { echo "FAIL: ${P} lost the GSC verification meta"; fail=1; }
+            [ "$bc" -ge 1 ] || { echo "FAIL: ${P} lost the analytics beacon"; fail=1; }
+          done
+          # The pincode page carries BOTH the section line and the footer's
+          # "India Post & LGD data verified" date; both must agree, because both
+          # now come from the same real stamp. A mismatch means one of them is
+          # hardcoded again.
+          pl=$(grep -o 'Last updated <time datetime="[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}"' /tmp/lu.html | head -1 | sed 's/.*datetime="//;s/"$//')
+          fl=$(grep -o 'data verified <time datetime="[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}"' /tmp/lu.html | head -1 | sed 's/.*datetime="//;s/"$//')
+          echo "pincode-section-stamp=$pl footer-stamp=$fl"
+          [ -n "$pl" ] && [ "$pl" = "$fl" ] || { echo "FAIL: pincode section stamp ($pl) and footer stamp ($fl) disagree"; fail=1; }
+          [ "$fail" = "0" ] || { echo "FAIL: last-updated check failed"; exit 1; }
+          echo "OK: every checked section carries a real last-updated date"
+
+
       # 11 Dec 2026 (phase 6.4 PWA): manifest, service worker and offline fallback
       # are now part of the shipped site, so they are asserted on every deploy the
       # same way the tokens, beacon and analytics tags are. Counts and field names
