@@ -1,1 +1,1 @@
-post-deploy gate run 4 — both methods
+final gate run — head + survival
