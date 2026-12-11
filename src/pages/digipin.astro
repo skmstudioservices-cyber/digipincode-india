@@ -3,8 +3,11 @@
 // Dual-host GA, same rule as Base.astro: pages.dev -> G-99Z495K2T8, workers.dev -> G-30JK9GG08F
 const host = Astro.url.hostname || '';
 const GA_ID = host.includes('pages.dev') ? 'G-99Z495K2T8' : 'G-30JK9GG08F';
-const SITE = 'https://digipincode.pages.dev';
-const PAGE_URL = 'https://digipincode.pages.dev/digipin/';
+const SITE = 'https://digipincode.india-in.workers.dev';
+// 11 Dec 2026 (phase 6.5): canonical and og:url now point at the host the page is
+// actually served from. digipincode.pages.dev 301s every GET here (middleware B11),
+// so a canonical aimed at it pointed at a redirect. og:url must equal the canonical.
+const PAGE_URL = 'https://digipincode.india-in.workers.dev/digipin/';
 ---
 <!doctype html>
 <html lang="en">
@@ -14,12 +17,12 @@ const PAGE_URL = 'https://digipincode.pages.dev/digipin/';
   <title>DIGIPIN — India Post Digital Address Code | Find Your DIGIPIN Free</title>
   <meta name="description" content="DIGIPIN is India Post's official 10-character digital address code for every 4m spot in India. Find your DIGIPIN on a map, decode any DIGIPIN code, and learn the format, uses and how it differs from a PIN code." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
-  <link rel="canonical" href="https://digipincode.pages.dev/digipin/" />
+  <link rel="canonical" href="https://digipincode.india-in.workers.dev/digipin/" />
   <meta name="google-site-verification" content="GlkDu5ZL-CyyKjwPSj9d9X3Y2qsHUj_qAwRwxiLr7nI" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="DIGIPIN — India Post Digital Address Code | Know Your DIGIPIN" />
   <meta property="og:description" content="Find your DIGIPIN on a map, decode any code, and learn India's official digital address system. Free tool, no login." />
-  <meta property="og:url" content="https://digipincode.pages.dev/digipin/" />
+  <meta property="og:url" content="https://digipincode.india-in.workers.dev/digipin/" />
   <meta property="og:image" content="https://digipincode.india-in.workers.dev/og-image.png" />
   <meta property="og:image:secure_url" content="https://digipincode.india-in.workers.dev/og-image.png" />
   <meta property="og:image:type" content="image/png" />
