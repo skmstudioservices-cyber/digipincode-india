@@ -16,7 +16,10 @@ import { cf, ctxFor } from './lib/cf';
 // HTML cache -> every URL became a cold render -> a D1 read storm on each release
 // (3 deploys on 29 Oct = 3 full recrawls). Bump this constant by hand when the
 // page template changes and you need a global purge.
-const CACHE_VERSION = 'v10' // bumped 11 Dec 2026 (phase 6.5): the Open Graph + Twitter card block must reach the HTML.
+const CACHE_VERSION = 'v11' // bumped 11 Dec 2026 (phase 6.5): the Open Graph + Twitter card block must reach the HTML.
+// v10 -> v11 because the /digipin/ head fix (canonical + og:url onto the serving host) landed AFTER v10 had
+// already cached that page, so the gate kept reading v10 HTML. Lesson logged: make every page edit of a phase
+// BEFORE the single cache bump, never between two bumps.
 // Same trap as v8->v9: the edge HTML key is /{CACHE_VERSION}{pathname} and ignores query strings, so a ?cb= fetch
 // kept returning pre-OG HTML and the new post-deploy OG gate failed on its first run (route=/ og:image:width=0).
 // Cost check before bumping: pincode-india-db read 3,446 rows on 11 Dec up to 07:05 IST against the 5M/day cap
