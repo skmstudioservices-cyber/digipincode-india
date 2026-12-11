@@ -325,7 +325,7 @@ jobs:
       # chunks vs the live database), so a mismatch means one of them is stale.
       - name: Post-deploy insight check (what the numbers mean)
         run: |
-          set -uo pipefail
+          set -u   # no pipefail: a grep that finds nothing must not kill the step
           U="https://digipincode.india-in.workers.dev"
           GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
           TS=$(date +%s)
@@ -333,14 +333,15 @@ jobs:
           for P in "/india-IN-state-maharashtra" "/india-IN-state-maharashtra-district-pune" "/india-IN-state-delhi" "/india-IN-state-maharashtra-district-mumbai"; do
             c=$(curl -sL -o /tmp/ins.html -w '%{http_code}' --max-time 40 -A "$GB" "$U${P}?cb=$TS")
             h=$(grep -c 'What the numbers mean' /tmp/ins.html || true)
-            s=$(grep -o 'class="insight"' /tmp/ins.html | wc -l | tr -d ' ')
+            s=$(grep -o 'class="insight"' /tmp/ins.html 2>/dev/null | wc -l | tr -d ' ' || true)
             # Flatten newlines first: the panel can be wrapped across lines by the
             # layout, and a line-based grep would then see zero paragraphs.
             tr -d '\n' < /tmp/ins.html | grep -o '<section class="insight">.*</section>' | head -1 > /tmp/ins.section || true
-            paras=$(grep -o '<p>' /tmp/ins.section | wc -l | tr -d ' ')
+            paras=$(grep -o '<p>' /tmp/ins.section 2>/dev/null | wc -l | tr -d ' ' || true)
             gs=$(grep -c 'name="google-site-verification"' /tmp/ins.html || true)
             bc=$(grep -c '/api/collect' /tmp/ins.html || true)
-            bad=$(grep -oE 'undefined|NaN|\[object Object\]|0 districts' /tmp/ins.section | wc -l | tr -d ' ')
+            bad=$(grep -oE 'undefined|NaN|\[object Object\]|0 districts' /tmp/ins.section 2>/dev/null | wc -l | tr -d ' ' || true)
+            echo "  section-bytes=$(wc -c < /tmp/ins.section 2>/dev/null || echo 0) first-sentence=$(head -c 120 /tmp/ins.section 2>/dev/null)"
             echo "${P} status=$c bytes=$(wc -c < /tmp/ins.html) heading=$h panel=$s paragraphs=$paras verification-meta=$gs beacon=$bc junk=$bad"
             [ "$c" = "200" ] || { echo "FAIL: ${P} returned $c"; fail=1; }
             [ "$h" -ge 1 ] || { echo "FAIL: ${P} has no 'What the numbers mean' heading"; fail=1; }
@@ -355,8 +356,8 @@ jobs:
             # sources, so a mismatch means one of them is stale.
             case "$P" in
               *district-*)
-                hero=$(grep -oE '[0-9,]+ villages' /tmp/ins.html | head -1 | sed 's/ villages//')
-                ins=$(grep -oE 'holding <strong>[0-9,]+ villages' /tmp/ins.html | head -1 | grep -oE '[0-9,]+' | head -1)
+                hero=$(grep -oE '[0-9,]+ villages' /tmp/ins.html 2>/dev/null | head -1 | sed 's/ villages//' || true)
+                ins=$(grep -oE 'holding <strong>[0-9,]+ villages' /tmp/ins.html 2>/dev/null | head -1 | grep -oE '[0-9,]+' | head -1 || true)
                 if [ -n "${hero:-}" ] && [ -n "${ins:-}" ]; then
                   echo "  village count: hero=$hero insight=$ins"
                   [ "$hero" = "$ins" ] || { echo "FAIL: ${P} hero village count ($hero) and insight village count ($ins) disagree"; fail=1; }
