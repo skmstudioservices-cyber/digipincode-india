@@ -1,0 +1,180 @@
+name: Phase 9.1 gate (card hierarchy + 44px tap targets)
+
+# WHY (11 Dec 2026, checklist 9.1): "cards with a clear hierarchy, mobile-first,
+# tap targets 44px" cannot be proved from HTML text — it is a layout property.
+# So this gate renders the real pages in a real browser at three viewports and
+# measures the boxes:
+#   1. every card is a >= 44x44 tap target at 360px (the India baseline phone)
+#   2. the card title is a clear step above its meta line (weight 700, larger
+#      font, darker colour) — hierarchy, not decoration
+#   3. the whole card is clickable (the stretched link overlay is present)
+#   4. the sticky header stays ONE row on a phone (<= 64px), so 44px targets do
+#      not eat the screen
+#   5. no page-level horizontal overflow at 360 / 768 / 1280
+#   6. the three things a deploy must never lose are still on the page: the GSC
+#      verification meta, the /api/collect beacon and the GA4 tag
+# A 200 is not proof: every check reads computed style and geometry.
+#
+# Geo guard: GitHub runners are outside India, so every request carries the
+# Googlebot UA (allowed by the middleware's geo guard and bot allowlist).
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ops/phase91-verify.txt"
+      - ".github/workflows/phase91-verify.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Playwright
+        run: npm i playwright@latest && npx playwright install --with-deps chromium
+
+      - name: Measure cards, tap targets and overflow
+        run: |
+          cat > gate.mjs <<'JS'
+          import { chromium } from 'playwright';
+
+          const BASE = 'https://digipincode.india-in.workers.dev';
+          const UA = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+          const PAGES = ['/', '/states/', '/pincode/411001/'];
+          const VPS = [
+            { n: '360', w: 360, h: 800, touch: true },
+            { n: '768', w: 768, h: 1024, touch: true },
+            { n: '1280', w: 1280, h: 900, touch: false },
+          ];
+          let fail = 0;
+          const bad = (m) => { fail++; console.log('FAIL ' + m); };
+          const ok = (m) => console.log('PASS ' + m);
+
+          const b = await chromium.launch();
+
+          // ---- wait for the new stylesheet to be live (deploy may still be running)
+          {
+            const p = await b.newPage({ viewport: { width: 360, height: 800 }, userAgent: UA });
+            let live = false;
+            for (let i = 0; i < 30; i++) {
+              try {
+                await p.goto(BASE + '/states/?cb=' + Date.now(), { waitUntil: 'load', timeout: 45000 });
+                const fw = await p.evaluate(() => {
+                  const a = document.querySelector('.cards > .card > a');
+                  return a ? getComputedStyle(a).fontWeight : null;
+                });
+                if (fw === '700') { live = true; console.log('live after ' + (i + 1) + ' tries'); break; }
+              } catch (e) { console.log('poll ' + i + ': ' + String(e).slice(0, 90)); }
+              await p.waitForTimeout(20000);
+            }
+            await p.close();
+            if (!live) { console.log('::error::new card CSS never went live'); process.exit(1); }
+          }
+
+          for (const vp of VPS) {
+            for (const path of PAGES) {
+              const p = await b.newPage({ viewport: { width: vp.w, height: vp.h }, userAgent: UA });
+              const errs = [];
+              p.on('pageerror', (e) => errs.push(String(e).slice(0, 120)));
+              let status = 0;
+              try {
+                const r = await p.goto(BASE + path + '?cb=' + Date.now(), { waitUntil: 'load', timeout: 60000 });
+                status = r ? r.status() : 0;
+              } catch (e) { bad(vp.n + ' ' + path + ' goto: ' + String(e).slice(0, 90)); await p.close(); continue; }
+              await p.waitForTimeout(800);
+
+              const m = await p.evaluate(() => {
+                const rect = (e) => e.getBoundingClientRect();
+                const cards = [...document.querySelectorAll('.cards > .card')];
+                const sample = cards.slice(0, 6).map((c) => {
+                  const a = c.querySelector('a');
+                  const d = c.querySelector('.d');
+                  const cs = a ? getComputedStyle(a) : null;
+                  const ds = d ? getComputedStyle(d) : null;
+                  const af = a ? getComputedStyle(a, '::after') : null;
+                  const cr = rect(c);
+                  return {
+                    h: +cr.height.toFixed(1), w: +cr.width.toFixed(1),
+                    tFs: cs ? parseFloat(cs.fontSize) : null,
+                    tFw: cs ? cs.fontWeight : null,
+                    tCol: cs ? cs.color : null,
+                    mFs: ds ? parseFloat(ds.fontSize) : null,
+                    mCol: ds ? ds.color : null,
+                    overlay: af ? af.position : null,
+                  };
+                });
+                const minH = (sel, cap) => {
+                  const els = [...document.querySelectorAll(sel)];
+                  if (!els.length) return null;
+                  return Math.min(...els.slice(0, cap || 15).map((e) => +rect(e).height.toFixed(1)));
+                };
+                const head = document.querySelector('.site-head');
+                const nav = document.querySelector('.site-head nav');
+                return {
+                  count: cards.length,
+                  sample,
+                  tap: {
+                    card: minH('.cards > .card'),
+                    nav: minH('.site-head nav a'),
+                    share: minH('.share a, .share button'),
+                    faq: minH('details.faq summary'),
+                    lf: minH('.lf-links a'),
+                  },
+                  headH: head ? +rect(head).height.toFixed(1) : null,
+                  navWrap: nav ? getComputedStyle(nav).flexWrap : null,
+                  scrollW: document.documentElement.scrollWidth,
+                  innerW: window.innerWidth,
+                  tags: {
+                    gsc: document.querySelectorAll('meta[name="google-site-verification"]').length,
+                    beacon: document.documentElement.innerHTML.includes('/api/collect'),
+                    ga4: document.documentElement.innerHTML.includes('googletagmanager.com/gtag/js'),
+                  },
+                };
+              });
+
+              const tag = vp.n + ' ' + path;
+              if (status !== 200) bad(tag + ' status ' + status);
+              if (errs.length) bad(tag + ' pageerror: ' + errs.join(' | '));
+              if (!m.count) { bad(tag + ' no cards found'); await p.close(); continue; }
+
+              // hierarchy: title 700, larger than meta, and meta darker->muted
+              for (const s of m.sample) {
+                if (s.tFw !== '700') bad(tag + ' card title weight ' + s.tFw);
+                if (s.mFs && s.tFs <= s.mFs) bad(tag + ' title ' + s.tFs + 'px not above meta ' + s.mFs + 'px');
+                if (s.tCol === s.mCol) bad(tag + ' title and meta share colour ' + s.tCol);
+                if (s.overlay !== 'absolute') bad(tag + ' whole-card link overlay missing (' + s.overlay + ')');
+              }
+              ok(tag + ' ' + m.count + ' cards · title ' + m.sample[0].tFs + 'px/' + m.sample[0].tFw +
+                 ' · meta ' + m.sample[0].mFs + 'px · card ' + m.sample[0].w + 'x' + m.sample[0].h);
+
+              // tap targets
+              if (vp.touch) {
+                if (m.tap.card < 44) bad(tag + ' card tap height ' + m.tap.card);
+                if (m.tap.nav !== null && m.tap.nav < 44) bad(tag + ' nav tap height ' + m.tap.nav);
+                if (m.tap.share !== null && m.tap.share < 44) bad(tag + ' share tap height ' + m.tap.share);
+                if (m.tap.faq !== null && m.tap.faq < 44) bad(tag + ' faq summary height ' + m.tap.faq);
+                if (m.tap.lf !== null && m.tap.lf < 36) bad(tag + ' footer chip height ' + m.tap.lf);
+                if (m.headH !== null && m.headH > 64) bad(tag + ' sticky header ' + m.headH + 'px (must stay one row)');
+                ok(tag + ' tap: card ' + m.tap.card + ' nav ' + m.tap.nav + ' share ' + m.tap.share +
+                   ' faq ' + m.tap.faq + ' chip ' + m.tap.lf + ' · header ' + m.headH + 'px');
+              }
+              if (m.scrollW > m.innerW + 1) bad(tag + ' horizontal overflow ' + m.scrollW + ' > ' + m.innerW);
+              if (!m.tags.gsc) bad(tag + ' GSC verification meta missing');
+              if (!m.tags.beacon) bad(tag + ' /api/collect beacon missing');
+              if (!m.tags.ga4) bad(tag + ' GA4 tag missing');
+              await p.close();
+            }
+          }
+
+          await b.close();
+          console.log(fail === 0 ? 'RESULT phase 9.1 PASS' : 'RESULT phase 9.1 FAIL (' + fail + ')');
+          process.exit(fail === 0 ? 0 : 1);
+          JS
+          node gate.mjs
