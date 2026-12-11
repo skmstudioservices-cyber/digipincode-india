@@ -1,1 +1,1 @@
-{"note": "phase 6.4 fix: offline fallback now at /offline/ (commit 57b071e); redeploy and re-run the PWA gate", "repos": ["digipincode-india"], "requested_at": "2026-12-11T01:44:00Z"}
+{"note": "phase 6.4 fix 2: HTML cache v8->v9 so the PWA head block reaches cached pages (commit 8169851); redeploy and re-run the PWA gate", "repos": ["digipincode-india"], "requested_at": "2026-12-11T02:00:00Z"}
