@@ -325,7 +325,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     // so without a per-path key change the edge would serve the schema-less copy for
     // up to PAGE_TTL. Deliberately NOT a CACHE_VERSION bump: that is frozen and it
     // discards the whole warm cache — the exact D1 read storm the map exists to avoid.
-    '/states': 'h2', '/states/': 'h2',
+    '/states': 'h3', '/states/': 'h3',
     '/digipin': 'h1', '/digipin/': 'h1',
   };
   const cacheKey = () => new Request(`${url.origin}/${CV}${PAGE_KEY_VERSION[url.pathname] ? '-' + PAGE_KEY_VERSION[url.pathname] : ''}${url.pathname}`, { method: 'GET' });

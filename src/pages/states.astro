@@ -14,6 +14,13 @@ import STATES_STATIC from '../data/states.json';
 let states: any[] = [];
 try { states = await getStates(dbFor(Astro.locals)); } catch (e) { states = []; }
 if (!states.length) states = STATES_STATIC as any[];
+// Phase 10.5 (12 Dec 2026): the source CSV carried a placeholder row that reached the
+// states table as slug 'na' / name 'Na' (an "N/A" cell), so the hub rendered a card
+// labelled "Na" and the ItemList shipped a placeholder name — the schema gate rejected
+// it. Filtered at render time, NOT deleted: removing the row from D1 is the owner's
+// call. India has 36 states and union territories; this brings the list to 36.
+const PLACEHOLDER_STATE_SLUGS = new Set(['na']);
+states = states.filter((s: any) => s && s.slug && s.name && !PLACEHOLDER_STATE_SLUGS.has(s.slug));
 // Phase 8.3: the real data stamp for the state/district index (one memoised row).
 const stamps = await getDataStamps(dbFor(Astro.locals));
 const updated = newestStamp(stamps.states, stamps.districts);
