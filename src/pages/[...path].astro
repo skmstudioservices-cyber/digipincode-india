@@ -332,7 +332,7 @@ if (!dist) {
   const d = data.districts;
   url = `${BASE}${stateUrl(state.slug)}`;
   title = `${state.name} Pincode & Village Directory — All ${d.length} Districts, Tehsils, Villages, Panchayats & Pincodes List | Digipincode India`;
-  desc = `Complete ${state.name} pincode and village directory: all ${d.length} districts with tehsils, villages, panchayats, LGD codes, post offices and pincodes. Browse the full ${state.name} administrative hierarchy.`;
+  desc = `${state.name} pincode and village directory — all ${d.length} districts with tehsils, villages, panchayats, post offices, LGD codes and pincodes.`;
   crumbItems = [['Home', `${BASE}/`], [state.name, url]];
   crumbNav = `<a href="/">Home</a> › ${state.name}`;
   heroH1 = `${state.name} Pincode Directory`;
@@ -353,7 +353,7 @@ if (!dist) {
   const st = data.stats, top = data.top || [], sds = data.subDistricts;
   url = `${BASE}${districtUrl(state.slug, dist.slug)}`;
   title = `${dist.name} District, ${state.name} — All Tehsils, ${st?.village_count ? `${L(st.village_count)} Villages, ` : ''}Panchayats & Complete Pincode List | Digipincode India`;
-  desc = `Complete ${dist.name} district directory: ${sds.length} tehsils${st?.village_count ? `, ${L(st.village_count)} villages` : ''}, panchayats, post offices, pincodes and LGD codes in ${state.name}. Browse every village by tehsil.`;
+  desc = `${dist.name} district, ${state.name}: ${sds.length} tehsils${st?.village_count ? `, ${L(st.village_count)} villages` : ''}, panchayats, post offices, pincodes and LGD codes.`;
   crumbItems = [['Home', `${BASE}/`], [state.name, `${BASE}${stateUrl(state.slug)}`], [dist.name, url]];
   crumbNav = `<a href="/">Home</a> › <a href="${stateUrl(state.slug)}">${state.name}</a> › ${dist.name}`;
   heroH1 = `${dist.name} District, ${state.name}`;
@@ -388,7 +388,7 @@ if (!dist) {
   const wordLabel = word === 'taluk' ? 'Taluk' : 'Tehsil';
   url = `${BASE}${subUrl(state.slug, dist.slug, sd.slug)}`;
   title = `${sd.name} ${wordLabel}, ${dist.name} District — ${vs.length} Villages List with Pincode, Population, Panchayat & LGD Codes | ${state.name}`;
-  desc = `All ${vs.length} villages in ${sd.name} ${word}, ${dist.name} district, ${state.name}, with pincodes, population, households, LGD codes, DIGIPIN and panchayat details${totalPop ? `. Combined population: ${L(totalPop)}.` : '.'}`;
+  desc = `${sd.name} ${word} in ${dist.name} district, ${state.name}: ${vs.length} villages with pincode, population, households, panchayat and LGD codes${totalPop ? `, ${L(totalPop)} people` : ''}.`;
   crumbItems = [['Home', `${BASE}/`], [state.name, `${BASE}${stateUrl(state.slug)}`], [dist.name, `${BASE}${districtUrl(state.slug, dist.slug)}`], [sd.name, url]];
   crumbNav = `<a href="/">Home</a> › <a href="${stateUrl(state.slug)}">${state.name}</a> › <a href="${districtUrl(state.slug, dist.slug)}">${dist.name}</a> › ${sd.name}`;
   heroH1 = `${sd.name} ${wordLabel}, ${dist.name}`;
@@ -415,7 +415,7 @@ if (!dist) {
   const tehsilVillages = stt?.village_count ?? 0;
   url = `${BASE}${villageUrl(state.slug, dist.slug, tehsilSlug, vil.slug, vil.pincode)}`;
   title = `${vil.name} Village, ${tehsilName ? `${tehsilName} ${wordLabel}, ` : ''}${where} — Pincode ${vil.pincode} | Population, Panchayat, Post Office & Village Details`;
-  desc = `${vil.name} village pincode ${vil.pincode} in ${tehsilName ? `${tehsilName}, ` : ''}${where}: population, households, panchayat, post office, LGD/census codes, DIGIPIN and the complete administrative profile of ${vil.name}.`;
+  desc = `${vil.name} village in ${tehsilName ? `${tehsilName}, ` : ''}${where} — pincode ${vil.pincode}, population, panchayat, post office and LGD codes.`;
   crumbItems = [['Home', `${BASE}/`], [stateName, `${BASE}${stateUrl(state.slug)}`], [districtName, `${BASE}${districtUrl(state.slug, dist.slug)}`], ...(tehsilSlug ? [[tehsilName, `${BASE}${subUrl(state.slug, dist.slug, tehsilSlug)}`]] : []), [vil.name, url]];
   placeLd = { '@context': 'https://schema.org', '@graph': [
     { '@type': 'Place', '@id': url, name: `${vil.name} Village`, url,
@@ -475,7 +475,7 @@ if (!dist) {
     : `No village or locality names are recorded for pincode ${pin} in our directory yet. The delivery area is served by the ${data_.office_name} post office in ${data_.district_name} district, ${data_.state_name}.`;
   url = `${BASE}${pincodeUrl(state.slug, dist.slug, pin)}`;
   title = `Pincode ${pin}, ${data_.office_name} Post Office — ${data_.district_name}, ${data_.state_name} | Villages List, Panchayats, Delivery Status & Full Details`;
-  desc = `Pincode ${pin}: ${data_.office_name} (${nv(data_.office_type)}), ${nv(data_.taluk)}, ${data_.district_name} district, ${data_.state_name}. Complete list of villages, panchayats, delivery status and post office details for pincode ${pin}.`;
+  desc = `Pincode ${pin} — ${data_.office_name} ${nv(data_.office_type)}, ${data_.district_name} district, ${data_.state_name}. Villages, panchayats, delivery status and post office details.`;
   crumbItems = [['Home', `${BASE}/`], [data_.state_name, `${BASE}${stateUrl(state.slug)}`], [data_.district_name, `${BASE}${districtUrl(state.slug, dist.slug)}`], [`Pincode ${pin}`, url]];
   placeLd = { '@context': 'https://schema.org', '@graph': [
     { '@type': 'Place', '@id': url, name: `${data_.office_name} Post Office — Pincode ${pin}`, url,

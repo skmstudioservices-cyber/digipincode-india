@@ -15,12 +15,39 @@ interface Props {
 }
 const {
   title = 'Digipincode — India Pincode, Village & Panchayat Directory',
-  description = 'Search any Indian pincode, village, or panchayat. Complete directory with LGD codes, census data, and local body information.',
+  description: rawDescription = 'Search any Indian pincode, village, or panchayat. Complete directory with LGD codes, census data, and local body information.',
   image = '/og-image.png',
   imageAlt = 'Digipincode — India pincode, village and panchayat directory',
   ogType = 'website',
   dataUpdated = FRESHNESS.dataVerified,
 } = Astro.props;
+
+// ===== BLOCK:DESC-CLAMP (phase 10.4, 11 Dec 2026) =====
+// Every meta description must land in 70–165 characters. Audit of the live copy
+// before this block: all 384,479 village pages (170–429 chars) and 16,332 of the
+// 19,586 pincode pages (152–231 chars) were over the limit, while the disclaimer
+// (68) and saved (63) pages were under it. Fixing the templates alone would not
+// hold: any new page or longer place name re-breaks it. So the clamp is the last
+// gate before the tag is printed — it cuts at a word boundary (never mid-word,
+// never leaving a dangling separator) and tops up copy that is too short.
+const DESC_MIN = 70;
+const DESC_MAX = 165;
+const DESC_TAIL = ' Digipincode India pincode and village directory.';
+function clampDescription(input: string): string {
+  let t = String(input || '').replace(/\s+/g, ' ').trim();
+  if (t.length < DESC_MIN) {
+    t = `${t.replace(/[.\s]+$/, '')}.${DESC_TAIL}`.replace(/\s+/g, ' ').trim();
+  }
+  if (t.length > DESC_MAX) {
+    let cut = t.slice(0, DESC_MAX - 1);
+    const sp = cut.lastIndexOf(' ');
+    if (sp > DESC_MIN) cut = cut.slice(0, sp);
+    cut = cut.replace(/[\s,;:–—-]+$/, '').replace(/\s+(and|or|with|for|in|of|the|a|to|&)$/i, '').replace(/[\s,;:–—-]+$/, '');
+    t = `${cut}.`;
+  }
+  return t;
+}
+const description = clampDescription(rawDescription);
 const dataUpdatedLabel = fmtStamp(dataUpdated) || fmtDate(FRESHNESS.dataVerified);
 const BASE = 'https://digipincode.india-in.workers.dev';
 // Phase 6.5: one real 1200×630 PNG, resolved to an absolute URL on the

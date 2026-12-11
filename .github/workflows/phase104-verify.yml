@@ -1,0 +1,131 @@
+name: Phase 10.4 gate (meta description 70-165 characters everywhere)
+
+# WHY (11 Dec 2026, checklist 10.4): the audit before this change found every
+# 384,479 village page between 170 and 429 characters and 16,332 of the 19,586
+# pincode pages between 152 and 231 — Google truncates those mid-sentence, so the
+# real message never reaches the snippet. Two static pages were under 70 as well
+# (disclaimer 68, saved 63). The templates were rewritten AND a clamp was added in
+# Base.astro so no future page or longer place name can break the range again.
+#
+# This gate reads the LIVE rendered page — not the source — because the clamp runs
+# at render time, so only the served HTML proves it. It samples every route type
+# once, asserts 70..165 on each, and re-asserts that the GSC verification tags,
+# the first-party beacon and the analytics tags survived the change.
+#
+# Cost control: 16 page reads, no D1 write, no sitemap crawl.
+# Reversible: delete this file and ops/phase104-verify.txt.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ops/phase104-verify.txt"
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Meta description length — 70..165 on every route type
+        run: |
+          python3 - <<'PY'
+          import re, sys, time, urllib.request, urllib.error
+
+          BASE = "https://digipincode.india-in.workers.dev"
+          UA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+          CB = str(int(time.time()))
+
+          PATHS = [
+              "/",
+              "/states/",
+              "/about/",
+              "/contact/",
+              "/privacy-policy/",
+              "/terms/",
+              "/disclaimer/",
+              "/saved/",
+              "/status/",
+              "/digipin/",
+              "/sitemap/",
+              "/search/",
+              "/pin-code/powai/",
+              "/india-IN-state-gujarat/",
+              "/india-IN-state-gujarat-district-porbandar/",
+              "/india-IN-state-gujarat-district-porbandar-subdistrict-porabandar-city-tehsil-porabandar-city/",
+              "/india-IN-state-gujarat-district-porbandar-subdistrict-porabandar-city-tehsil-porabandar-city-village-chhaya-pincode-360575/",
+              "/india-IN-state-gujarat-district-porbandar-pincode-360575/",
+          ]
+
+          META = re.compile(r'<meta\s+name="description"\s+content="([^"]*)"', re.I)
+          fails, rows = [], []
+
+          def get(url):
+              req = urllib.request.Request(url, headers={"User-Agent": UA, "Cache-Control": "no-cache"})
+              with urllib.request.urlopen(req, timeout=90) as r:
+                  return r.status, r.read(3_000_000).decode("utf-8", "replace")
+
+          for p in PATHS:
+              url = f"{BASE}{p}?cb={CB}"
+              try:
+                  status, html = get(url)
+              except urllib.error.HTTPError as e:
+                  fails.append(f"{p} -> HTTP {e.code}")
+                  rows.append(f"FAIL {p} HTTP {e.code}")
+                  continue
+              m = META.search(html)
+              if not m:
+                  fails.append(f"{p} -> no meta description")
+                  rows.append(f"FAIL {p} no meta description")
+                  continue
+              d = m.group(1).replace("&amp;", "&").replace("&#39;", "'").replace("&quot;", '"')
+              n = len(d)
+              ok = 70 <= n <= 165
+              rows.append(f"{'OK  ' if ok else 'FAIL'} {n:3d} {p}")
+              if not ok:
+                  fails.append(f"{p} -> {n} chars: {d[:80]}")
+              # a clamp that only ever trims would pass length but lose the name
+              if p.startswith("/india-IN-") and len(d) < 80:
+                  fails.append(f"{p} -> suspiciously generic description: {d}")
+
+          print("\n".join(rows))
+          print(f"\nchecked {len(PATHS)} URLs, {len(fails)} failure(s)")
+          if fails:
+              print("\n".join(fails))
+              sys.exit(1)
+          print("PASS: every sampled route serves a 70-165 character meta description")
+          PY
+
+      - name: Survival — verification tags, beacon and analytics still on the page
+        run: |
+          python3 - <<'PY'
+          import sys, time, urllib.request
+
+          BASE = "https://digipincode.india-in.workers.dev"
+          UA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+          req = urllib.request.Request(f"{BASE}/?cb={int(time.time())}", headers={"User-Agent": UA})
+          with urllib.request.urlopen(req, timeout=90) as r:
+              html = r.read(3_000_000).decode("utf-8", "replace")
+
+          checks = [
+              ("GSC verification tag", html.count('name="google-site-verification"') >= 2),
+              ("beacon collector /api/collect", "/api/collect" in html),
+              ("GA4 tag G-30JK9GG08F", "G-30JK9GG08F" in html),
+              ("Ahrefs analytics tag", "analytics.ahrefs.com" in html),
+              ("canonical link", 'rel="canonical"' in html),
+              ("og:description", 'property="og:description"' in html),
+          ]
+          # digipincode carries no Monetag zone (recorded in the phase 2 notes), so the
+          # ad-tag check is the Ahrefs tag above, not a zone script.
+          bad = [name for name, ok in checks if not ok]
+          for name, ok in checks:
+              print(f"{'OK  ' if ok else 'FAIL'} {name}")
+          if bad:
+              print("MISSING:", ", ".join(bad))
+              sys.exit(1)
+          print("PASS: every survival marker still present")
+          PY
