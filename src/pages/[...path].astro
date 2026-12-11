@@ -21,6 +21,10 @@ import { FRESHNESS, fmtDate, fmtStamp, newestStamp } from '../config/site';
 // static list of real area -> pincode pairs taken from the blogspot posts that
 // earned impressions, so the reverse map below costs ZERO D1 reads.
 import { LOCALITIES, titleCase } from '../data/localities.js';
+// Phase 8.4 (11 Dec 2026): the insight numbers, computed ONCE from the phase-2
+// JSON chunks by scripts/build-insight.mjs and imported at build time. Reading
+// them from a bundled module means the insight text costs ZERO D1 reads.
+import INSIGHT from '../data/insight.json';
 const LOC_BY_PIN = new Map<string, { slug: string; name: string }[]>();
 for (const l of LOCALITIES) {
   const a = LOC_BY_PIN.get(l.pin) ?? [];
@@ -50,6 +54,68 @@ const nv = (x) => { const s = x === null || x === undefined ? '' : String(x).tri
 // A value that is safe to put in JSON-LD: empty when the field is missing, so a
 // schema property is omitted rather than shipped as the literal "Not available".
 const sv = (x) => { const s = x === null || x === undefined ? '' : String(x).trim(); return (!s || s.toLowerCase() === 'null') ? '' : s; };
+
+/* ===== BLOCK:INSIGHT (phase 8.4, 11 Dec 2026) =====
+   "What the numbers mean" on every state and district page.
+
+   WHY: the card lists say how many districts or tehsils exist, but not what the
+   counts add up to. This block reads src/data/insight.json — built from the same
+   phase-2 chunks that serve /data/ — and turns the counts into sentences: the
+   depth of the hierarchy, where the villages concentrate, and what the postal
+   mix says about the district.
+
+   HONESTY: villages.population is NULL for every row in this dataset, so this
+   block never states a population figure. A district whose village records are
+   not loaded says exactly that, instead of claiming zero villages. */
+const INS = (INSIGHT as any) || { states: {}, districts: {} };
+const sharePct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
+const insHead = '<h2>What the numbers mean</h2>';
+const insWrap = (parts: string[]) => `${insHead}<section class="insight">${parts.map((p) => `<p>${p}</p>`).join('')}</section>`;
+const postalMix = (o: any) => [o.bo ? `${L(o.bo)} branch offices (BO)` : '', o.po ? `${L(o.po)} sub offices (PO)` : '', o.ho ? `${L(o.ho)} head offices (HO)` : ''].filter(Boolean).join(', ');
+
+function stateInsight(slug: string, name: string, dlist: any[], word: string) {
+  const s = INS.states?.[slug];
+  if (!s) return insHead + nrLine(`Directory counts for ${name} are`);
+  const nameOf = new Map((dlist || []).map((d: any) => [d.slug, d.name]));
+  const parts: string[] = [];
+  parts.push(`<strong>${name}</strong> is recorded here as <strong>${L(s.d)} district${s.d === 1 ? '' : 's'}</strong>, <strong>${L(s.t)} ${word}s</strong> and <strong>${L(s.v)} villages</strong>, reached through <strong>${L(s.p)} pincodes</strong>.`);
+  if (s.v > 0 && s.t > 0) parts.push(`That averages <strong>${s.tpd} ${word}s per district</strong> and <strong>${L(s.vpt)} villages per ${word}</strong> — the number of steps a lookup takes to reach one village page.`);
+  if (s.bd && s.bdv > 0) {
+    let t = `Villages are not spread evenly: <strong>${nameOf.get(s.bd) || s.bd}</strong> holds the most in the state (${L(s.bdv)} villages, ${s.bdp}% of the total)`;
+    if (s.empty > 0) t += `, while ${s.empty} district${s.empty === 1 ? ' has' : 's have'} no village records loaded yet`;
+    parts.push(`${t}.`);
+  }
+  if (s.mtd && s.mtdn > 0) parts.push(`<strong>${nameOf.get(s.mtd) || s.mtd}</strong> is the most finely divided, with ${L(s.mtdn)} ${word}s, against an average of ${s.tpd} per district.`);
+  if (s.p > 0) parts.push(`The ${L(s.p)} pincodes split into ${postalMix(s)}. A branch office normally serves a group of villages, while a sub office or head office sits in a town — so the branch-office share is the clearest signal of how rural this state's postal network is.`);
+  if (s.v > 0) parts.push(s.vp >= 100 ? 'Every village in the directory carries a pincode, so a village search and a pincode search land on the same record.' : `${s.vp}% of the villages carry a pincode; the rest are recorded without one, so a pincode lookup will not reach every village here.`);
+  if (s.v === 0) parts.push(`Village-level records are not loaded for ${name} yet, so the district and ${word} counts above are the whole of what this directory holds for the state.`);
+  return insWrap(parts);
+}
+
+function districtInsight(stateSlug: string, distSlug: string, distName: string, sds: any[], word: string) {
+  const d = INS.districts?.[`${stateSlug}--${distSlug}`];
+  if (!d) return insHead + nrLine(`Directory counts for ${distName} district are`);
+  const nameOf = new Map((sds || []).map((x: any) => [x.slug, x.name]));
+  const parts: string[] = [];
+  if (d.v > 0) {
+    parts.push(`<strong>${distName}</strong> is split into <strong>${L(d.t)} ${word}${d.t === 1 ? '' : 's'}</strong> holding <strong>${L(d.v)} villages</strong> — about <strong>${L(d.vpt)} villages per ${word}</strong>.`);
+    if (d.bt && d.btv > 0) {
+      let t = `<strong>${nameOf.get(d.bt) || d.bt}</strong> carries the most villages (${L(d.btv)}, ${sharePct(d.btv, d.v)}% of the district)`;
+      if (d.st && d.stv > 0 && d.st !== d.bt) t += `, and <strong>${nameOf.get(d.st) || d.st}</strong> the fewest (${L(d.stv)})`;
+      parts.push(`${t}.`);
+    }
+  } else {
+    parts.push(`No village-level records are loaded for <strong>${distName}</strong> yet, so the village counts on this page read as absent rather than zero.`);
+    if (d.t === 0) parts.push(`No ${word}s are recorded for this district either; what follows is its postal data.`);
+  }
+  if (d.p > 0) {
+    let t = `<strong>${L(d.p)} pincodes</strong> serve the district — ${postalMix(d)}.`;
+    if (d.v > 0) t += ` At roughly one pincode for every ${L(Math.max(1, Math.round(d.v / d.p)))} villages, most villages share a pincode with their neighbours rather than holding one of their own.`;
+    parts.push(t);
+  }
+  if (d.v > 0) parts.push(d.vp >= 100 ? 'Every village here is recorded with a pincode, so the village list and the pincode list describe the same set of places.' : `${d.vp}% of the villages here carry a pincode; the rest are recorded without one.`);
+  return insWrap(parts);
+}
 /* ===== BLOCK:404-REAL =====
    Returns a genuine HTTP 404 (not a 302 redirect). Fixes the GSC crawl-stats
    "Moved temporarily (302)" waste: missing hierarchy paths now answer with a
@@ -254,7 +320,11 @@ if (!dist) {
     [`How many districts are there in ${state.name}?`, `Our directory lists ${d.length} districts in ${state.name}. Select any district below to browse its tehsils, villages and pincodes.`],
     [`How do I find a pincode in ${state.name}?`, `Open the district you need from the list below, then drill down to the tehsil and village level. Each page shows the exact pincode, post office and LGD details.`],
   ];
-  extraSections = `<h2>Districts of ${state.name}</h2><div class="cards">${d.map(x => `<div class="card"><a href="${districtUrl(state.slug, x.slug)}">${x.name}</a><p class="d">${data.sdCounts[x.id] ? `${data.sdCounts[x.id]} tehsils · villages & pincodes` : 'Tehsils, villages & pincodes'}</p></div>`).join('')}</div>`;
+  const stIns = INS.states?.[state.slug];
+  if (stIns) faq.push([`How many villages and pincodes are there in ${state.name}?`, `Our directory holds ${L(stIns.v)} villages across ${L(stIns.t)} ${subWordLocal(state.slug) === 'taluk' ? 'taluks' : 'tehsils'} in ${L(stIns.d)} districts, reached through ${L(stIns.p)} pincodes.`]);
+  const stWord = subWordLocal(state.slug) === 'taluk' ? 'taluk' : 'tehsil';
+  extraSections = stateInsight(state.slug, state.name, d, stWord)
+    + `<h2>Districts of ${state.name}</h2><div class="cards">${d.map(x => `<div class="card"><a href="${districtUrl(state.slug, x.slug)}">${x.name}</a><p class="d">${data.sdCounts[x.id] ? `${data.sdCounts[x.id]} tehsils · villages & pincodes` : 'Tehsils, villages & pincodes'}</p></div>`).join('')}</div>`;
 } else if (!sd && !vil && !pin) {
   // ---------- DISTRICT ----------
   const st = data.stats, top = data.top || [], sds = data.subDistricts;
@@ -274,7 +344,9 @@ if (!dist) {
     [`How many tehsils are in ${dist.name}?`, `${dist.name} district in ${state.name} has ${sds.length} tehsil${sds.length === 1 ? '' : 's'} listed in our directory.`],
     [`How many villages are in ${dist.name} district?`, st?.village_count ? `${dist.name} district covers ${L(st.village_count)} villages${st.total_population ? ` with a combined population of about ${L(st.total_population)}` : ''}.` : `Pick a tehsil below to see every village with its pincode and population.`],
   ];
-  extraSections = `<h2>Tehsils of ${dist.name}</h2><div class="cards">${sds.map(x => `<div class="card"><a href="${subUrl(state.slug, dist.slug, x.slug)}">${x.name}</a><p class="d">Tehsil / Taluk — villages & pincodes</p></div>`).join('')}</div>`
+  const dWord = subWordLocal(state.slug) === 'taluk' ? 'taluk' : 'tehsil';
+  extraSections = districtInsight(state.slug, dist.slug, dist.name, sds, dWord)
+    + `<h2>Tehsils of ${dist.name}</h2><div class="cards">${sds.map(x => `<div class="card"><a href="${subUrl(state.slug, dist.slug, x.slug)}">${x.name}</a><p class="d">Tehsil / Taluk — villages & pincodes</p></div>`).join('')}</div>`
     + `<h2>Largest villages in ${dist.name}</h2>` + (top.length ? `<div class="cards">${top.map(v => `<div class="card"><a href="${villageUrl(state.slug, dist.slug, v.sub_district_slug || '', v.slug, v.pincode)}">${v.name}</a><p class="d">📮 ${v.pincode}${v.population ? ` · 👥 ${L(v.population)}` : ''}</p></div>`).join('')}</div>` : nrLine(`Village names for ${dist.name} district are`));
 } else if (sd && !vil && !pin) {
   // ---------- TEHSIL / TALUK ----------

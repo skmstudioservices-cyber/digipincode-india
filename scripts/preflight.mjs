@@ -150,6 +150,26 @@ const stampChecks = [
 ];
 for (const [id, ok, detail] of stampChecks) check(id, ok, detail);
 
+// ---------------------------------------------------------------- insight text (8.4)
+// State and district pages must say what the counts add up to, from the bundled
+// build-time insight module — never from a per-request query, and never from a
+// hand-typed number. These checks fail the build if the data file, the import,
+// either builder, the heading or the empty state disappears in a refactor.
+const insightChecks = [
+  ['insight:data-file', has('src/data/insight.json'), 'src/data/insight.json (build-time counts)'],
+  ['insight:builder-script', has('scripts/build-insight.mjs'), 'scripts/build-insight.mjs (regenerates the file)'],
+  ['insight:import', route.includes("from '../data/insight.json'"), 'insight.json imported by the hierarchy route'],
+  ['insight:state-builder', route.includes('function stateInsight'), 'stateInsight() builder'],
+  ['insight:district-builder', route.includes('function districtInsight'), 'districtInsight() builder'],
+  ['insight:heading', route.includes("const insHead = '<h2>What the numbers mean</h2>'"), 'insight heading constant rendered on the page'],
+  ['insight:state-rendered', route.includes('stateInsight(state.slug'), 'state page renders the insight block'],
+  ['insight:district-rendered', route.includes('districtInsight(state.slug'), 'district page renders the insight block'],
+  ['insight:empty-state', route.includes('Directory counts for ${name} are'), 'insight keeps its place when counts are missing'],
+  ['insight:no-population-claim', (() => { const a = route.indexOf('function stateInsight'); const b = route.indexOf('function districtInsight'); const c = route.indexOf('/* ===== BLOCK:404-REAL'); const body = a < 0 || b < 0 || c < 0 ? 'population' : route.slice(a, b) + route.slice(b, c); return !/population/i.test(body); })(), 'insight builders never claim a population (population is null in this dataset)'],
+  ['insight:style', base.includes('.insight {'), 'insight style in the layout'],
+];
+for (const [id, ok, detail] of insightChecks) check(id, ok, detail);
+
 // Ad tags: this site has none yet (Monetag activates after 50 clicks). If any ad
 // marker is present it must stay, so a removal fails the build instead of
 // silently costing revenue. Absence is reported, not failed.
@@ -180,6 +200,7 @@ if (has(WF)) {
     'Post-deploy pincode-page content check',
     'Post-deploy not-recorded check',
     'Post-deploy last-updated check',
+    'Post-deploy insight check',
     'Post-deploy PWA check',
     'Post-deploy Open Graph + Twitter card check',
     'Post-deploy CDN cache-rule check',

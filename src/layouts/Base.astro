@@ -422,6 +422,13 @@ const COLLECTING = 'Coming soon — we are collecting this from government recor
      says so. Muted, never red — an absent record is not an error. */
   .not-recorded { background: #f8fafc; border: 1px dashed var(--line); border-radius: 10px; padding: .6rem .9rem; font-size: .88rem; color: var(--muted); margin: .6rem 0; }
   .not-recorded strong { color: var(--navy); }
+  /* Phase 8.4 (11 Dec 2026): "What the numbers mean" — the insight paragraphs.
+     A quiet panel, left rule, no colour noise: it is context, not an alert. */
+  .insight { background: #f8fafc; border-left: 3px solid var(--blue); border-radius: 0 10px 10px 0; padding: .9rem 1.1rem; margin: 1rem 0 1.6rem; }
+  .insight p { margin: .5rem 0; font-size: .95rem; line-height: 1.65; color: #334155; }
+  .insight p:first-child { margin-top: 0; }
+  .insight p:last-child { margin-bottom: 0; }
+  .insight strong { color: var(--navy); }
   ul.plain { padding-left: 1.2rem; } ul.plain li { margin: .3rem 0; }
 
   .save-btn { position: fixed; bottom: 16px; left: 16px; z-index: 9998; border: none; border-radius: 8px; padding: 10px 14px; font-size: 14px; font-weight: 600; cursor: pointer; color: #fff; background: var(--blue); box-shadow: 0 2px 8px rgba(0,0,0,.25); font-family: system-ui, sans-serif; }

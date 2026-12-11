@@ -16,7 +16,7 @@ import { cf, ctxFor } from './lib/cf';
 // HTML cache -> every URL became a cold render -> a D1 read storm on each release
 // (3 deploys on 29 Oct = 3 full recrawls). Bump this constant by hand when the
 // page template changes and you need a global purge.
-const CACHE_VERSION = 'v14' // bumped 11 Dec 2026 (phase 8.3): every data section now renders a "Last updated" date taken from the real D1 import log, so cached HTML from v13 must be re-rendered. Purge plan: the bump IS the purge — the edge key moves to /v14/<path>, every v13 entry simply expires (PAGE_TTL, 7 days) and is never read again; the cost is one cold render pass over the URLs that get requested. No new per-page D1 statement: the stamp is one memoised aggregate row per isolate, and a pincode page reuses the row it already read.
+const CACHE_VERSION = 'v15' // bumped 11 Dec 2026 (phase 8.4): state and district pages now render a "What the numbers mean" insight block from the bundled src/data/insight.json, so cached HTML from v14 must be re-rendered. Purge plan: the bump IS the purge — the edge key moves to /v15/<path>, every v14 entry simply expires (PAGE_TTL, 7 days) and is never read again; the cost is one cold render pass over the URLs that get requested. No new D1 statement at all: the insight numbers come from a build-time module, so this change can only lower per-page reads, never raise them.
 // v10 -> v11 because the /digipin/ head fix (canonical + og:url onto the serving host) landed AFTER v10 had
 // already cached that page, so the gate kept reading v10 HTML. Lesson logged: make every page edit of a phase
 // BEFORE the single cache bump, never between two bumps.

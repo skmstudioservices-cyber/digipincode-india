@@ -316,6 +316,59 @@ jobs:
           echo "OK: every checked section carries a real last-updated date"
 
 
+      # 11 Dec 2026 (phase 8.4): state and district pages must say what the counts
+      # add up to, from the bundled build-time insight module (zero D1 reads).
+      # Content-level, not status-level: the heading, the panel, at least two real
+      # sentences, no "undefined"/"NaN" shells, and — the check that matters —
+      # the village count in the insight text must equal the village count the same
+      # page reads from D1. Those two come from different sources (phase-2 JSON
+      # chunks vs the live database), so a mismatch means one of them is stale.
+      - name: Post-deploy insight check (what the numbers mean)
+        run: |
+          set -uo pipefail
+          U="https://digipincode.india-in.workers.dev"
+          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          TS=$(date +%s)
+          fail=0
+          for P in "/india-IN-state-maharashtra" "/india-IN-state-maharashtra-district-pune" "/india-IN-state-delhi" "/india-IN-state-maharashtra-district-mumbai"; do
+            c=$(curl -sL -o /tmp/ins.html -w '%{http_code}' --max-time 40 -A "$GB" "$U${P}?cb=$TS")
+            h=$(grep -c 'What the numbers mean' /tmp/ins.html || true)
+            s=$(grep -o 'class="insight"' /tmp/ins.html | wc -l | tr -d ' ')
+            # Flatten newlines first: the panel can be wrapped across lines by the
+            # layout, and a line-based grep would then see zero paragraphs.
+            tr -d '\n' < /tmp/ins.html | grep -o '<section class="insight">.*</section>' | head -1 > /tmp/ins.section || true
+            paras=$(grep -o '<p>' /tmp/ins.section | wc -l | tr -d ' ')
+            gs=$(grep -c 'name="google-site-verification"' /tmp/ins.html || true)
+            bc=$(grep -c '/api/collect' /tmp/ins.html || true)
+            bad=$(grep -oE 'undefined|NaN|\[object Object\]|0 districts' /tmp/ins.section | wc -l | tr -d ' ')
+            echo "${P} status=$c bytes=$(wc -c < /tmp/ins.html) heading=$h panel=$s paragraphs=$paras verification-meta=$gs beacon=$bc junk=$bad"
+            [ "$c" = "200" ] || { echo "FAIL: ${P} returned $c"; fail=1; }
+            [ "$h" -ge 1 ] || { echo "FAIL: ${P} has no 'What the numbers mean' heading"; fail=1; }
+            [ "$s" -ge 1 ] || { echo "FAIL: ${P} has no insight panel"; fail=1; }
+            [ "$paras" -ge 2 ] || { echo "FAIL: ${P} insight panel has fewer than 2 sentences"; fail=1; }
+            [ "$bad" -eq 0 ] || { echo "FAIL: ${P} insight text contains a template shell (undefined/NaN/object/0 districts)"; fail=1; }
+            [ "$gs" -ge 1 ] || { echo "FAIL: ${P} lost the GSC verification meta"; fail=1; }
+            [ "$bc" -ge 1 ] || { echo "FAIL: ${P} lost the analytics beacon"; fail=1; }
+            # Cross-source agreement (district pages only): the first "N villages"
+            # on the page is the hero/chip count read from D1; the insight panel's
+            # "holding N villages" comes from the build-time chunks. Different
+            # sources, so a mismatch means one of them is stale.
+            case "$P" in
+              *district-*)
+                hero=$(grep -oE '[0-9,]+ villages' /tmp/ins.html | head -1 | sed 's/ villages//')
+                ins=$(grep -oE 'holding <strong>[0-9,]+ villages' /tmp/ins.html | head -1 | grep -oE '[0-9,]+' | head -1)
+                if [ -n "${hero:-}" ] && [ -n "${ins:-}" ]; then
+                  echo "  village count: hero=$hero insight=$ins"
+                  [ "$hero" = "$ins" ] || { echo "FAIL: ${P} hero village count ($hero) and insight village count ($ins) disagree"; fail=1; }
+                else
+                  echo "  village count: not stated on this page (village records not loaded) — cross-check skipped"
+                fi
+                ;;
+            esac
+          done
+          [ "$fail" = "0" ] || { echo "FAIL: insight check failed"; exit 1; }
+          echo "OK: every checked state and district page explains its numbers, and hero/insight counts agree"
+
       # 11 Dec 2026 (phase 6.4 PWA): manifest, service worker and offline fallback
       # are now part of the shipped site, so they are asserted on every deploy the
       # same way the tokens, beacon and analytics tags are. Counts and field names
