@@ -317,7 +317,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // cache and forces a cold render of every URL (the 30 Oct read-storm trap). This map
   // moves only the two poisoned keys; bump a value here when a single page's cached
   // copy must be replaced. Entries expire on PAGE_TTL like everything else.
-  const PAGE_KEY_VERSION: Record<string, string> = { '/': 'h1', '/states': 'h1' };
+  const PAGE_KEY_VERSION: Record<string, string> = {
+    '/': 'h1',
+    // Phase 10.5 (12 Dec 2026): /states/ gained its first page-level JSON-LD
+    // (CollectionPage + BreadcrumbList + the 37-state ItemList) and /digipin/ gained
+    // the WebSite/Organization nodes plus canonical-host URLs. Both pages are cached,
+    // so without a per-path key change the edge would serve the schema-less copy for
+    // up to PAGE_TTL. Deliberately NOT a CACHE_VERSION bump: that is frozen and it
+    // discards the whole warm cache — the exact D1 read storm the map exists to avoid.
+    '/states': 'h2', '/states/': 'h2',
+    '/digipin': 'h1', '/digipin/': 'h1',
+  };
   const cacheKey = () => new Request(`${url.origin}/${CV}${PAGE_KEY_VERSION[url.pathname] ? '-' + PAGE_KEY_VERSION[url.pathname] : ''}${url.pathname}`, { method: 'GET' });
 
 

@@ -201,7 +201,11 @@ const COLLECTING = 'Coming soon — we are collecting this from government recor
   <link rel="canonical" href={new URL(Astro.url.pathname, 'https://digipincode.india-in.workers.dev').href} />
   <link rel="sitemap" href="/sitemap.xml" />
   <script type="application/ld+json" set:html={JSON.stringify(orgLd)} />
-  <script type="application/ld+json" set:html={JSON.stringify({ "@context": "https://schema.org", "@type": "WebSite", "name": "Digipincode", "url": "https://digipincode.india-in.workers.dev/" })} />
+  {/* Phase 10.5 (12 Dec 2026): the bare WebSite block that used to sit here was a
+      SECOND WebSite entity for the same site — orgLd above already declares one,
+      with an @id, alternateName, inLanguage and the SearchAction. Two entities
+      describing one site let Google pick either, so the gate reported it on every
+      page. Removed, not merged: orgLd carries every field the duplicate had. */}
   <script is:inline src="https://analytics.ahrefs.com/analytics.js" data-key="gOliiXpzU4P4bK1z+5QfgA" async></script>
   <script>
     import { initFeedbackButtons } from '../components/FeedbackWidget';
