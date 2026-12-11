@@ -1,1 +1,1 @@
-post-deploy gate run 2
+post-deploy gate run 3 — both methods
