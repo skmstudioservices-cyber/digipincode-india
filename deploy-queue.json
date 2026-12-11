@@ -1,1 +1,1 @@
-{"note": "phase 6.3: node pinned to 22.23.4 (engines + .nvmrc + prebuild guard); rebuild to prove the pinned toolchain builds", "repos": ["digipincode-india"], "requested_at": "2026-12-11T00:37:00Z"}
+{"note": "phase 6.4: PWA manifest + service worker + offline fallback (commit 75dc349); deploy and run the new post-deploy PWA gate", "repos": ["digipincode-india"], "requested_at": "2026-12-11T01:39:00Z"}
