@@ -330,6 +330,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
       h.set('Content-Type', 'text/html; charset=utf-8');
       h.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=86400, stale-if-error=86400');
       h.set('X-Digipincode-Fallback', reason);
+      h.set('X-DPC-Cache', 'SAVED'); // phase 6.6 — proves the ladder served a saved copy
       return new Response(withBanner(await hit.text()), { status: 200, headers: h });
     } catch { return null; }
   };
@@ -420,6 +421,10 @@ h1{font-size:1.6rem}a{color:#2563eb}</style></head><body>
         // purge is the D1 read storm this whole migration exists to avoid).
         const hh = new Headers(hit.headers);
         hh.set('Cache-Control', `public, max-age=3600, s-maxage=${PAGE_TTL}, stale-while-revalidate=86400, stale-if-error=86400`);
+        // Phase 6.6 (11 Dec 2026): one observable header, so the post-deploy gate
+        // and the health run can PROVE a second request never touched D1. Set on
+        // every return path, never trusted from the stored copy.
+        hh.set('X-DPC-Cache', 'HIT');
         return new Response(hit.body, { status: hit.status, headers: hh });
       }
     } catch {}
@@ -466,6 +471,7 @@ h1{font-size:1.6rem}a{color:#2563eb}</style></head><body>
     // stale-while-revalidate keeps serving instantly while a fresh copy builds;
     // stale-if-error keeps the page up if the origin starts failing.
     headers.set('Cache-Control', `public, max-age=3600, s-maxage=${PAGE_TTL}, stale-while-revalidate=86400, stale-if-error=86400`);
+    headers.set('X-DPC-Cache', 'MISS'); // phase 6.6 — this render paid for the D1 reads
     const fresh = new Response(html, { status: res.status, headers });
     try {
       const ctx = ctxFor(context.locals);

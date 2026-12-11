@@ -282,3 +282,77 @@ jobs:
             [ "$ti" -ge 1 ] || { echo "FAIL: $P has no twitter:image"; exit 1; }
           done
           echo "OK: Open Graph + Twitter card live on /, /states, a state route, /digipin/ and /status/ with a real 1200x630 PNG"
+
+      # 11 Dec 2026 (phase 6.6 CDN cache rules). Two halves, both asserted on
+      # every deploy:
+      #   1. static assets — Workers answers every file with
+      #      `public, max-age=0, must-revalidate` unless public/_headers says
+      #      otherwise, so the fingerprinted /_astro output, the icons and the
+      #      JSON chunks are checked for their real cache-control here;
+      #   2. HTML — the middleware edge cache must answer with the s-maxage
+      #      contract AND prove a second request was a HIT (x-dpc-cache), which
+      #      is the only evidence the page was served without a fresh D1 render.
+      # Header values and counts only — never a body value, never a key.
+      - name: Post-deploy CDN cache-rule check (assets + HTML)
+        run: |
+          set -uo pipefail
+          U="https://digipincode.india-in.workers.dev"
+          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          TS=$(date +%s)
+          hdr() { curl -s -o /dev/null -D - --max-time 30 -A "$GB" "$1" | tr -d '\r'; }
+          cc()  { hdr "$1" | grep -i '^cache-control:' | head -1 | cut -d' ' -f2- ; }
+
+          hc=$(curl -s -o /tmp/cc.html -w '%{http_code}' --max-time 40 -A "$GB" "$U/?cb=$TS")
+          echo "homepage=$hc bytes=$(wc -c < /tmp/cc.html)"
+          [ "$hc" = "200" ] || { echo "FAIL: homepage returned $hc"; exit 1; }
+
+          # --- 1. static assets ------------------------------------------------
+          css=$(grep -o '/_astro/[A-Za-z0-9._-]*\.css' /tmp/cc.html | head -1)
+          [ -n "$css" ] || { echo "FAIL: homepage references no /_astro stylesheet"; exit 1; }
+          acc=$(cc "$U$css")
+          echo "hashed-asset=$css cache-control=[$acc]"
+          echo "$acc" | grep -q 'max-age=31536000' || { echo "FAIL: hashed asset is not cached for a year"; exit 1; }
+          echo "$acc" | grep -q 'immutable'        || { echo "FAIL: hashed asset is not immutable"; exit 1; }
+
+          swcc=$(cc "$U/sw.js")
+          echo "sw.js cache-control=[$swcc]"
+          echo "$swcc" | grep -qi 'no-cache' || { echo "FAIL: /sw.js must revalidate (no-cache) or a new service worker can stay unseen"; exit 1; }
+
+          mfcc=$(cc "$U/manifest.webmanifest")
+          echo "manifest cache-control=[$mfcc]"
+          echo "$mfcc" | grep -q 'max-age=3600' || { echo "FAIL: /manifest.webmanifest is not on the 1h rule"; exit 1; }
+
+          ogcc=$(cc "$U/og-image.png")
+          echo "og-image cache-control=[$ogcc]"
+          echo "$ogcc" | grep -q 'max-age=604800' || { echo "FAIL: /og-image.png is not on the 7d rule"; exit 1; }
+
+          iccc=$(cc "$U/icon-192.png")
+          echo "icon-192 cache-control=[$iccc]"
+          echo "$iccc" | grep -q 'max-age=604800' || { echo "FAIL: /icon-192.png is not on the 7d rule"; exit 1; }
+
+          dcc=$(cc "$U/data/pincode/delhi.json")
+          echo "data-chunk cache-control=[$dcc]"
+          echo "$dcc" | grep -q 'max-age=3600' || { echo "FAIL: /data/* JSON chunk is not on the 1h rule"; exit 1; }
+
+          rb=$(curl -s -o /tmp/rb.txt -w '%{http_code}' --max-time 30 -A "$GB" "$U/robots.txt")
+          rbc=$(grep -ci 'gptbot' /tmp/rb.txt || true)
+          echo "robots.txt=$rb bytes=$(wc -c < /tmp/rb.txt) gptbot-rules=$rbc"
+          [ "$rb" = "200" ] || { echo "FAIL: /robots.txt returned $rb"; exit 1; }
+          [ "$rbc" -ge 1 ] || { echo "FAIL: robots.txt lost its AI-crawler rules"; exit 1; }
+
+          # --- 2. HTML edge cache ----------------------------------------------
+          for P in / /states; do
+            st=$(curl -s -o /dev/null -w '%{http_code}' --max-time 40 -A "$GB" "$U${P}?cb=$TS-a")
+            hcc=$(hdr "$U${P}?cb=$TS-a" | grep -i '^cache-control:' | head -1 | cut -d' ' -f2-)
+            # The store happens in waitUntil, so give the edge a moment and allow
+            # exactly one retry before calling the cache broken.
+            sleep 2
+            hit=$(hdr "$U${P}?cb=$TS-b" | grep -i '^x-dpc-cache:' | head -1 | cut -d' ' -f2- | tr -d '[:space:]')
+            if [ "$hit" != "HIT" ]; then sleep 3; hit=$(hdr "$U${P}?cb=$TS-c" | grep -i '^x-dpc-cache:' | head -1 | cut -d' ' -f2- | tr -d '[:space:]'); fi
+            echo "route=$P status=$st cache-control=[$hcc] second-request-cache=[$hit]"
+            [ "$st" = "200" ] || { echo "FAIL: $P returned $st"; exit 1; }
+            echo "$hcc" | grep -q 's-maxage=604800'          || { echo "FAIL: $P lost the 7-day edge TTL"; exit 1; }
+            echo "$hcc" | grep -q 'stale-while-revalidate=86400' || { echo "FAIL: $P lost stale-while-revalidate"; exit 1; }
+            [ "$hit" = "HIT" ] || { echo "FAIL: $P was re-rendered on the second request (x-dpc-cache=$hit) — the edge cache is not working"; exit 1; }
+          done
+          echo "OK: assets carry the _headers rules and HTML is served from the edge cache (HIT on the second request)"
