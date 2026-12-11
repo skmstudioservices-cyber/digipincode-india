@@ -169,3 +169,16 @@ jobs:
           [ "$ahf" -ge 1 ] || { echo "FAIL: Ahrefs analytics tag missing from the rendered page"; exit 1; }
           [ "$pn" -ge 1 ] || { echo "FAIL: no content marker (pincode) in the rendered page"; exit 1; }
           echo "OK: rendered page carries verification meta, beacon, GA4, Ahrefs tag and real content"
+          # 11 Dec 2026 (phase 6.3): only the homepage was read after a deploy, so a
+          # broken /states or state page could still ship green. Read two deep routes
+          # as the same allowlisted crawler. Counts only, never a value.
+          for P in /states /india-IN-state-delhi/; do
+            pc=$(curl -s -o /tmp/p.html -w '%{http_code}' --max-time 40 -A "$GB" "https://digipincode.india-in.workers.dev${P}?cb=$(date +%s)")
+            pb=$(wc -c < /tmp/p.html)
+            pcan=$(grep -c 'rel="canonical"' /tmp/p.html || true)
+            pm=$(grep -ci 'pincode' /tmp/p.html || true)
+            echo "route=$P status=$pc bytes=$pb canonical=$pcan pincode-mentions=$pm"
+            [ "$pc" = "200" ] || { echo "FAIL: $P returned $pc"; exit 1; }
+            [ "$pm" -ge 1 ] || { echo "FAIL: $P has no content marker"; exit 1; }
+          done
+          echo "OK: deep routes render with content"
