@@ -1,1 +1,1 @@
-phase 10.5 gate re-run — discovery mode (12 Dec 2026 00:30 IST)
+phase 10.5 gate — post-deploy verify (12 Dec 2026 00:45 IST)
