@@ -1,2 +1,3 @@
 phase 9.2 gate — push this file to re-run the reveal-on-scroll + CLS measurement (11 Dec 2026)
 phase 9.2 gate — re-run after the v20 cache bump (11 Dec 2026, 17:32 IST)
+phase 9.2 gate — re-run with the raw-response no-JS check (11 Dec 2026, 17:36 IST)

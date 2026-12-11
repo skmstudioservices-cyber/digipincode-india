@@ -229,18 +229,22 @@ jobs:
             }
           }
 
-          // 6. no-JS safety: the server must never ship a hiding class.
+          // 6. no-JS safety: the SERVER response must never ship a hiding class.
+          // NOTE (11 Dec 2026, first run of this gate): the first version of this
+          // check read page.content() after DOMContentLoaded, which is the DOM
+          // AFTER our script has tagged 39 blocks — it failed on its own success.
+          // It now reads the raw HTTP body with fetch(), which is what a browser
+          // with JS off would receive.
           {
-            const p = await b.newPage({ viewport: { width: 768, height: 1024 }, userAgent: UA });
             for (const path of PAGES) {
-              const r = await p.goto(BASE + path + '?cb=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 60000 });
-              const html = await p.content();
-              const bad1 = (html.match(/class="[^"]*\breveal\b/g) || []).length;
-              const bad2 = html.includes('class="reveal-ready"') || html.includes('<html class="reveal-ready');
-              if (bad1 > 0 || bad2) bad(path + ' server HTML ships a hiding class (reveal=' + bad1 + ')');
-              else ok(path + ' server HTML ships no hiding class — readable with JS off');
+              const res = await fetch(BASE + path + '?cb=' + Date.now(), { headers: { 'user-agent': UA } });
+              const html = await res.text();
+              const stripped = html.replace(/reveal-ready/g, '');   // the script text itself is expected
+              const bad1 = (stripped.match(/class="[^"]*\breveal\b[^"]*"/g) || []).length;
+              const bad2 = /<html[^>]*class="[^"]*reveal-ready/.test(html);
+              if (bad1 > 0 || bad2) bad(path + ' server response ships a hiding class (reveal=' + bad1 + ')');
+              else ok(path + ' server response ships no hiding class — readable with JS off');
             }
-            await p.close();
           }
 
           await b.close();
