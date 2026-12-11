@@ -328,16 +328,22 @@ jobs:
           B="https://digipincode.india-in.workers.dev"
           UA="Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
           fail=0
-          can=$(curl -s -m 30 -A "$UA" "$B/status/" | grep -c 'rel="canonical" href="https://digipincode.india-in.workers.dev/status/"')
+          can=$(curl -s -m 30 -A "$UA" "$B/status/" | grep -c 'rel="canonical" href="https://digipincode.india-in.workers.dev/status/"' || true)
+          can=${can:-0}
           echo "curl  /status/ canonical-literal  = $can (want 1)"
           [ "$can" = "1" ] || fail=1
-          gsv=$(curl -s -m 30 -A "$UA" "$B/" | grep -c 'name="google-site-verification"')
+          gsv=$(curl -s -m 30 -A "$UA" "$B/" | grep -c 'name="google-site-verification"' || true)
+          gsv=${gsv:-0}
           echo "curl  /        verification tags  = $gsv (want >=1)"
           [ "$gsv" -ge 1 ] || fail=1
-          xrt=$(curl -s -m 30 -A "$UA" -D - -o /dev/null "$B/search" | grep -ci '^x-robots-tag:.*noindex')
+          xrt=$(curl -s -m 30 -A "$UA" -D - -o /dev/null "$B/search" | grep -ci '^x-robots-tag:.*noindex' || true)
+          xrt=${xrt:-0}
           echo "curl  /search  x-robots-tag noindex = $xrt (want >=1)"
           [ "$xrt" -ge 1 ] || fail=1
-          loc=$(curl -s -m 30 -A "$UA" -D - -o /dev/null "$B/status/" | grep -ci '^x-robots-tag:.*noindex')
+          # grep exits 1 when it finds nothing, and this step runs under bash -e: the
+          # `|| true` keeps a correct zero from killing the step (run 48806516366 died here).
+          loc=$(curl -s -m 30 -A "$UA" -D - -o /dev/null "$B/status/" | grep -ci '^x-robots-tag:.*noindex' || true)
+          loc=${loc:-0}
           echo "curl  /status/ x-robots-tag noindex = $loc (want 0)"
           [ "$loc" = "0" ] || fail=1
           if [ "$fail" = "0" ]; then
