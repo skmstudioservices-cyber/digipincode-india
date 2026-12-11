@@ -16,7 +16,7 @@ import { cf, ctxFor } from './lib/cf';
 // HTML cache -> every URL became a cold render -> a D1 read storm on each release
 // (3 deploys on 29 Oct = 3 full recrawls). Bump this constant by hand when the
 // page template changes and you need a global purge.
-const CACHE_VERSION = 'v24' // bumped 11 Dec 2026 (phase 10.1, test matrix: canonical on /status/): the
+const CACHE_VERSION = 'v25' // bumped 11 Dec 2026 (phase 10.3, test matrix: every canonical page has an inbound link): the district template gained a "Pincodes in {district}" block that links every post office pincode in the district (11,747 office-only pincode pages had no inbound link without it), and the homepage//states state list gained a static fallback. Both land inside the page HTML, so a v24 district entry would serve the linkless version for up to 7 days. Purge plan: the bump IS the purge — the edge key moves to /v25/<path>; entries still expire on PAGE_TTL. Cost: one cold render pass over whatever gets requested. Measured before bumping: pincode-india-db read 3.0M rows today (60% of the 5M/day cap, nearly all of it from today's own phase gates) with traffic at 0 clicks/27 days, so the pass is affordable. No D1 statement added, no schema change, no row dropped. // previous: 'v24' // bumped 11 Dec 2026 (phase 10.1, test matrix: canonical on /status/): the
 // /status/ page is rendered from its own head and had no canonical, so it now declares one;
 // that HTML is cached under the v23 key and would keep serving the headless version for up to
 // PAGE_TTL (7 days). Purge plan: the bump IS the purge — the edge key moves to /v24/<path>,
