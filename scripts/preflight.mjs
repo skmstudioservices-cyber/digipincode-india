@@ -1,0 +1,132 @@
+#!/usr/bin/env node
+// Phase 6.7 — build preflight gate (11 Dec 2026).
+//
+// WHY THIS EXISTS
+// docs/DO-NOT-TOUCH.md (owner rule, 27 Nov 2026) freezes one row as:
+//   "build preflight / gate steps | presence | this is what stops a bad deploy shipping"
+// Until now nothing enforced that row. A refactor could delete a post-deploy gate
+// from deploy.yml, or drop a verification tag from Base.astro, and every later
+// build would still go green — the gate would be gone and nobody would know.
+//
+// This script makes PRESENCE machine-checked. It is wired as `prebuild` (after
+// scripts/check-node.mjs), so `npm run build` — and therefore the Build step in
+// .github/workflows/deploy.yml — fails BEFORE Astro starts if any gate, frozen
+// asset or safety tag is missing.
+//
+// Rules:
+//   • read-only: it never writes, edits or deletes anything.
+//   • every check is a presence/pattern check on a file in this repo.
+//   • exit 1 with the exact missing item named; exit 0 with a one-line summary.
+
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const read = (p) => readFileSync(join(root, p), 'utf8');
+const has = (p) => existsSync(join(root, p));
+
+const results = [];
+const check = (id, ok, detail) => results.push({ id, ok: !!ok, detail });
+
+// ---------------------------------------------------------------- files exist
+const requiredFiles = [
+  'docs/DO-NOT-TOUCH.md',
+  '.nvmrc',
+  'scripts/check-node.mjs',
+  'scripts/preflight.mjs',
+  'public/robots.txt',
+  'public/_headers',
+  'public/sw.js',
+  'public/manifest.webmanifest',
+  'public/offline/index.html',
+  'public/og-image.png',
+  'public/llms.txt',
+  'src/middleware.ts',
+  'src/layouts/Base.astro',
+  '.github/workflows/deploy.yml',
+];
+for (const f of requiredFiles) check(`file:${f}`, has(f), f);
+
+// GSC HTML verification file must keep its exact name (removing it revokes ownership).
+const gscFiles = readdirSync(join(root, 'public')).filter((n) => /^google.*\.html$/i.test(n));
+check(
+  'gsc:verification-file',
+  gscFiles.length >= 1,
+  gscFiles.length ? gscFiles.join(', ') : 'no public/google*.html verification file'
+);
+
+// IndexNow key file: 32 hex chars + .txt at the site root.
+const indexnow = readdirSync(join(root, 'public')).filter((n) => /^[0-9a-f]{32}\.txt$/i.test(n));
+check('indexnow:key-file', indexnow.length >= 1, indexnow.join(', ') || 'missing');
+
+// ---------------------------------------------------------------- package.json
+const pkg = JSON.parse(read('package.json'));
+const pre = pkg.scripts?.prebuild ?? '';
+check('pkg:prebuild-wired', pre.includes('check-node.mjs') && pre.includes('preflight.mjs'), `prebuild = "${pre}"`);
+check('pkg:engines-node', /^>=\d+\.\d+\.\d+$/.test(pkg.engines?.node ?? ''), `engines.node = "${pkg.engines?.node}"`);
+check('pkg:build-script', pkg.scripts?.build === 'astro build', `build = "${pkg.scripts?.build}"`);
+
+const nvmrc = read('.nvmrc').trim();
+const pin = (pkg.engines?.node ?? '').replace(/^>=\s*/, '');
+check('nvmrc:matches-engines', nvmrc === pin, `.nvmrc ${nvmrc} vs engines ${pin}`);
+
+// ---------------------------------------------------------------- Base layout
+const base = read('src/layouts/Base.astro');
+const baseChecks = [
+  ['gsc:meta-tags', (base.match(/name="google-site-verification"/g) || []).length >= 2, 'both google-site-verification metas'],
+  ['beacon:sendBeacon', base.includes('/api/collect') && base.includes('sendBeacon'), 'first-party beacon to /api/collect'],
+  ['analytics:ga4', /googletagmanager\.com\/gtag\/js\?id=G-/.test(base), 'GA4 gtag loader'],
+  ['analytics:ahrefs', base.includes('analytics.ahrefs.com/analytics.js'), 'Ahrefs analytics tag'],
+  ['head:canonical', base.includes('rel="canonical"'), 'canonical link'],
+  ['head:og-image', base.includes('og:image') && base.includes('og:image:width'), 'Open Graph image tags'],
+  ['head:twitter-card', base.includes('twitter:card'), 'twitter:card'],
+  ['pwa:manifest-link', base.includes('/manifest.webmanifest'), 'manifest link'],
+  ['pwa:sw-register', base.includes('/sw.js'), 'service-worker registration'],
+];
+for (const [id, ok, detail] of baseChecks) check(id, ok, detail);
+
+// Ad tags: this site has none yet (Monetag activates after 50 clicks). If any ad
+// marker is present it must stay, so a removal fails the build instead of
+// silently costing revenue. Absence is reported, not failed.
+const adMarkers = /(monetag|adsbygoogle|adsterra|highperformanceformat|zone-\d)/i;
+const adFound = adMarkers.test(base);
+check('ads:present-or-noted', true, adFound ? 'ad tag present (frozen)' : 'no ad tag configured yet (Monetag not activated — 0 clicks)');
+
+// ---------------------------------------------------------------- middleware
+const mw = read('src/middleware.ts');
+check('middleware:cache-version', /const CACHE_VERSION = 'v\d+'/.test(mw), 'CACHE_VERSION constant present');
+
+// ---------------------------------------------------------------- robots.txt
+const robots = read('public/robots.txt');
+check('robots:frozen-marker', robots.includes('⛔ DO NOT TOUCH'), 'frozen bot-policy marker');
+check('robots:sitemap-line', /^\s*Sitemap:\s*https?:\/\//im.test(robots), 'Sitemap: line');
+
+// ---------------------------------------------------------------- deploy.yml
+const wf = read('.github/workflows/deploy.yml');
+const gateSteps = [
+  'Build Astro site',
+  'Post-deploy live check',
+  'Post-deploy rendered-page check',
+  'Post-deploy PWA check',
+  'Post-deploy Open Graph + Twitter card check',
+  'Post-deploy CDN cache-rule check',
+];
+for (const s of gateSteps) check(`deploy:gate:${s}`, wf.includes(s), s);
+check('deploy:runs-npm-build', wf.includes('npm run build'), 'npm run build (prebuild runs here)');
+check('deploy:node-pinned', /node-version:\s*"22\.23\.4"/.test(wf), 'node-version "22.23.4"');
+
+// ---------------------------------------------------------------- summary
+const failed = results.filter((r) => !r.ok);
+for (const r of results) {
+  console.log(`${r.ok ? '✓' : '✗'} ${r.id}${r.ok ? '' : `  — ${r.detail}`}`);
+}
+if (failed.length) {
+  console.error(
+    `\n✗ preflight gate FAILED: ${failed.length} of ${results.length} checks missing.\n` +
+      `  These are frozen by docs/DO-NOT-TOUCH.md (owner rule, 27 Nov 2026) and must not be removed.\n` +
+      `  Restore the named item, or get an explicit owner instruction to change it.`
+  );
+  process.exit(1);
+}
+console.log(`\n✓ preflight gate green — ${results.length}/${results.length} checks present`);

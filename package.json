@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
-    "prebuild": "node scripts/check-node.mjs",
+    "prebuild": "node scripts/check-node.mjs && node scripts/preflight.mjs",
     "build": "astro build",
     "preview": "astro preview",
     "deploy": "astro build && wrangler deploy",

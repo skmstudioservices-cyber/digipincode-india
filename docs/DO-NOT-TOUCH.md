@@ -12,7 +12,7 @@ for that exact change in that exact conversation**. Audits, sweeps, crons and
 | any `google-site-verification` meta tag | presence and value | same |
 | analytics beacon payload field names | exact names | the collector reads exact names; a rename drops data silently |
 | `src/middleware.ts` — `CACHE_VERSION` | change only with a purge plan | a bump purges the whole HTML cache and causes a D1 read storm on every URL |
-| build preflight / gate steps | presence | this is what stops a bad deploy shipping |
+| build preflight / gate steps | presence | this is what stops a bad deploy shipping. **Machine-enforced since 11 Dec 2026 (phase 6.7)** by `scripts/preflight.mjs`, wired as `prebuild` — a missing gate step, frozen file or safety tag fails `npm run build` before Astro starts, so it fails the deploy |
 | `public/robots.txt` bot policy | allow-list | the D1 read incident policy (2 Nov 2026) — relax one bot at a time, with a baseline row |
 | ad tags and beacon script in `src/layouts/Base.astro` | presence | revenue and measurement must survive every deploy |
 
