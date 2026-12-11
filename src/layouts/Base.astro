@@ -119,6 +119,15 @@ const COLLECTING = 'Coming soon — we are collecting this from government recor
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <meta name="theme-color" content="#1e40af" />
+  {/* ===== BLOCK:PWA (phase 6.4) ===== manifest + installable app metadata.
+       Additive only: no title, meta description, canonical, verification tag,
+       beacon or ad tag is touched by this block. */}
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Digipincode" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png" />
   <meta name="description" content={description} />
   <meta name="robots" content="index, follow" />
   <meta property="og:type" content="website" />
@@ -140,6 +149,20 @@ const COLLECTING = 'Coming soon — we are collecting this from government recor
   <script>
     import { initFeedbackButtons } from '../components/FeedbackWidget';
     initFeedbackButtons();
+  </script>
+  {/* ===== BLOCK:PWA-REGISTER (phase 6.4) =====
+       Registers /sw.js on the canonical host only, never on /admin, /status or
+       /api routes. Failures are swallowed on purpose: a browser that refuses a
+       service worker (private mode, unsupported) must see the normal site. */}
+  <script is:inline>
+    (function () {
+      if (!('serviceWorker' in navigator)) return;
+      if (!/(^|\.)digipincode\.india-in\.workers\.dev$/.test(location.hostname)) return;
+      if (/^\/(admin|status|api)\b/.test(location.pathname)) return;
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+      });
+    })();
   </script>
   <slot name="head" />
 </head>

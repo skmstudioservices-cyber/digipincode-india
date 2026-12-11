@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>You are offline — Digipincode</title>
+  <meta name="robots" content="noindex, follow" />
+  <meta name="theme-color" content="#1e40af" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <style>
+    :root { --brand: #1e40af; --ink: #12263f; --muted: #5b6b82; --line: #e3e8f0; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 1.5rem; background: #f7f9fc; color: var(--ink);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      line-height: 1.55;
+    }
+    .card {
+      max-width: 32rem; width: 100%; background: #fff; border: 1px solid var(--line);
+      border-radius: 16px; padding: 1.75rem 1.5rem; text-align: center;
+      box-shadow: 0 8px 28px rgba(18, 38, 63, .07);
+    }
+    .mark {
+      width: 64px; height: 64px; margin: 0 auto .9rem; border-radius: 14px; background: var(--brand);
+      color: #fff; font-weight: 800; font-size: 2rem; display: flex; align-items: center; justify-content: center;
+    }
+    h1 { font-size: 1.3rem; margin: 0 0 .5rem; }
+    p { margin: 0 0 .9rem; color: var(--muted); font-size: .96rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; margin-top: 1.2rem; }
+    a, button {
+      font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
+      padding: .6rem 1.1rem; border-radius: 10px; border: 1px solid var(--brand);
+    }
+    a.primary, button.primary { background: var(--brand); color: #fff; }
+    a.ghost { background: #fff; color: var(--brand); }
+    .note { margin-top: 1.1rem; font-size: .82rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="mark" aria-hidden="true">D</div>
+    <h1>You are offline</h1>
+    <p>Digipincode needs a connection to look up a pincode, village or panchayat — the records come from a live directory, so nothing is shown from memory.</p>
+    <p>Your device has lost its internet connection. Reconnect and try again.</p>
+    <div class="actions">
+      <button class="primary" type="button" onclick="location.reload()">Try again</button>
+      <a class="ghost" href="/">Go to the homepage</a>
+    </div>
+    <p class="note">Pages you already opened may still be available from your browser cache.</p>
+  </main>
+</body>
+</html>

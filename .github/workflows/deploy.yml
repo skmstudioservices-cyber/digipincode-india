@@ -182,3 +182,55 @@ jobs:
             [ "$pm" -ge 1 ] || { echo "FAIL: $P has no content marker"; exit 1; }
           done
           echo "OK: deep routes render with content"
+
+      # 11 Dec 2026 (phase 6.4 PWA): manifest, service worker and offline fallback
+      # are now part of the shipped site, so they are asserted on every deploy the
+      # same way the tokens, beacon and analytics tags are. Counts and field names
+      # only — never a value, never a key.
+      - name: Post-deploy PWA check (manifest, service worker, offline fallback)
+        run: |
+          set -uo pipefail
+          U="https://digipincode.india-in.workers.dev"
+          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          TS=$(date +%s)
+
+          m=$(curl -s -o /tmp/manifest.json -w '%{http_code}' --max-time 30 -A "$GB" "$U/manifest.webmanifest?cb=$TS")
+          echo "manifest=$m bytes=$(wc -c < /tmp/manifest.json)"
+          [ "$m" = "200" ] || { echo "FAIL: /manifest.webmanifest returned $m"; exit 1; }
+          node -e '
+            const fs=require("fs");
+            let m; try { m=JSON.parse(fs.readFileSync("/tmp/manifest.json","utf8")); }
+            catch(e){ console.error("FAIL: manifest is not valid JSON"); process.exit(1); }
+            const need=["name","short_name","start_url","scope","display","theme_color","background_color","icons"];
+            const miss=need.filter(k=>!m[k]);
+            if(miss.length){ console.error("FAIL: manifest missing "+miss.join(",")); process.exit(1); }
+            if(m.display!=="standalone"){ console.error("FAIL: display is "+m.display); process.exit(1); }
+            const sizes=m.icons.map(i=>String(i.sizes)).join(" ");
+            if(!/192x192/.test(sizes)||!/512x512/.test(sizes)){ console.error("FAIL: icons lack 192x192/512x512"); process.exit(1); }
+            if(!m.icons.some(i=>String(i.purpose||"").includes("maskable"))){ console.error("FAIL: no maskable icon"); process.exit(1); }
+            console.log("manifest OK: icons="+m.icons.length+" sizes="+sizes+" start="+m.start_url);
+          ' || exit 1
+
+          for P in /sw.js /offline.html /icon-192.png /icon-512.png /icon-maskable-512.png; do
+            c=$(curl -s -o /tmp/pwa.bin -w '%{http_code}' --max-time 30 -A "$GB" "$U${P}?cb=$TS")
+            b=$(wc -c < /tmp/pwa.bin)
+            echo "asset=$P status=$c bytes=$b"
+            [ "$c" = "200" ] || { echo "FAIL: $P returned $c"; exit 1; }
+            [ "$b" -ge 100 ] || { echo "FAIL: $P is empty"; exit 1; }
+          done
+
+          swc=$(curl -s --max-time 30 -A "$GB" "$U/sw.js?cb=$TS" | grep -c 'addEventListener("fetch"\|addEventListener('"'"'fetch'"'"'' || true)
+          offc=$(curl -s --max-time 30 -A "$GB" "$U/offline.html?cb=$TS" | grep -ci 'you are offline' || true)
+          echo "sw-fetch-handler=$swc offline-heading=$offc"
+          [ "$swc" -ge 1 ] || { echo "FAIL: /sw.js has no fetch handler"; exit 1; }
+          [ "$offc" -ge 1 ] || { echo "FAIL: /offline.html does not render its heading"; exit 1; }
+
+          [ -f /tmp/home.html ] || { echo "FAIL: homepage HTML from the previous step is missing"; exit 1; }
+          man=$(grep -c 'rel="manifest"' /tmp/home.html || true)
+          swr=$(grep -c "serviceWorker.register('/sw.js'" /tmp/home.html || true)
+          tcl=$(grep -c 'name="theme-color"' /tmp/home.html || true)
+          echo "home-manifest-link=$man home-sw-register=$swr home-theme-color=$tcl"
+          [ "$man" -ge 1 ] || { echo "FAIL: homepage does not link the manifest"; exit 1; }
+          [ "$swr" -ge 1 ] || { echo "FAIL: homepage does not register the service worker"; exit 1; }
+          [ "$tcl" -ge 1 ] || { echo "FAIL: homepage lost its theme-color meta"; exit 1; }
+          echo "OK: PWA manifest, service worker, icons and offline fallback all live"
