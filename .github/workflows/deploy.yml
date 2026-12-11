@@ -5,6 +5,12 @@ on:
     paths-ignore:
       - 'deploy-queue/**'
       - 'pages-admin-queue/**'
+      # Phase 10.3 (11 Dec 2026): a gate script or a workflow edit cannot change the
+      # built site, but every push to main rebuilt and redeployed it. Three gate pushes
+      # today burned three builds out of the 500/month free quota for zero site change.
+      - '.github/workflows/**'
+      - 'ops/**'
+      - 'docs/**'
   workflow_dispatch:
 
 concurrency:

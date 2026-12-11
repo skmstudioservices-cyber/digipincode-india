@@ -5,11 +5,11 @@ name: Phase 10.3 gate (every canonical page has an internal link)
 # proved the sitemap URLs are final URLs; this gate proves each of them is REACHABLE
 # by a real <a href> on another page of the site.
 #
-# Cost control: the sitemap children are 24h edge cached and this gate reads no D1
-# row of its own. It fetches ~60 live pages (parent/child model proof + one live
-# fetch per orphan candidate), not the whole 114k-URL site — the internal link graph
-# is rebuilt from the same phase-2 export chunks the pages render from, which phase 2
-# already proved is rows-in = rows-out.
+# Cost control: the sitemap children are 24h edge cached (and version-keyed) and this
+# gate writes no D1 row. It reads ~90 live pages — the state/district layers in full,
+# plus the model proof and one live fetch per orphan candidate — instead of crawling
+# 114k pages: the internal link graph is rebuilt from the same phase-2 export chunks
+# the pages render from, which phase 2 already proved is rows-in = rows-out.
 #
 # Reversible: delete this file and ops/phase103-verify.txt.
 
@@ -31,3 +31,64 @@ jobs:
 
       - name: Link graph — every canonical URL needs one inbound internal link
         run: python3 ops/link-graph-phase103.py
+
+      # The pincode canonicalisation this phase ships has three observable facts on the
+      # live site. Assert them separately so a green link graph cannot hide a redirect
+      # loop or a page that lost its verification tag / beacon on the way.
+      - name: Pincode canonical — plain form serves, city form 301s
+        run: |
+          python3 - <<'PY'
+          import re, sys, urllib.request, urllib.error, time
+
+          BASE = "https://digipincode.india-in.workers.dev"
+          UA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+          PLAIN = "/india-IN-state-andaman-and-nicobar-islands-district-south-andamans-pincode-744211/"
+          CITY  = "/india-IN-state-andaman-and-nicobar-islands-district-south-andamans-city-swaraj-dweep-so-pincode-744211/"
+          CB = str(int(time.time()))
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          OPENER = urllib.request.build_opener(NoRedirect)
+
+          def get(url):
+              req = urllib.request.Request(url, headers={"User-Agent": UA})
+              try:
+                  with OPENER.open(req, timeout=90) as r:
+                      return r.status, dict(r.headers), r.read(2_000_000).decode("utf-8", "replace")
+              except urllib.error.HTTPError as e:
+                  return e.code, dict(e.headers), e.read(200_000).decode("utf-8", "replace")
+
+          fails = []
+
+          code, hdrs, html = get(BASE + PLAIN + "?cb=" + CB)
+          canon = re.search(r'<link[^>]+rel=["\']canonical["\'][^>]*href=["\']([^"\']+)', html, re.I)
+          canon = canon.group(1) if canon else "(none)"
+          verif = "google-site-verification" in html
+          beacon = html.count("analytics.js") + html.count("beacon")
+          print("PLAIN  http=%s canonical=%s verification=%s beacon-hits=%d bytes=%d"
+                % (code, canon, verif, beacon, len(html)))
+          if code != 200: fails.append("plain pincode URL answered %s" % code)
+          if canon != BASE + PLAIN: fails.append("plain pincode canonical is %s" % canon)
+          if not verif: fails.append("verification meta missing on the pincode page")
+          if beacon == 0: fails.append("beacon/analytics missing on the pincode page")
+          if "Pincode 744211" not in html: fails.append("pincode page does not state its own pincode")
+
+          code, hdrs, html = get(BASE + CITY + "?cb=" + CB)
+          loc = hdrs.get("Location", hdrs.get("location", ""))
+          print("CITY   http=%s location=%s" % (code, loc))
+          if code != 301: fails.append("city-form pincode URL answered %s, expected 301" % code)
+          if not loc.endswith(PLAIN): fails.append("city form redirects to %s, expected %s" % (loc, PLAIN))
+
+          code, _, xml = get(BASE + "/sitemap/part-0.xml?cb=" + CB)
+          city_left = len(re.findall(r"-city-[^<]*-pincode-\d{6}/", xml))
+          plain_pins = len(re.findall(r"-district-[^<]*-pincode-\d{6}/", xml))
+          print("SITEMAP part-0 http=%s city-form-urls=%d plain-pincode-urls=%d" % (code, city_left, plain_pins))
+          if city_left: fails.append("part-0 still lists %d city-form pincode URLs" % city_left)
+          if plain_pins == 0: fails.append("part-0 lists no plain pincode URLs")
+
+          if fails:
+              for f in fails: print("::error::" + f)
+              print("PINCODE CANONICAL: FAIL"); sys.exit(1)
+          print("PINCODE CANONICAL: PASS")
+          PY
