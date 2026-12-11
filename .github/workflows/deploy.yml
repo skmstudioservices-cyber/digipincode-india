@@ -227,6 +227,14 @@ jobs:
           echo "deep-page verification-meta=$gs beacon=$bc"
           [ "$gs" -ge 1 ] || { echo "FAIL: GSC verification meta missing on a pincode page"; exit 1; }
           [ "$bc" -ge 1 ] || { echo "FAIL: beacon missing on a pincode page"; exit 1; }
+
+          # third state: no village and no locality on record (400001, MPT SO) must
+          # say so plainly instead of dropping the section and leaving a bare page.
+          c3=$(curl -sL -o /tmp/p400001.html -w '%{http_code}' --max-time 40 -A "$GB" "$U/india-IN-state-maharashtra-district-mumbai-pincode-400001/?cb=$TS")
+          nv3=$(grep -c 'No village or locality names are recorded for pincode 400001' /tmp/p400001.html || true)
+          echo "pincode-400001=$c3 bytes=$(wc -c < /tmp/p400001.html) no-record-line=$nv3"
+          [ "$c3" = "200" ] || { echo "FAIL: pincode 400001 returned $c3"; exit 1; }
+          [ "$nv3" -ge 1 ] || { echo "FAIL: pincode 400001 does not state that no village/locality is recorded"; exit 1; }
           echo "OK: pincode pages name district, villages, tehsil and localities"
 
       # 11 Dec 2026 (phase 6.4 PWA): manifest, service worker and offline fallback
