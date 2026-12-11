@@ -196,19 +196,23 @@ jobs:
           U="https://digipincode.india-in.workers.dev"
           TS=$(date +%s)
 
-          c=$(curl -s -o /tmp/p411027.html -w '%{http_code}' --max-time 40 -A "$GB" "$U/maharashtra/district-pune/pincode-411027/?cb=$TS")
+          # Pincode pages are served at their FLAT canonical URL: the hierarchy
+          # path 301s to it (BLOCK:CANONICAL-301), so the gate reads the flat URL
+          # and follows any redirect, then asserts on the final document.
+          c=$(curl -sL -o /tmp/p411027.html -w '%{http_code}' --max-time 40 -A "$GB" "$U/india-IN-state-maharashtra-district-pune-pincode-411027/?cb=$TS")
+          eu=$(curl -sL -o /dev/null -w '%{url_effective}' --max-time 40 -A "$GB" "$U/india-IN-state-maharashtra-district-pune-pincode-411027/?cb=$TS")
           d=$(grep -c 'Pune district' /tmp/p411027.html || true)
           vh=$(grep -c 'Villages under pincode 411027' /tmp/p411027.html || true)
           vn=$(grep -c 'Pimpale Nilakh' /tmp/p411027.html || true)
           vt=$(grep -c 'Haveli' /tmp/p411027.html || true)
-          echo "pincode-411027=$c bytes=$(wc -c < /tmp/p411027.html) district=$d villages-heading=$vh village-name=$vn tehsil=$vt"
+          echo "pincode-411027=$c final=$eu bytes=$(wc -c < /tmp/p411027.html) district=$d villages-heading=$vh village-name=$vn tehsil=$vt"
           [ "$c" = "200" ] || { echo "FAIL: pincode 411027 returned $c"; exit 1; }
           [ "$d" -ge 1 ] || { echo "FAIL: district name missing on pincode 411027"; exit 1; }
           [ "$vh" -ge 1 ] || { echo "FAIL: villages section missing on pincode 411027"; exit 1; }
           [ "$vn" -ge 1 ] || { echo "FAIL: village name missing on pincode 411027"; exit 1; }
           [ "$vt" -ge 1 ] || { echo "FAIL: tehsil name missing on pincode 411027"; exit 1; }
 
-          c2=$(curl -s -o /tmp/p110001.html -w '%{http_code}' --max-time 40 -A "$GB" "$U/delhi/district-new-delhi/pincode-110001/?cb=$TS")
+          c2=$(curl -sL -o /tmp/p110001.html -w '%{http_code}' --max-time 40 -A "$GB" "$U/india-IN-state-delhi-district-new-delhi-pincode-110001/?cb=$TS")
           d2=$(grep -c 'New Delhi district' /tmp/p110001.html || true)
           lh=$(grep -c 'Areas and localities in pincode 110001' /tmp/p110001.html || true)
           ln=$(grep -c 'Connaught Place' /tmp/p110001.html || true)
