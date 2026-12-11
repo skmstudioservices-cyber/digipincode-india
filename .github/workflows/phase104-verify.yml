@@ -31,6 +31,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Homepage provenance — which layer served the HTML
+        run: |
+          python3 - <<'PY'
+          import re, time, urllib.request
+
+          BASE = "https://digipincode.india-in.workers.dev"
+          UA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+          req = urllib.request.Request(f"{BASE}/?cb={int(time.time())}", headers={"User-Agent": UA})
+          with urllib.request.urlopen(req, timeout=90) as r:
+              hdrs = {k.lower(): v for k, v in r.headers.items()}
+              html = r.read(3_000_000).decode("utf-8", "replace")
+          m = re.search(r'<meta\s+name="description"\s+content="([^"]*)"', html, re.I)
+          d = m.group(1) if m else "(none)"
+          print("homepage description:", d)
+          print("length:", len(d))
+          for k in ("cache-control", "cf-cache-status", "age", "x-dpc-cache", "etag", "last-modified"):
+              if k in hdrs:
+                  print(f"{k}: {hdrs[k]}")
+          PY
+
       - name: Meta description length — 70..165 on every route type
         run: |
           python3 - <<'PY'
@@ -98,26 +118,6 @@ jobs:
               print("\n".join(fails))
               sys.exit(1)
           print("PASS: every sampled route serves a 70-165 character meta description")
-          PY
-
-      - name: Homepage provenance — which layer served the HTML
-        run: |
-          python3 - <<'PY'
-          import re, time, urllib.request
-
-          BASE = "https://digipincode.india-in.workers.dev"
-          UA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
-          req = urllib.request.Request(f"{BASE}/?cb={int(time.time())}", headers={"User-Agent": UA})
-          with urllib.request.urlopen(req, timeout=90) as r:
-              hdrs = {k.lower(): v for k, v in r.headers.items()}
-              html = r.read(3_000_000).decode("utf-8", "replace")
-          m = re.search(r'<meta\s+name="description"\s+content="([^"]*)"', html, re.I)
-          d = m.group(1) if m else "(none)"
-          print("homepage description:", d)
-          print("length:", len(d))
-          for k in ("cache-control", "cf-cache-status", "age", "x-dpc-cache", "etag", "last-modified"):
-              if k in hdrs:
-                  print(f"{k}: {hdrs[k]}")
           PY
 
       - name: Survival — verification tags, beacon and analytics still on the page
