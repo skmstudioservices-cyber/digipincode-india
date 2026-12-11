@@ -1,1 +1,1 @@
-{"note": "phase 6.7 (retry): preflight gate tolerates the bridge snapshot (no .github) while still failing on any missing frozen asset; deploy.yml gate-step checks stay enforced in the deploy.yml job", "repos": ["digipincode-india"], "requested_at": "2026-12-11T04:52:00Z"}
+{"note": "phase 8.1: pincode pages name district, villages with tehsil, and localities; new post-deploy pincode content gate", "repos": ["digipincode-india"], "requested_at": "2026-12-11T05:46:00Z"}
