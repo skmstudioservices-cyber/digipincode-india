@@ -318,3 +318,31 @@ jobs:
           print("PASS — every sampled page carries a known verification tag, one correct")
           print("       self-referencing canonical, and the robots directive its template intends.")
           PY
+
+      # Second, independent method: the step above parses with urllib + regex. This one
+      # reads the raw bytes with curl and greps the exact literal strings, so a parser
+      # bug in the first step cannot produce a false green. Two methods, one verdict.
+      - name: Raw-bytes cross-check (curl)
+        run: |
+          set -uo pipefail
+          B="https://digipincode.india-in.workers.dev"
+          UA="Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+          fail=0
+          can=$(curl -s -m 30 -A "$UA" "$B/status/" | grep -c 'rel="canonical" href="https://digipincode.india-in.workers.dev/status/"')
+          echo "curl  /status/ canonical-literal  = $can (want 1)"
+          [ "$can" = "1" ] || fail=1
+          gsv=$(curl -s -m 30 -A "$UA" "$B/" | grep -c 'name="google-site-verification"')
+          echo "curl  /        verification tags  = $gsv (want >=1)"
+          [ "$gsv" -ge 1 ] || fail=1
+          xrt=$(curl -s -m 30 -A "$UA" -D - -o /dev/null "$B/search" | grep -ci '^x-robots-tag:.*noindex')
+          echo "curl  /search  x-robots-tag noindex = $xrt (want >=1)"
+          [ "$xrt" -ge 1 ] || fail=1
+          loc=$(curl -s -m 30 -A "$UA" -D - -o /dev/null "$B/status/" | grep -ci '^x-robots-tag:.*noindex')
+          echo "curl  /status/ x-robots-tag noindex = $loc (want 0)"
+          [ "$loc" = "0" ] || fail=1
+          if [ "$fail" = "0" ]; then
+            echo "PASS — raw bytes agree with the parsed head"
+          else
+            echo "FAIL — raw bytes disagree with the parsed head"
+            exit 1
+          fi
