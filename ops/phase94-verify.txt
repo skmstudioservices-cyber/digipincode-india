@@ -1,1 +1,1 @@
-phase 9.4 gate — 360/768/1280 viewport test — triggered 2026-12-11T13:38:38Z
+phase 9.4 gate — run 2 (cache v22, diagnostics) — 2026-12-11T13:49:27Z

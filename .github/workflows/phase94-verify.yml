@@ -197,6 +197,15 @@ jobs:
               } catch (e) { errs.push('goto:' + String(e).slice(0, 90)); }
               await p.waitForTimeout(900);
               const a = await p.evaluate(audit);
+              if (path === '/' && vp.n === '1280') {
+                const head = await p.evaluate(() => ({
+                  sheets: [...document.querySelectorAll('link[rel=stylesheet]')].map((l) => l.getAttribute('href')),
+                  inlineStyles: document.querySelectorAll('style').length,
+                  astroRefs: (document.documentElement.outerHTML.match(/_astro\/[A-Za-z0-9._-]+/g) || []).slice(0, 5),
+                }));
+                console.log('homepage head: stylesheets=' + JSON.stringify(head.sheets) +
+                  ' inline-style-tags=' + head.inlineStyles + ' astro-assets=' + JSON.stringify(head.astroRefs));
+              }
               const row = { page: path, label, viewport: vp.n, status, ...a };
               report.push(row);
 
