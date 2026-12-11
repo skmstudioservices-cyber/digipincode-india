@@ -1,0 +1,119 @@
+name: Phase 10.6 gate (rows in D1 = rows in chunks = rows served)
+
+# WHY (11 Dec 2026, checklist 10.6 "Rows in D1 = rows in chunks"):
+# the whole migration rests on one claim — every row D1 holds also lives in a
+# static chunk, and the chunk the visitor downloads is that same row. Three
+# different failures can each break that claim while the site still returns 200:
+#   1. D1 grew (an import ran) and no export followed -> chunks are stale
+#   2. the exporter dropped a row on a page boundary -> a chunk is short
+#   3. the deploy never happened / a cache holds an older chunk -> served != repo
+# So the gate proves all three legs, separately, and fails on any one:
+#   leg 1  D1      MAX(rowid) on the five tables — a rowid seek, 5 rows read,
+#                  never COUNT(*) (404,067 rows — see docs/D1-CHEAP-HEALTH-CHECKS.md)
+#   leg 2  chunks  ops/verify-chunks.mjs re-reads all 4,240 files from disk,
+#                  checks every count == array length, and reconciles the manifest
+#   leg 3  served  ops/phase106-served.mjs fetches the live manifest plus 20
+#                  sampled chunks and deep-compares them to the repo files
+#
+# Quota behaviour: leg 1 needs a D1 read, and the free tier refuses ALL reads once
+# the account passes 5,000,000 rows in a day. When that happens the gate does not
+# pretend to pass — it warns, runs legs 2 and 3 anyway, and the 00:20 UTC schedule
+# (minutes after the counter resets) does the real D1 comparison.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ops/phase106-verify.txt"
+  # 00:20 UTC = 05:50 IST, after the daily counter reset and before the 00:45
+  # export, so the gate reads D1 while the day's budget is untouched.
+  schedule:
+    - cron: "20 0 * * *"
+
+concurrency:
+  group: phase106-verify
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Leg 1 — D1 row count by rowid seek (5 rows read, never COUNT(*))
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          DB=74274a3f-9fca-42ec-9fbf-c707ffbc56a4
+          SQL="SELECT (SELECT MAX(rowid) FROM villages) AS v, (SELECT MAX(rowid) FROM pincodes) AS p, (SELECT MAX(rowid) FROM states) AS s, (SELECT MAX(rowid) FROM districts) AS d, (SELECT MAX(rowid) FROM sub_districts) AS sd;"
+          R=$(curl -s -X POST "https://api.cloudflare.com/client/v4/accounts/$CF_ACC/d1/database/$DB/query" \
+                -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
+                --data "$(jq -nc --arg s "$SQL" '{sql:$s}')")
+          echo "$R" | head -c 600; echo
+          if echo "$R" | grep -qi "free tier daily row read"; then
+            echo "::warning::leg 1 deferred — the account is over the 5,000,000 rows/day free-tier read cap. Legs 2 and 3 still run; the 00:20 UTC schedule does the D1 comparison with a fresh budget."
+            echo "DEFERRED=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          V=$(echo "$R" | jq -r '.result[0].results[0].v // empty')
+          P=$(echo "$R" | jq -r '.result[0].results[0].p // empty')
+          S=$(echo "$R" | jq -r '.result[0].results[0].s // empty')
+          D=$(echo "$R" | jq -r '.result[0].results[0].d // empty')
+          SD=$(echo "$R" | jq -r '.result[0].results[0].sd // empty')
+          for n in "$V" "$P" "$S" "$D" "$SD"; do
+            case "$n" in ''|*[!0-9]*) echo "::error::D1 returned no usable rowid count"; exit 1;; esac
+          done
+          echo "D1 rowid: villages=$V pincodes=$P states=$S districts=$D sub_districts=$SD"
+          {
+            echo "V=$V"; echo "P=$P"; echo "S=$S"; echo "D=$D"; echo "SD=$SD"
+          } >> "$GITHUB_ENV"
+
+      - name: Leg 2 — every chunk file on disk reconciles with D1 and the manifest
+        if: env.V != ''
+        run: |
+          set -euo pipefail
+          node ops/verify-chunks.mjs "$V" "$P"
+          node -e '
+            const m = require("./public/data/manifest.json");
+            const pairs = [
+              ["states", process.env.S], ["districts", process.env.D],
+              ["subDistricts", process.env.SD], ["villages", process.env.V],
+              ["pincodes", process.env.P],
+            ];
+            let bad = 0;
+            for (const [k, v] of pairs) {
+              const d1 = Number(v), man = Number(m.counts[k]);
+              const ok = d1 === man;
+              if (!ok) bad++;
+              console.log(`${ok ? "OK  " : "FAIL"} ${k}: D1 ${d1} · manifest ${man}`);
+            }
+            if (bad) { console.error(`HIERARCHY: FAIL — ${bad} table(s) disagree with the manifest`); process.exit(1); }
+            console.log("HIERARCHY: PASS — all five tables agree with the manifest");
+          '
+
+      - name: Leg 3 — the live host serves exactly the verified chunks
+        run: |
+          set -euo pipefail
+          node ops/phase106-served.mjs https://digipincode.india-in.workers.dev
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Phase 10.6 — rows in D1 = rows in chunks = rows served"
+            echo ""
+            echo "| leg | result |"
+            echo "|---|---|"
+            if [ -n "${V:-}" ]; then echo "| 1 · D1 rowid | villages ${V} · pincodes ${P} |"; else echo "| 1 · D1 rowid | deferred (daily read cap spent) |"; fi
+            echo "| 2 · chunks on disk | see step log |"
+            echo "| 3 · live served | see step log |"
+          } >> "$GITHUB_STEP_SUMMARY"

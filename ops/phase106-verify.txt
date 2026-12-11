@@ -1,0 +1,2 @@
+phase 10.6 gate — trigger 12 Dec 2026 01:20 IST
+rows in D1 = rows in chunks = rows served
