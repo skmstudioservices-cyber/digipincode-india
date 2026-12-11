@@ -1,0 +1,314 @@
+name: Phase 10.5 gate (structured data valid on a sample of 10 pages)
+
+# WHY (11 Dec 2026, checklist 10.5): every rich result digipincode can win —
+# breadcrumb, FAQ, place/address, sitelinks search box — depends on JSON-LD that
+# PARSES and carries the fields Google actually reads. A malformed block, a null
+# value, a relative URL or a "undefined" string silently kills the entity, and
+# nothing on the page looks wrong. Google Search Console only reports it weeks
+# later as "unparsable structured data".
+#
+# This gate reads the LIVE rendered HTML (not the source) because JSON-LD is
+# assembled at render time from data, and validates every block on 10 route
+# types against the schema.org field rules we rely on.
+#
+# Cost control: 10 page reads, no D1 write, no sitemap crawl.
+# Reversible: delete this file and ops/phase105-verify.txt.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ops/phase105-verify.txt"
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate JSON-LD on 10 live route types
+        run: |
+          python3 - <<'PY'
+          import json, re, sys, time, urllib.request, urllib.error
+
+          BASE = "https://digipincode.india-in.workers.dev"
+          UA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+          CB = str(int(time.time()))
+
+          PATHS = [
+              ("homepage",  "/"),
+              ("states hub", "/states/"),
+              ("state",     "/india-IN-state-gujarat/"),
+              ("district",  "/india-IN-state-gujarat-district-porbandar/"),
+              ("tehsil",    "/india-IN-state-gujarat-district-porbandar-subdistrict-porabandar-city-tehsil-porabandar-city/"),
+              ("village",   "/india-IN-state-gujarat-district-porbandar-subdistrict-porabandar-city-tehsil-porabandar-city-village-chhaya-pincode-360575/"),
+              ("pincode",   "/india-IN-state-gujarat-district-porbandar-pincode-360575/"),
+              ("pin-code",  "/pin-code/powai/"),
+              ("digipin",   "/digipin/"),
+              ("search",    "/search/"),
+          ]
+
+          LD = re.compile(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', re.I | re.S)
+          BAD_WORDS = {"undefined", "null", "nan", "none", "n/a", "na", "null null"}
+
+          def get(path):
+              req = urllib.request.Request(f"{BASE}{path}?cb={CB}",
+                                           headers={"User-Agent": UA, "Cache-Control": "no-cache"})
+              with urllib.request.urlopen(req, timeout=90) as r:
+                  return r.status, r.read(4_000_000).decode("utf-8", "replace")
+
+          def nodes_of(obj):
+              """Top-level @graph items, or the object itself."""
+              if isinstance(obj, dict) and isinstance(obj.get("@graph"), list):
+                  return obj["@graph"]
+              return [obj]
+
+          def walk(v, path, out):
+              """Collect every scalar leaf with its path so nulls/undefined can be found."""
+              if isinstance(v, dict):
+                  for k, x in v.items():
+                      walk(x, f"{path}.{k}", out)
+              elif isinstance(v, list):
+                  for i, x in enumerate(v):
+                      walk(x, f"{path}[{i}]", out)
+              else:
+                  out.append((path, v))
+
+          def check_page(label, path, html):
+              fails, warns, types = [], [], []
+              blocks = LD.findall(html)
+              if not blocks:
+                  return ["no application/ld+json block on the page"], [], []
+
+              seen_ids = {}
+              for bi, raw in enumerate(blocks):
+                  raw = raw.strip()
+                  if not raw:
+                      fails.append(f"block {bi + 1}: empty")
+                      continue
+                  try:
+                      obj = json.loads(raw)
+                  except json.JSONDecodeError as e:
+                      fails.append(f"block {bi + 1}: does not parse ({e.msg} at char {e.pos})")
+                      continue
+
+                  # @context must be present at the root of every block
+                  ctx = obj.get("@context") if isinstance(obj, dict) else None
+                  if ctx != "https://schema.org":
+                      fails.append(f"block {bi + 1}: @context is {ctx!r}, expected https://schema.org")
+
+                  for node in nodes_of(obj):
+                      if not isinstance(node, dict):
+                          fails.append(f"block {bi + 1}: graph item is not an object")
+                          continue
+                      t = node.get("@type")
+                      if not t:
+                          fails.append(f"block {bi + 1}: node without @type ({str(node)[:70]})")
+                          continue
+                      tn = t[0] if isinstance(t, list) and t else t
+                      types.append(tn)
+
+                      # duplicate @id means two different entities claim one identity
+                      nid = node.get("@id")
+                      if isinstance(nid, str):
+                          if nid in seen_ids:
+                              fails.append(f"duplicate @id {nid} (blocks {seen_ids[nid]} and {bi + 1})")
+                          seen_ids[nid] = bi + 1
+
+                      # leaf sweep: nulls, empty strings, placeholder words
+                      leaves = []
+                      walk(node, tn, leaves)
+                      for lp, lv in leaves:
+                          if lv is None:
+                              fails.append(f"{tn}: null value at {lp}")
+                          elif isinstance(lv, str):
+                              s = lv.strip()
+                              if not s:
+                                  fails.append(f"{tn}: empty string at {lp}")
+                              elif s.lower() in BAD_WORDS or "undefined" in s.lower():
+                                  fails.append(f"{tn}: placeholder text {s!r} at {lp}")
+
+                      # absolute https URLs wherever a URL is expected
+                      for key in ("@id", "url", "item", "target"):
+                          v = node.get(key)
+                          if isinstance(v, str) and not v.startswith("https://"):
+                              fails.append(f"{tn}: {key} is not an absolute https URL: {v!r}")
+
+                      # address rules
+                      addr = node.get("address")
+                      if isinstance(addr, dict):
+                          if addr.get("addressCountry") != "IN":
+                              fails.append(f"{tn}: addressCountry is {addr.get('addressCountry')!r}, expected 'IN'")
+                          pc = addr.get("postalCode")
+                          if pc is not None and not (isinstance(pc, str) and pc.isdigit() and 5 <= len(pc) <= 6):
+                              fails.append(f"{tn}: postalCode {pc!r} is not a 5-6 digit string")
+
+                      # geo must be numeric and inside India
+                      g = node.get("geo")
+                      if isinstance(g, dict):
+                          la, lo = g.get("latitude"), g.get("longitude")
+                          if not (isinstance(la, (int, float)) and isinstance(lo, (int, float))):
+                              fails.append(f"{tn}: geo latitude/longitude not numeric ({la!r}, {lo!r})")
+                          elif not (6 <= la <= 38 and 68 <= lo <= 98):
+                              fails.append(f"{tn}: geo {la},{lo} outside India bounds")
+
+                      # per-type required fields
+                      if tn in ("Place", "LocalBusiness"):
+                          for req in ("name", "url"):
+                              if not node.get(req):
+                                  fails.append(f"{tn}: missing {req}")
+                      if tn == "BreadcrumbList":
+                          items = node.get("itemListElement") or []
+                          if len(items) < 2:
+                              fails.append(f"BreadcrumbList: only {len(items)} item(s)")
+                          pos = [it.get("position") for it in items if isinstance(it, dict)]
+                          if pos != list(range(1, len(items) + 1)):
+                              fails.append(f"BreadcrumbList: positions {pos} are not 1..{len(items)}")
+                          for it in items:
+                              if isinstance(it, dict) and not it.get("name"):
+                                  fails.append("BreadcrumbList: item without a name")
+                              if isinstance(it, dict) and not it.get("item"):
+                                  fails.append(f"BreadcrumbList: item {it.get('name')!r} has no URL")
+                      if tn == "FAQPage":
+                          me = node.get("mainEntity") or []
+                          if not me:
+                              fails.append("FAQPage: no mainEntity questions")
+                          for q in me:
+                              if not isinstance(q, dict) or q.get("@type") != "Question":
+                                  fails.append("FAQPage: mainEntity item is not a Question")
+                                  continue
+                              if not q.get("name"):
+                                  fails.append("FAQPage: Question without a name")
+                              ans = q.get("acceptedAnswer") or {}
+                              if not isinstance(ans, dict) or not ans.get("text"):
+                                  fails.append(f"FAQPage: Question {q.get('name')!r} has no answer text")
+                      if tn == "ItemList":
+                          els = node.get("itemListElement") or []
+                          n = node.get("numberOfItems")
+                          if n is not None and n != len(els):
+                              fails.append(f"ItemList: numberOfItems {n} != {len(els)} elements")
+                          pos = [it.get("position") for it in els if isinstance(it, dict)]
+                          if pos != list(range(1, len(els) + 1)):
+                              fails.append(f"ItemList: positions {pos} are not 1..{len(els)}")
+                      if tn == "Question":
+                          warns.append("Question node outside FAQPage.mainEntity")
+
+              # page-level expectations
+              if label != "homepage" and "BreadcrumbList" not in types:
+                  fails.append("page has no BreadcrumbList node")
+              if not ({"WebSite", "Organization"} & set(types)):
+                  fails.append("page has no WebSite/Organization node")
+              if types.count("WebSite") > 1:
+                  warns.append(f"{types.count('WebSite')} separate WebSite nodes on one page")
+
+              return fails, warns, sorted(set(types))
+
+          rows, all_fails = [], []
+          for label, path in PATHS:
+              try:
+                  status, html = get(path)
+              except urllib.error.HTTPError as e:
+                  all_fails.append(f"{label} {path}: HTTP {e.code}")
+                  rows.append(f"FAIL {label:10s} {path}  HTTP {e.code}")
+                  continue
+              f, w, t = check_page(label, path, html)
+              all_fails += [f"{label} {path}: {x}" for x in f]
+              rows.append(f"{'PASS' if not f else 'FAIL'} {label:10s} {status} {len(html):>7d}B "
+                          f"types={','.join(t) if t else '-'}"
+                          + (f"  WARN: {'; '.join(w)}" if w else ""))
+
+          print("\n".join(rows))
+          print(f"\nsampled {len(PATHS)} pages, {len(all_fails)} failure(s)")
+          if all_fails:
+              print("--- failures ---")
+              print("\n".join(all_fails))
+              sys.exit(1)
+          print("PASS: every sampled page serves parseable, complete JSON-LD")
+          PY
+
+      - name: Panchayat page (11th sample, discovered from the village page)
+        run: |
+          python3 - <<'PY'
+          import json, re, sys, time, urllib.request
+
+          BASE = "https://digipincode.india-in.workers.dev"
+          UA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+          CB = str(int(time.time()))
+          VILLAGE = ("/india-IN-state-gujarat-district-porbandar-subdistrict-porabandar-city-"
+                     "tehsil-porabandar-city-village-chhaya-pincode-360575/")
+
+          def get(path):
+              req = urllib.request.Request(f"{BASE}{path}?cb={CB}",
+                                           headers={"User-Agent": UA, "Cache-Control": "no-cache"})
+              with urllib.request.urlopen(req, timeout=90) as r:
+                  return r.status, r.read(4_000_000).decode("utf-8", "replace")
+
+          _, vhtml = get(VILLAGE)
+          m = re.search(r'href="(/panchayat/\d+/?)"', vhtml)
+          if not m:
+              print("SKIP: no panchayat link on the village page — nothing to sample")
+              sys.exit(0)
+          link = m.group(1)
+          print("discovered panchayat page:", link)
+
+          status, html = get(link)
+          LD = re.compile(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', re.I | re.S)
+          blocks = LD.findall(html)
+          types, bad = [], []
+          for i, raw in enumerate(blocks):
+              try:
+                  obj = json.loads(raw.strip())
+              except json.JSONDecodeError as e:
+                  bad.append(f"block {i + 1} does not parse: {e.msg}")
+                  continue
+              if obj.get("@context") != "https://schema.org":
+                  bad.append(f"block {i + 1} @context {obj.get('@context')!r}")
+              items = obj["@graph"] if isinstance(obj.get("@graph"), list) else [obj]
+              for n in items:
+                  if isinstance(n, dict) and n.get("@type"):
+                      types.append(n["@type"][0] if isinstance(n["@type"], list) else n["@type"])
+                  else:
+                      bad.append(f"block {i + 1}: node without @type")
+              if "undefined" in raw or ": null" in raw:
+                  bad.append(f"block {i + 1}: contains null or 'undefined'")
+
+          print(f"HTTP {status} · {len(html)}B · blocks {len(blocks)} · types {sorted(set(types))}")
+          if "BreadcrumbList" not in types:
+              bad.append("no BreadcrumbList")
+          if bad:
+              print("FAIL:", "; ".join(bad))
+              sys.exit(1)
+          print("PASS: panchayat page JSON-LD is parseable and complete")
+          PY
+
+      - name: Survival — verification tags, beacon, analytics and ad tags
+        run: |
+          python3 - <<'PY'
+          import sys, time, urllib.request
+
+          BASE = "https://digipincode.india-in.workers.dev"
+          UA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+          req = urllib.request.Request(f"{BASE}/?cb={int(time.time())}", headers={"User-Agent": UA})
+          with urllib.request.urlopen(req, timeout=90) as r:
+              html = r.read(4_000_000).decode("utf-8", "replace")
+
+          checks = [
+              ("GSC verification tag", html.count('name="google-site-verification"') >= 2),
+              ("beacon collector /api/collect", "/api/collect" in html),
+              ("GA4 tag G-30JK9GG08F", "G-30JK9GG08F" in html),
+              ("Ahrefs analytics tag", "analytics.ahrefs.com" in html),
+              ("canonical link", 'rel="canonical"' in html),
+              ("robots meta", 'name="robots"' in html),
+          ]
+          bad = [n for n, ok in checks if not ok]
+          for n, ok in checks:
+              print(f"{'OK  ' if ok else 'FAIL'} {n}")
+          if bad:
+              print("MISSING:", ", ".join(bad))
+              sys.exit(1)
+          print("PASS: every survival marker still present")
+          PY

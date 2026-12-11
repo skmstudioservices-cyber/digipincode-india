@@ -1,0 +1,1 @@
+phase 10.5 gate — structured data validation on 10 live route types
