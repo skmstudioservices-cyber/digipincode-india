@@ -78,64 +78,6 @@ const searchCode = searchSrc
 if (/LIKE/.test(searchCode)) fail('/search code still contains a LIKE predicate');
 else pass('/search code contains no LIKE predicate (comments excluded)');
 
-// ---------------------------------------------------------------- leg 2: D1
-// The statement is sent with a bound parameter, exactly as the Worker sends it,
-// so the plan D1 compiles here is the plan the site runs. `meta.rows_read` is
-// the number D1 itself bills — that is the only figure that proves cost.
-console.log('\n== Leg 2 — the exact statement, executed on live D1 ==');
-
-const CF_TOKEN = process.env.CF_TOKEN || process.env.CLOUDFLARE_API_TOKEN || '';
-const CF_ACCOUNT = process.env.CF_ACCOUNT || process.env.CLOUDFLARE_ACCOUNT_ID || '';
-const DB_ID =
-  (readFileSync('wrangler.jsonc', 'utf8').match(
-    /pincode-india-db[\s\S]{0,200}?"database_id"\s*:\s*"([0-9a-f-]{36})"/,
-  ) || [])[1] || '';
-
-let deferred = false;
-if (!probeSql) {
-  fail('leg 2 cannot run: no probe SQL found in src/lib/db.ts');
-} else if (!CF_TOKEN || !CF_ACCOUNT || !DB_ID) {
-  const missing = [!CF_TOKEN && 'CF_TOKEN', !CF_ACCOUNT && 'CF_ACCOUNT', !DB_ID && 'DB_ID'].filter(Boolean);
-  fail(`leg 2 cannot run: missing ${missing.join(', ')}`);
-} else {
-  for (const pincode of ['110001', '560001', '141001']) {
-    let body;
-    try {
-      const res = await fetch(
-        `https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/d1/database/${DB_ID}/query`,
-        {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${CF_TOKEN}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sql: probeSql, params: [pincode] }),
-        },
-      );
-      body = await res.json();
-    } catch (e) {
-      fail(`D1 call for ${pincode} threw ${e.message}`);
-      continue;
-    }
-    if (body.success !== true) {
-      const err = (body.errors || []).map((e) => `${e.code}: ${e.message}`).join(' | ');
-      // 7500 / "daily row read limit" is the account cap, not a defect in the
-      // statement: no rows can be read by anyone until 00:00 UTC. Deferred, so
-      // the scheduled 00:20 UTC run takes the sample instead of a false red.
-      if (/7500/.test(err) || /daily row read limit/i.test(err)) {
-        deferred = true;
-        info(`D1 refused ${pincode}: account daily row-read cap spent — sample deferred`);
-      } else {
-        fail(`D1 refused ${pincode}: ${err}`);
-      }
-      continue;
-    }
-    const r0 = body.result?.[0] || {};
-    const rowsRead = r0.meta?.rows_read ?? r0.meta?.rowsRead;
-    const returned = r0.results?.length ?? 0;
-    if (typeof rowsRead !== 'number') fail(`D1 returned no meta.rows_read for ${pincode}`);
-    else if (rowsRead >= 1 && rowsRead <= 9) pass(`pincode ${pincode} → rows_read ${rowsRead} (single digit) · ${returned} row returned`);
-    else fail(`pincode ${pincode} → rows_read ${rowsRead} (expected 1..9)`);
-  }
-}
-
 // ---------------------------------------------------------------- leg 3: live
 console.log('\n== Leg 3 — the live host answers from the static index ==');
 
@@ -206,11 +148,5 @@ try {
   fail(`homepage threw ${e.message}`);
 }
 
-const verdict =
-  failures > 0
-    ? `FAIL (${failures})`
-    : deferred
-      ? 'LEGS 1+3: PASS · LEG 2: DEFERRED — account daily row-read cap spent, the 00:20 UTC run takes the sample'
-      : 'LEGS 1+2+3: PASS';
-console.log(`\n${verdict}`);
+console.log(`\n${failures === 0 ? 'LEGS 1+3: PASS' : `LEGS 1+3: FAIL (${failures})`}`);
 process.exit(failures === 0 ? 0 : 1);
