@@ -151,7 +151,35 @@ const PAGE_URL = 'https://digipincode.india-in.workers.dev/digipin/';
     .author b { color: var(--ink); }
     .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--blue-soft); color: var(--blue);
       display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: .95rem; flex: none; }
-    @media (max-width: 560px) { #map { height: 340px; } }
+    /* ---- 360px / small-phone layout (phase 9.4, 11 Dec 2026) ----
+       The phase 9.3 gate measured this page at 360px and found it scrolled
+       sideways. Cause: the header put a 25-character brand and the pill CTA on
+       one non-wrapping flex row, which needs ~430px, so the document widened
+       past the 360px viewport. The four-column precision table was the second
+       candidate (th/td padding alone left it at ~312px inside a 332px column,
+       one long token away from overflow).
+       Fix: let the header wrap, shrink the brand, keep the CTA at a 44px touch
+       height, and drop table padding at small widths so four columns fit.
+       Nothing is hidden and no text is truncated — the content stays identical. */
+    @media (max-width: 560px) {
+      #map { height: 340px; }
+      .wrap { padding: 0 14px; }
+      header.site .wrap { flex-wrap: wrap; gap: 8px; padding: 10px 14px; }
+      .brand { font-size: .95rem; min-width: 0; }
+      .home-cta { font-size: .8rem; padding: 0 12px; min-height: 44px;
+        display: inline-flex; align-items: center; }
+      .card { padding: 16px; }
+      .answer { padding: 16px 16px; }
+      .gov-links { padding: 16px 18px; }
+      table { font-size: .84rem; }
+      th, td { padding: 8px 7px; }
+      th { letter-spacing: .03em; }
+    }
+    @media (max-width: 400px) {
+      .brand { font-size: .9rem; }
+      th, td { padding: 7px 6px; font-size: .8rem; }
+      #code-input, .tool-row .btn { flex: 1 1 100%; }
+    }
   </style>
 </head>
 <body>

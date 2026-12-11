@@ -529,6 +529,11 @@ const COLLECTING = 'Coming soon — we are collecting this from government recor
   /* Dense footer chip list: 44px would add ~2,600px of scroll to a 60-link
      list. 36px clears the WCAG 2.5.8 24px minimum with room to spare. */
   .lf-links a { min-height: 36px; display: inline-flex; align-items: center; }
+  /* Phase 9.4 (11 Dec 2026): the homepage search box and its button are the
+     primary action on a phone. Inline padding of .7rem left them at ~41-43px,
+     just under the 44px rule when measured at 360px. min-height wins over the
+     inline padding and changes nothing visually on desktop. */
+  form.search input, form.search button { min-height: 44px; }
 
   @media (pointer: coarse), (max-width: 640px) {
     .cards { gap: .6rem; }

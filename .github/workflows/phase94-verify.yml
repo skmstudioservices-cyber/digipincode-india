@@ -1,0 +1,260 @@
+name: Phase 9.4 gate (360 / 768 / 1280 viewport test)
+
+# WHY (11 Dec 2026, checklist 9.4 "Test at 360px, 768px, 1280px before shipping"):
+# a breakpoint can only be proved by a real engine at a real width. Static HTML and
+# a 200 response cannot see a sideways scroll. This gate renders every page template
+# at the three widths that matter — 360x800 (the India small-Android baseline),
+# 768x1024 (tablet) and 1280x900 (desktop) — and measures the layout, not the markup.
+#
+# The 9.3 run already measured /digipin/ at 360px and found a 16px horizontal
+# overflow: the header put a 25-character brand and the pill CTA on one
+# non-wrapping row (~430px of content in a 328px line box). That is what this
+# phase fixes, and the fix is verified here rather than asserted.
+#
+# Per page, per viewport, the gate asserts:
+#   - no horizontal scroll: documentElement.scrollWidth <= innerWidth + 1
+#   - no element crosses the right or left edge (ancestors that clip are skipped,
+#     so a Leaflet pane inside an overflow:hidden map is not a false positive)
+#   - every image fits inside the viewport width
+#   - body text computes to >= 16px (12px inputs trigger the iOS zoom trap)
+#   - primary controls (button, .btn, input, summary, header/nav links) are >= 44px
+#     tall — the 9.1 tap-target rule, re-checked at the width that matters
+#   - no clipped text: a text element whose own overflow hides content
+#   - no pageerror and no console error
+#   - <details> actually opens on click at 360px (proves nothing overlays the content)
+#   - never-lose list: GSC verification meta and GA4 gtag on every page; the
+#     /api/collect beacon and the PWA manifest on every Base.astro page
+#     (/digipin/ is deliberately self-contained: its own head, its own GA, no beacon)
+#
+# Geo guard: GitHub runners are outside India, so every request carries the
+# Googlebot UA, which the middleware geo guard and bot allowlist accept.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ops/phase94-verify.txt"
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Install Playwright
+        run: npm i playwright@latest && npx playwright install --with-deps chromium
+
+      - name: Measure layout at 360 / 768 / 1280
+        run: |
+          cat > gate.mjs <<'JS'
+          import { chromium } from 'playwright';
+          import fs from 'node:fs';
+
+          const BASE = 'https://digipincode.india-in.workers.dev';
+          const UA = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+          const PAGES = [
+            ['/', 'homepage', false],
+            ['/states/', 'states hub', false],
+            ['/pincode/411001/', 'pincode detail', false],
+            ['/pincode/110001/', 'pincode detail 2', false],
+            ['/west-bengal/district-bankura/', 'district page', false],
+            ['/search/', 'search', false],
+            ['/about/', 'about', false],
+            ['/digipin/', 'digipin tool', true],
+          ];
+          const VPS = [
+            { n: '360', w: 360, h: 800 },
+            { n: '768', w: 768, h: 1024 },
+            { n: '1280', w: 1280, h: 900 },
+          ];
+          const report = [];
+          let fail = 0;
+          const bad = (m) => { fail++; console.log('FAIL ' + m); };
+          const ok = (m) => console.log('PASS ' + m);
+
+          const b = await chromium.launch();
+
+          // ---- 0. wait for the phase 9.4 build to be live.
+          // Functional marker, no version string: at 360px the fixed header wraps
+          // (flex-wrap:wrap) and the page stops scrolling sideways. The old build
+          // has neither, so this cannot pass by accident.
+          {
+            const p = await b.newPage({ viewport: { width: 360, height: 800 }, userAgent: UA });
+            let live = false;
+            for (let i = 0; i < 18; i++) {
+              try {
+                await p.goto(BASE + '/digipin/?cb=' + Date.now(), { waitUntil: 'load', timeout: 45000 });
+                await p.waitForTimeout(500);
+                const s = await p.evaluate(() => {
+                  const h = document.querySelector('header.site .wrap');
+                  const vw = window.innerWidth;
+                  return {
+                    wrap: h ? getComputedStyle(h).flexWrap : 'none',
+                    docW: document.documentElement.scrollWidth,
+                    vw,
+                  };
+                });
+                console.log('poll ' + (i + 1) + ': flexWrap=' + s.wrap + ' docW=' + s.docW + ' vw=' + s.vw);
+                if (s.wrap === 'wrap' && s.docW <= s.vw + 1) { live = true; break; }
+              } catch (e) { console.log('poll ' + (i + 1) + ' error: ' + String(e).slice(0, 90)); }
+              await p.waitForTimeout(15000);
+            }
+            await p.close();
+            if (!live) { console.log('::error::phase 9.4 build never went live (header never wrapped at 360px)'); process.exit(1); }
+            ok('phase 9.4 build live: header wraps, /digipin/ no longer scrolls at 360px');
+          }
+
+          const audit = () => {
+            const vw = window.innerWidth;
+            const docW = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
+            const clipped = (el) => {
+              let a = el.parentElement;
+              while (a && a !== document.body && a !== document.documentElement) {
+                const ox = getComputedStyle(a).overflowX;
+                if (ox !== 'visible') return true;
+                a = a.parentElement;
+              }
+              return false;
+            };
+            const name = (el) => {
+              const cls = (el.className && typeof el.className === 'string')
+                ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '';
+              return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + cls;
+            };
+            const offenders = [];
+            document.querySelectorAll('body *').forEach((el) => {
+              const cs = getComputedStyle(el);
+              if (cs.display === 'none' || cs.visibility === 'hidden' || cs.position === 'fixed') return;
+              const r = el.getBoundingClientRect();
+              if (r.width < 1 && r.height < 1) return;
+              if (clipped(el)) return;
+              if (r.right > vw + 2 || r.left < -2) {
+                offenders.push({ sel: name(el), left: Math.round(r.left), right: Math.round(r.right) });
+              }
+            });
+            const imgs = [...document.querySelectorAll('img')]
+              .filter((i) => i.getBoundingClientRect().width > vw + 2)
+              .map((i) => ({ sel: name(i), w: Math.round(i.getBoundingClientRect().width) }));
+            const bodyFont = parseFloat(getComputedStyle(document.body).fontSize) || 0;
+            const SMALL = 'button, .btn, input, select, textarea, summary, header a, nav a, .home-cta';
+            const smallTargets = [];
+            document.querySelectorAll(SMALL).forEach((el) => {
+              const cs = getComputedStyle(el);
+              if (cs.display === 'none' || cs.visibility === 'hidden') return;
+              const r = el.getBoundingClientRect();
+              if (r.width < 1 && r.height < 1) return;
+              if (cs.display === 'inline' && r.height < 44) return; // inline text link, exempt
+              if (r.height < 44) smallTargets.push({ sel: name(el), h: Math.round(r.height) });
+            });
+            const textClipped = [];
+            document.querySelectorAll('p, li, td, th, h1, h2, h3, .answer, .note').forEach((el) => {
+              const cs = getComputedStyle(el);
+              if (cs.display === 'none') return;
+              if (!(el.textContent || '').trim()) return;
+              if (cs.overflowX === 'hidden' || cs.overflowX === 'clip') {
+                if (el.scrollWidth > el.clientWidth + 4) {
+                  textClipped.push({ sel: name(el), scrollW: el.scrollWidth, clientW: el.clientWidth });
+                }
+              }
+            });
+            const html = document.documentElement.outerHTML;
+            const head = {
+              viewport: (document.querySelector('meta[name=viewport]') || {}).content || '',
+              gsc: document.querySelectorAll('meta[name="google-site-verification"]').length,
+              ga4: (html.match(/googletagmanager\.com\/gtag\/js/g) || []).length,
+              beacon: (html.match(/\/api\/collect/g) || []).length,
+              manifest: document.querySelectorAll('link[rel=manifest]').length,
+            };
+            const header = document.querySelector('header');
+            const main = document.querySelector('main');
+            let headerGap = null;
+            if (header && main) {
+              headerGap = Math.round(main.getBoundingClientRect().top - header.getBoundingClientRect().bottom);
+            }
+            return { vw, docW, offenders, imgs, bodyFont, smallTargets, textClipped, head, headerGap };
+          };
+
+          for (const [path, label, selfContained] of PAGES) {
+            for (const vp of VPS) {
+              const tag = label + ' @' + vp.n;
+              const p = await b.newPage({ viewport: { width: vp.w, height: vp.h }, userAgent: UA });
+              const errs = [];
+              p.on('pageerror', (e) => errs.push('pageerror:' + String(e).slice(0, 120)));
+              // resource-load noise (a 404 font, a blocked tracker) is not a layout
+              // defect; a real script error is. pageerror is always fatal.
+              p.on('console', (m) => {
+                if (m.type() !== 'error') return;
+                const t = m.text();
+                if (/Failed to load resource|net::ERR|ERR_BLOCKED/i.test(t)) return;
+                errs.push('console:' + t.slice(0, 120));
+              });
+              let status = 0;
+              try {
+                const res = await p.goto(BASE + path + '?cb=' + Date.now(), { waitUntil: 'load', timeout: 45000 });
+                status = res ? res.status() : 0;
+              } catch (e) { errs.push('goto:' + String(e).slice(0, 90)); }
+              await p.waitForTimeout(900);
+              const a = await p.evaluate(audit);
+              const row = { page: path, label, viewport: vp.n, status, ...a };
+              report.push(row);
+
+              if (status !== 200) bad(tag + ' status ' + status);
+              const overflow = a.docW - a.vw;
+              if (overflow > 1) bad(tag + ' horizontal scroll: document ' + a.docW + 'px vs viewport ' + a.vw + 'px (+' + overflow + ')');
+              if (a.offenders.length) {
+                bad(tag + ' elements past the viewport edge: ' + JSON.stringify(a.offenders.slice(0, 6)));
+              }
+              if (a.imgs.length) bad(tag + ' images wider than viewport: ' + JSON.stringify(a.imgs));
+              if (a.bodyFont < 16) bad(tag + ' body font ' + a.bodyFont + 'px (< 16px)');
+              if (a.smallTargets.length) bad(tag + ' tap targets under 44px: ' + JSON.stringify(a.smallTargets.slice(0, 6)));
+              if (a.textClipped.length) bad(tag + ' clipped text: ' + JSON.stringify(a.textClipped.slice(0, 4)));
+              if (!/width=device-width/.test(a.head.viewport)) bad(tag + ' viewport meta: "' + a.head.viewport + '"');
+              if (a.head.gsc < 1) bad(tag + ' GSC verification meta missing');
+              if (a.head.ga4 < 1) bad(tag + ' GA4 gtag missing');
+              if (!selfContained && a.head.beacon < 1) bad(tag + ' /api/collect beacon missing');
+              if (!selfContained && a.head.manifest < 1) bad(tag + ' PWA manifest link missing');
+              if (errs.length) bad(tag + ' JS errors: ' + errs.slice(0, 3).join(' || '));
+              if (overflow <= 1 && !a.offenders.length && !a.smallTargets.length && !errs.length && status === 200) {
+                ok(tag + ' ' + a.vw + 'px · doc ' + a.docW + 'px · body ' + a.bodyFont + 'px · gsc ' + a.head.gsc + ' · beacon ' + a.head.beacon);
+              }
+
+              // interaction proof at the small width: a details block must open
+              if (vp.n === '360') {
+                const hasDetails = await p.evaluate(() => document.querySelectorAll('details > summary').length);
+                if (hasDetails > 0) {
+                  const before = await p.evaluate(() => document.querySelector('details').open);
+                  await p.evaluate(() => document.querySelector('details > summary').click());
+                  await p.waitForTimeout(400);
+                  const after = await p.evaluate(() => document.querySelector('details').open);
+                  if (before === after) bad(tag + ' <details> did not open on click');
+                  else ok(tag + ' details opens on tap');
+                }
+              }
+              await p.close();
+            }
+          }
+
+          // header must not sit on top of the content it pushes down
+          for (const r of report) {
+            if (r.headerGap !== null && r.headerGap < -2) bad(r.label + ' @' + r.viewport + ' header overlaps main by ' + (-r.headerGap) + 'px');
+          }
+
+          fs.writeFileSync('phase94-report.json', JSON.stringify(report, null, 1));
+          await b.close();
+          console.log('----------------------------------------');
+          console.log('pages ' + PAGES.length + ' x viewports ' + VPS.length + ' = ' + report.length + ' renders · failures ' + fail);
+          if (fail) { console.log('::error::phase 9.4 gate failed with ' + fail + ' problem(s)'); process.exit(1); }
+          console.log('phase 9.4 gate green: 360 / 768 / 1280 all clean on every template');
+          JS
+          node gate.mjs
+
+      - name: Upload layout report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase94-report
+          path: |
+            phase94-report.json
+          retention-days: 14
