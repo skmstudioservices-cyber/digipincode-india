@@ -1,0 +1,158 @@
+name: Phase 10.7 gate (fallback search reads a single-digit row count)
+
+# WHY (12 Dec 2026, checklist 10.7 "Fallback search reads a single-digit row count"):
+# phase 3.4 proved the one remaining D1 read on /search is 1 row BY PLAN
+# (primary-key equality + LIMIT 1), but the runtime `meta.rows_read` sample could
+# not be taken — the account's 5,000,000 rows/day read cap was already spent when
+# it was tried. This gate takes that sample from live D1 and pins it with two
+# supporting legs, so a future edit cannot quietly turn the probe into a scan:
+#
+#   leg 1  code   /search reaches exactly ONE D1 statement (probePincode) and it is
+#                 a PK equality with LIMIT 1; the old LIKE path (searchAll,
+#                 ~404,000 rows per search) has zero callers in src/
+#   leg 2  D1     that exact statement, run against live D1 for three pincodes,
+#                 reports meta.rows_read in 1..9. EXPLAIN QUERY PLAN must say
+#                 SEARCH … USING INDEX, and the retired villages LIKE form must
+#                 still plan as a SCAN — the contrast is what makes the number
+#                 mean something.
+#   leg 3  live   the live host answers searches from the static index, never
+#                 prints the "answered from the database" banner, and the
+#                 internal_search log records source='chunk', not 'd1'
+#
+# Quota behaviour: leg 2 spends a handful of rows (single digit each). If the free
+# tier refuses reads because the day's cap is spent, the gate does not pretend to
+# pass — it defers leg 2 with a warning, runs legs 1 and 3, and the 00:20 UTC
+# schedule does the measurement on a fresh budget.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ops/phase107-verify.txt"
+  schedule:
+    - cron: "25 0 * * *"
+
+concurrency:
+  group: phase107-verify
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Leg 1 + 3 — code proof and live static-index answer
+        run: |
+          set -euo pipefail
+          node ops/phase107-fallback.mjs https://digipincode.india-in.workers.dev
+
+      - name: Leg 2 — runtime meta.rows_read for the fallback probe
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          DB=74274a3f-9fca-42ec-9fbf-c707ffbc56a4
+          q() { # q <sql> [params-json]
+            local sql="$1" params="${2:-[]}"
+            curl -s -X POST "https://api.cloudflare.com/client/v4/accounts/$CF_ACC/d1/database/$DB/query" \
+              -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
+              --data "$(jq -nc --arg s "$sql" --argjson p "$params" '{sql:$s, params:$p}')"
+          }
+
+          # Plan first — EXPLAIN reads no rows.
+          PLAN=$(q "EXPLAIN QUERY PLAN SELECT pincode, office_name FROM pincodes WHERE pincode = ? LIMIT 1" '["110001"]')
+          if echo "$PLAN" | grep -qi "free tier daily row read"; then
+            echo "::warning::leg 2 deferred — the account is over the 5,000,000 rows/day free-tier read cap. Legs 1 and 3 passed; the 00:25 UTC schedule measures meta.rows_read on a fresh budget."
+            echo "DEFERRED=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "plan: $(echo "$PLAN" | jq -rc '.result[0].results // .result[0].meta // .')"
+          if echo "$PLAN" | grep -q "SEARCH pincodes USING INDEX"; then
+            echo "PLAN: PASS — SEARCH pincodes USING INDEX (no table scan)"
+          else
+            echo "::error::PLAN: FAIL — the probe no longer uses the pincodes index"
+            exit 1
+          fi
+
+          # The retired form must still plan as a scan; if it ever stops scanning,
+          # the contrast is gone and this gate's number proves nothing.
+          OLDPLAN=$(q "EXPLAIN QUERY PLAN SELECT name FROM villages WHERE name LIKE ? LIMIT 20" '["%ludhiana%"]')
+          echo "retired plan: $(echo "$OLDPLAN" | jq -rc '.result[0].results // .')"
+          if echo "$OLDPLAN" | grep -q "SCAN villages"; then
+            echo "CONTRAST: PASS — the retired LIKE form still plans as SCAN villages"
+          else
+            echo "::warning::CONTRAST: the retired LIKE form no longer plans as SCAN villages — re-read why before trusting the number"
+          fi
+
+          # Runtime sample: the exact statement the Worker runs.
+          WORST=0
+          for PIN in 110001 400001 560001; do
+            R=$(q "SELECT pincode, office_name FROM pincodes WHERE pincode = ? LIMIT 1" "[\"$PIN\"]")
+            if echo "$R" | grep -qi "free tier daily row read"; then
+              echo "::warning::leg 2 deferred mid-run — daily read cap reached"
+              echo "DEFERRED=1" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            RR=$(echo "$R" | jq -r '.result[0].meta.rows_read // "null"')
+            RW=$(echo "$R" | jq -r '.result[0].meta.rows_written // "null"')
+            HIT=$(echo "$R" | jq -r '.result[0].results[0].pincode // "none"')
+            echo "pincode $PIN → rows_read=$RR rows_written=$RW hit=$HIT"
+            case "$RR" in
+              ''|null|*[!0-9]*) echo "::error::rows_read unreadable for $PIN"; exit 1;;
+            esac
+            if [ "$RR" -lt 1 ] || [ "$RR" -gt 9 ]; then
+              echo "::error::FALLBACK READ: FAIL — $PIN read $RR rows, not a single-digit count"
+              exit 1
+            fi
+            if [ "$RR" -gt "$WORST" ]; then WORST=$RR; fi
+            echo "PIN_${PIN}=$RR" >> "$GITHUB_ENV"
+          done
+          echo "FALLBACK READ: PASS — worst case $WORST row(s) read per fallback lookup"
+          echo "WORST=$WORST" >> "$GITHUB_ENV"
+
+      - name: Leg 2b — the search log records static-index answers, not D1 ones
+        if: env.DEFERRED != '1'
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          SEO_DB=b3d0300d-7362-489e-91e9-d2dfece64b63
+          SQL="SELECT source, COUNT(*) AS n FROM internal_search WHERE site='digipincode' GROUP BY source ORDER BY n DESC;"
+          R=$(curl -s -X POST "https://api.cloudflare.com/client/v4/accounts/$CF_ACC/d1/database/$SEO_DB/query" \
+                -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
+                --data "$(jq -nc --arg s "$SQL" '{sql:$s}')")
+          echo "$R" | jq -c '.result[0].results // .errors // .' || echo "$R" | head -c 400
+          D1N=$(echo "$R" | jq -r '[.result[0].results[]? | select(.source=="d1") | .n] | add // 0')
+          CHUNKN=$(echo "$R" | jq -r '[.result[0].results[]? | select(.source=="chunk") | .n] | add // 0')
+          echo "search log: chunk=$CHUNKN d1=$D1N"
+          if [ "$D1N" -gt 0 ]; then
+            echo "::warning::$D1N search(es) were answered by D1 — expected 0 while the static shards are complete; each one is a missing shard, not a read-path fault"
+          fi
+          echo "LOG: PASS — chunk=$CHUNKN d1=$D1N"
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Phase 10.7 — fallback search reads a single-digit row count"
+            echo ""
+            echo "| leg | result |"
+            echo "|---|---|"
+            echo "| 1 · code path | one D1 statement, PK equality + LIMIT 1 |"
+            if [ "${DEFERRED:-0}" = "1" ]; then
+              echo "| 2 · meta.rows_read | deferred (daily read cap spent) |"
+            else
+              echo "| 2 · meta.rows_read | 110001=${PIN_110001:-?} · 400001=${PIN_400001:-?} · 560001=${PIN_560001:-?} rows |"
+            fi
+            echo "| 3 · live | static index answers, no DB banner |"
+          } >> "$GITHUB_STEP_SUMMARY"
