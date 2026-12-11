@@ -9,7 +9,13 @@ const MAX_HOPS = 3;
 // other 49,270 rows answer 404 (measured 11 Dec 2026). A sitemap may list final URLs
 // only, so every query below is restricted to the flat scheme. The range uses
 // idx_url_index_path and instr() rejects a value with an inner slash.
-const VALID = "url_path >= 'india-IN-' AND url_path < 'india-IN.' AND instr(url_path,'/') = 0";
+// url_index stores the same flat slug in TWO forms: with a leading slash
+// ("/india-IN-…", the majority) and without ("india-IN-…"). Both are valid and the
+// resolver now matches either. The two ranges below cover both, and the trailing
+// instr() rejects the two-segment "/india-IN/state-…" form, which cannot resolve.
+const VALID = "((url_path >= '/india-IN-' AND url_path < '/india-IN.')"
+            + " OR (url_path >= 'india-IN-' AND url_path < 'india-IN.'))"
+            + " AND instr(url_path,'/') <= 1";
 
 const EMPTY_URLSET =
   '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>';
@@ -54,7 +60,7 @@ async function buildPart({ request, params, locals }): Promise<Response> {
   // Phase 10.2 (11 Dec 2026): cursors are namespaced v2 because every cursor
   // written before this fix points into the malformed region (all of it sorts
   // before the first valid row), which would make part-1 repeat part-0 once.
-  const cursorKey = `part_start_15k_v2_${i}`;
+  const cursorKey = `part_start_15k_v3_${i}`;
 
   if (i === 0) {
     try {
@@ -62,7 +68,7 @@ async function buildPart({ request, params, locals }): Promise<Response> {
       results = (r as any).results || [];
       if (results.length === CHUNK) {
         const nextStart = results[results.length - 1].url_path;
-        try { await db.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('part_start_15k_v2_1', ?)").bind(nextStart).run(); } catch {}
+        try { await db.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('part_start_15k_v3_1', ?)").bind(nextStart).run(); } catch {}
       }
     } catch {}
   } else {
@@ -79,7 +85,7 @@ async function buildPart({ request, params, locals }): Promise<Response> {
         results = (r as any).results || [];
         if (results.length === CHUNK) {
           const nextStart = results[results.length - 1].url_path;
-          try { await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(`part_start_15k_v2_${i + 1}`, nextStart).run(); } catch {}
+          try { await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(`part_start_15k_v3_${i + 1}`, nextStart).run(); } catch {}
         }
       } catch {}
     } else {
@@ -88,7 +94,7 @@ async function buildPart({ request, params, locals }): Promise<Response> {
         let nearestIdx = -1;
         let nearestCursor: string | null = null;
         for (let k = i - 1; k >= 0 && k >= i - MAX_HOPS; k--) {
-          const pm = await db.prepare('SELECT v FROM meta WHERE k = ?').bind(`part_start_15k_v2_${k}`).first();
+          const pm = await db.prepare('SELECT v FROM meta WHERE k = ?').bind(`part_start_15k_v3_${k}`).first();
           if ((pm as any)?.v) {
             nearestIdx = k;
             nearestCursor = (pm as any).v;
@@ -105,7 +111,7 @@ async function buildPart({ request, params, locals }): Promise<Response> {
             if (!arr.length) { curCursor = null; break; }
             curCursor = arr[arr.length - 1].url_path;
             cur++;
-            try { await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(`part_start_15k_v2_${cur}`, curCursor).run(); } catch {}
+            try { await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(`part_start_15k_v3_${cur}`, curCursor).run(); } catch {}
           }
           if (cur === i && curCursor) {
             const r4 = await db.prepare('SELECT url_path FROM url_index WHERE url_path > ? AND ' + VALID + ' ORDER BY url_path LIMIT ?').bind(curCursor, CHUNK).all();
@@ -121,7 +127,7 @@ async function buildPart({ request, params, locals }): Promise<Response> {
               const prevStart = results[0].url_path;
               await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(cursorKey, prevStart).run();
               if (results.length === CHUNK) {
-                await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(`part_start_15k_v2_${i + 1}`, results[results.length - 1].url_path).run();
+                await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(`part_start_15k_v3_${i + 1}`, results[results.length - 1].url_path).run();
               }
             } catch {}
           }

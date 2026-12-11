@@ -37,14 +37,16 @@ export async function GET({ request, locals }) {
     let total = 0;
     if (db) {
       try {
-        const m = await db.prepare("SELECT v FROM meta WHERE k = 'url_index_count_valid'").first();
+        const m = await db.prepare("SELECT v FROM meta WHERE k = 'url_index_count_valid2'").first();
         total = Number((m as any)?.v || 0);
       } catch {}
       if (!total) {
         try {
-          const row = await db.prepare("SELECT COUNT(*) AS total FROM url_index WHERE url_path >= 'india-IN-' AND url_path < 'india-IN.' AND instr(url_path,'/') = 0").first();
+          const row = await db.prepare("SELECT COUNT(*) AS total FROM url_index WHERE "
+            + "((url_path >= '/india-IN-' AND url_path < '/india-IN.') OR (url_path >= 'india-IN-' AND url_path < 'india-IN.'))"
+            + " AND instr(url_path,'/') <= 1").first();
           total = Number((row as any)?.total || 0);
-          try { await db.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('url_index_count_valid', ?)").bind(String(total)).run(); } catch {}
+          try { await db.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('url_index_count_valid2', ?)").bind(String(total)).run(); } catch {}
         } catch {}
       }
     }
