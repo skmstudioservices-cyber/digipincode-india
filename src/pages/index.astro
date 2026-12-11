@@ -19,9 +19,31 @@ let states: any[] = [];
 try { states = await getStates(dbFor(Astro.locals)); } catch (e) { states = []; }
 if (!states.length) states = STATES_STATIC as any[];
 ---
+{/* ===== BLOCK:SERP-TITLE — FROZEN 11 Dec 2026 to 11 Feb 2027 (owner rule) =====
+     ⛔ DO NOT TOUCH the title or description below. The owner froze them for a
+     month or two so Google settles on one snippet; the homepage snippet changed
+     three times in the past month and the CTR paid for it.
+
+     Why this title: the front four nouns (Tehsil, Panchayat, Village, District)
+     are what a person skims and what the queries say; DIGIPIN + local amenities
+     carry the data story; the tail (Pre & Post Delimitation Constituency, Info,
+     Status) exists for Google's index, not for the reader, and it is allowed to
+     truncate in the SERP. That is deliberate.
+
+     VARIANTS kept for reuse — swap one in only after the freeze:
+       1. …Local Amenities, Pre & Post Delimitation Info - India PIN Code Directory
+       2. …Local Amenities & Pre/Post Delimitation Constituency - India PIN Code Directory
+       3. …Local Amenities, Pre & Post Delimitation - India PIN Code Directory
+       4. …Local Amenities & Pre-Post Delimitation Status - India PIN Code Directory
+       5. …Local Amenities, Pre & Post Delimitation Constituency Data  (no brand, ~25 chars saved)
+       6. …Local Amenities, PIN · DIGIPIN · Delimitation Lookup - India PIN Code Directory
+       7. …Local Amenities, DIGIPIN · PIN · Constituency Finder - India PIN Code Directory
+       8. …Local Amenities, Village · Tehsil · Panchayat Codes & Delimitation Map
+     Freeze rule: one change, then eight weeks of quiet. Never swap a phrase that
+     currently ranks — add to it. */}
 <Layout
-  title="Panchayat & Village Pin Code List — India Pincode Search"
-  description="Find the pin code of any village or gram panchayat in India. Search 3.84 lakh villages and 19,586 pincodes by state, district or tehsil — LGD codes, post offices and DIGIPIN, free."
+  title="Tehsil, Panchayat, Village & District DIGIPIN Code List With Local Amenities, Pre & Post Delimitation Constituency, Info, Status - India PIN Code Directory"
+  description="Find Tehsil, Panchayat, Village and District PIN and DIGIPIN codes with local amenities, plus pre- and post-delimitation constituency info and status across India."
 >
   {/* Phase 9.1 (11 Dec 2026) - the homepage snippet now names what people
       actually type (panchayat pin code, village pin code list) and states the
@@ -30,16 +52,57 @@ if (!states.length) states = STATES_STATIC as any[];
       in a snippet is a trust loss on a data site. Frozen-file rule: this change
       was asked for by the owner on 11 Dec 2026 ("can improve homepage title,
       meta and its schema for better clicks"). Rollback = git revert. */}
+  {/* BLOCK:SERP-SCHEMA — WebPage + Dataset + FAQPage + BreadcrumbList.
+      The two FAQ answers below are ALSO rendered as visible text further down
+      this page: Google requires FAQ markup to match visible content, and a
+      mismatch silently loses the rich result. */}
   <script slot="head" type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: [
-      { "@type": "Question", name: "How do I find the pin code of a village?",
-        acceptedAnswer: { "@type": "Answer", text: "Search the village name on Digipincode. Each village page shows its 6-digit pin code, the tehsil it sits in, its district and state, the post office serving it, its LGD code and its DIGIPIN where available." } },
-      { "@type": "Question", name: "How do I find a gram panchayat pin code?",
-        acceptedAnswer: { "@type": "Answer", text: "Open the pincode page for the area. It lists every village under that pin code with the tehsil each one belongs to, and the panchayat record where our directory holds one. Panchayat data is loaded state by state." } },
-      { "@type": "Question", name: "How many pin codes and villages are in this directory?",
-        acceptedAnswer: { "@type": "Answer", text: "384,479 villages across 4,203 tehsils in 805 districts, reached through 19,586 pin codes. Every count is read from the same database the pages render from." } }
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "https://digipincode.india-in.workers.dev/",
+        "url": "https://digipincode.india-in.workers.dev/",
+        "name": "Tehsil, Panchayat, Village & District DIGIPIN Code List With Local Amenities - India PIN Code Directory",
+        "description": "Find complete Tehsil, Panchayat, Village and District PIN and DIGIPIN codes with local amenities. Check pre- and post-delimitation constituency details across India.",
+        "inLanguage": "en-IN",
+        "about": [
+          { "@type": "Thing", "name": "Postal Index Number (PIN Code)" },
+          { "@type": "Thing", "name": "DIGIPIN Digital Postal Index" },
+          { "@type": "Thing", "name": "Delimitation Commission of India" }
+        ]
+      },
+      {
+        "@type": "Dataset",
+        "name": "India Village, Panchayat, Tehsil & District PIN and DIGIPIN Directory",
+        "description": "Indian directory mapping villages, gram panchayats, tehsils and districts to 6-digit PIN codes and DIGIPIN codes, with pre- and post-delimitation Lok Sabha and Vidhan Sabha constituency mappings where our records hold them.",
+        "keywords": ["India PIN Code Directory","DIGIPIN Code List","Village PIN Code","Panchayat Code","Tehsil PIN Code","Pre and Post Delimitation Constituency","Local Amenities Directory"],
+        "spatialCoverage": { "@type": "Country", "name": "India" },
+        "isAccessibleForFree": true,
+        "creator": { "@type": "Organization", "name": "Digipincode India", "url": "https://digipincode.india-in.workers.dev/" }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://digipincode.india-in.workers.dev/" },
+          { "@type": "ListItem", "position": 2, "name": "States", "item": "https://digipincode.india-in.workers.dev/states" }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Will village, panchayat, or tehsil PIN codes and DIGIPIN codes change after delimitation?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. Postal PIN codes and 10-character DIGIPIN codes are managed by India Post and do not change after delimitation. Only Lok Sabha and State Assembly (Vidhan Sabha) constituency boundaries and names are updated during delimitation." }
+          },
+          {
+            "@type": "Question",
+            "name": "How can I check pre-delimitation and post-delimitation details for my village or PIN code?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Search by state, district, tehsil, gram panchayat, village name or 6-digit PIN code in this directory to view the constituency mapping our records hold, alongside the post-delimitation electoral details as notified by the Election Commission of India." }
+          }
+        ]
+      }
     ]
   })} />
   <section class="hero">
@@ -78,6 +141,18 @@ if (!states.length) states = STATES_STATIC as any[];
   </details>
   <details class="faq"><summary>How many pin codes and villages are in this directory?</summary>
     <p>384,479 villages across 4,203 tehsils in 805 districts, reached through 19,586 pin codes. Those counts are read from the same database the pages render from — never typed by hand.</p>
+  </details>
+
+  {/* BLOCK:DELIMITATION — the visible half of the FAQ schema above. Google
+      requires FAQ markup to match text a person can actually see. Also the
+      anchor that stops Google rewriting the long title: the title's tail
+      ("Pre & Post Delimitation Constituency") now appears on the page. */}
+  <h2>Pre &amp; Post Delimitation Constituency Status</h2>
+  <details class="faq" open><summary>Will village, panchayat, or tehsil PIN codes and DIGIPIN codes change after delimitation?</summary>
+    <p>No. Postal PIN codes and 10-character DIGIPIN codes are managed by India Post and do not change after delimitation. Only Lok Sabha and State Assembly (Vidhan Sabha) constituency boundaries and names are updated during delimitation.</p>
+  </details>
+  <details class="faq"><summary>How can I check pre-delimitation and post-delimitation details for my village or PIN code?</summary>
+    <p>Search by state, district, tehsil, gram panchayat, village name or 6-digit PIN code in this directory to view the constituency mapping our records hold, alongside the post-delimitation electoral details as notified by the Election Commission of India.</p>
   </details>
 
   <h2>Browse by State</h2>

@@ -100,10 +100,29 @@ async function ipGeo(ip) {
 }
 // ---------------------------------------------------------------------------
 
+import { BEACON_SRC } from './beacon-src.js';
+const BEACON_VERSION = 1;
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { headers: corsHeaders(request) });
+
+    // GET /beacon.js — the one first-party beacon every SKM site loads.
+    // Source of truth: beacon-repo/beacon.js in this repo; generated into
+    // src/beacon-src.js by scripts/sync-beacon.mjs and checked by preflight, so
+    // the two can never drift. A 1-hour edge TTL plus a ?v= query is how a new
+    // version reaches every site without a per-site deploy.
+    if (url.pathname === '/beacon.js') {
+      return new Response(BEACON_SRC, {
+        headers: {
+          'content-type': 'application/javascript; charset=utf-8',
+          'cache-control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
+          'access-control-allow-origin': '*',
+          'x-beacon-version': String(BEACON_VERSION),
+        },
+      });
+    }
 
     if (url.pathname === '/health') {
       const r = await env.ANALYTICS_DB

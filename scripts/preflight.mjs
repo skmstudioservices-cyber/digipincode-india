@@ -194,6 +194,39 @@ const adMarkers = /(monetag|adsbygoogle|adsterra|highperformanceformat|zone-\d)/
 const adFound = adMarkers.test(base);
 check('ads:present-or-noted', true, adFound ? 'ad tag present (frozen)' : 'no ad tag configured yet (Monetag not activated — 0 clicks)');
 
+// ---------------------------------------------------------------- SERP title freeze (11 Dec 2026)
+// The owner froze the homepage title and description for two months so Google
+// settles on one snippet. This check is the enforcement: editing either string
+// fails the build and names the freeze, instead of quietly costing CTR again.
+const idx = read('src/pages/index.astro');
+const FROZEN_TITLE = 'Tehsil, Panchayat, Village & District DIGIPIN Code List With Local Amenities, Pre & Post Delimitation Constituency, Info, Status - India PIN Code Directory';
+const serpChecks = [
+  ['serp:title-frozen', idx.includes(FROZEN_TITLE), 'homepage title matches the frozen string'],
+  ['serp:desc-present', idx.includes('description="Find Tehsil, Panchayat, Village and District PIN and DIGIPIN codes'), 'homepage description matches the frozen copy'],
+  ['serp:schema-graph', idx.includes('"@graph"'), 'WebPage + Dataset + FAQPage + Breadcrumb in one @graph'],
+  ['serp:schema-dataset', idx.includes('"@type": "Dataset"'), 'Dataset schema present'],
+  ['serp:schema-faq', idx.includes('"@type": "FAQPage"'), 'FAQPage schema present'],
+  ['serp:faq-visible', idx.includes('Pre &amp; Post Delimitation Constituency Status'), 'FAQ answers also rendered as visible text'],
+  ['serp:freeze-note', idx.includes('BLOCK:SERP-TITLE'), 'freeze note with the date and the variants kept'],
+];
+for (const [id, ok, detail] of serpChecks) check(id, ok, detail);
+
+// ---------------------------------------------------------------- beacon (11 Dec 2026)
+// One source (beacon-repo/beacon.js), one generated copy served by skm-analytics.
+// These checks stop the two drifting, and stop the route being deleted.
+const beaconSrc = read('beacon-repo/beacon.js');
+const beaconGen = read('analytics-worker/src/beacon-src.js');
+const beaconVer = read('beacon-repo/VERSION').trim();
+const awIndex = read('analytics-worker/src/index.js');
+const beaconChecks = [
+  ['beacon:source', beaconSrc.includes(`var VERSION = ${beaconVer};`), `beacon-repo/beacon.js at VERSION ${beaconVer}`],
+  ['beacon:generated', beaconGen.includes(`var VERSION = ${beaconVer};`), 'generated copy in sync (run scripts/sync-beacon.mjs)'],
+  ['beacon:route', awIndex.includes("url.pathname === '/beacon.js'"), 'skm-analytics serves /beacon.js'],
+  ['beacon:cache', awIndex.includes("'cache-control': 'public, max-age=300, s-maxage=3600"), 'beacon served with a 1h edge TTL, not a year'],
+  ['beacon:payload', ['site','path','ref','event','dwell','scroll','kw','sid'].every((f) => beaconSrc.includes(`${f}:`)), 'payload field names intact'],
+];
+for (const [id, ok, detail] of beaconChecks) check(id, ok, detail);
+
 // ---------------------------------------------------------------- middleware
 const mw = read('src/middleware.ts');
 check('middleware:cache-version', /const CACHE_VERSION = 'v\d+'/.test(mw), 'CACHE_VERSION constant present');

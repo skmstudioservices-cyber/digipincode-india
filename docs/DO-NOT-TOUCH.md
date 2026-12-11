@@ -22,3 +22,14 @@ for that exact change in that exact conversation**. Audits, sweeps, crons and
 1. `git log -5 -- <the file>`. If it changed in the last 14 days, stop.
 2. One change, then fourteen days of quiet.
 3. Never remove a phrase that currently ranks — add to it.
+
+
+## SERP title + description — FROZEN 11 Dec 2026 → 11 Feb 2027
+
+| Target | Why |
+|---|---|
+| `src/pages/index.astro` → `title="Tehsil, Panchayat, Village & District DIGIPIN Code List With Local Amenities, Pre & Post Delimitation Constituency, Info, Status - India PIN Code Directory"` | the owner froze it for two months so Google settles on one snippet; the snippet changed three times in the previous month and CTR fell from 7.8% to 1.2% |
+| the matching `description` | same reason — title and description are one unit in a SERP |
+| the `BLOCK:SERP-SCHEMA` @graph | the FAQ answers must stay identical to the visible block, or the rich result is lost silently |
+
+Enforced by `scripts/preflight.mjs` (`serp:title-frozen`). Eight variants are kept as a comment above the `<Layout>` tag — swap one in only after the freeze ends, then leave it alone for eight weeks.
