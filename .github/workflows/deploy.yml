@@ -259,7 +259,9 @@ jobs:
           pn=$(grep -c 'Panchayats under pincode 400002' /tmp/nr400002.html || true)
           lh=$(grep -c 'Areas and localities in pincode 400002' /tmp/nr400002.html || true)
           ln=$(grep -c 'Locality names for pincode 400002 are not recorded' /tmp/nr400002.html || true)
-          st=$(grep -c 'class="not-recorded"' /tmp/nr400002.html || true)
+          # count OCCURRENCES, not lines: the rendered HTML has long lines, so a
+          # line count under-reads and would fail a page that is actually correct.
+          st=$(grep -o 'class="not-recorded"' /tmp/nr400002.html | wc -l | tr -d ' ')
           gs=$(grep -c 'name="google-site-verification"' /tmp/nr400002.html || true)
           bc=$(grep -c '/api/collect' /tmp/nr400002.html || true)
           echo "villages-heading=$vl villages-line=$vn panchayats-heading=$pn localities-heading=$lh localities-line=$ln not-recorded-blocks=$st verification-meta=$gs beacon=$bc"
