@@ -518,7 +518,19 @@ h1{font-size:1.6rem}a{color:#2563eb}</style></head><body>
     // never a 5xx. A quota error also raises the pressure flag so the next
     // requests skip D1 entirely for five minutes.
     if (isQuotaError(e)) await markPressure();
-    return tagD1Off(ladder(isQuotaError(e) ? 'quota' : 'error'));
+    const out = tagD1Off(ladder(isQuotaError(e) ? 'quota' : 'error'));
+    // Phase 10.8 (12 Dec 2026): a D1-off request that throws reports WHY in a
+    // header. Only the monitor UA can ask for this mode, so nothing internal is
+    // exposed to a visitor or a crawler — and without it the gate can only say
+    // "empty response" without naming the cause.
+    if (d1offTest) {
+      try {
+        const h = new Headers(out.headers);
+        h.set('X-DPC-Err', String((e as any)?.name || 'Error') + ': ' + String((e as any)?.message || e).slice(0, 120));
+        return new Response(out.body, { status: out.status, headers: h });
+      } catch { /* fall through to the untagged response */ }
+    }
+    return out;
   }
 
   if (cacheable && cache && res.status === 200 && (res.headers.get('content-type') || '').includes('text/html')

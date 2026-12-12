@@ -51,7 +51,8 @@ const excerpt = (s) => s.replace(/\s+/g, ' ').slice(0, 200);
 const evid = (res, body) => `${res.status} · ${body.length} B · tag ${res.headers.get('x-dpc-d1') || '-'}`
   + ` · rung ${res.headers.get('x-digipincode-fallback') || '-'}`
   + ` · cache ${res.headers.get('x-dpc-cache') || '-'}`
-  + ` · ct ${(res.headers.get('content-type') || '-').split(';')[0]}`;
+  + ` · ct ${(res.headers.get('content-type') || '-').split(';')[0]}`
+  + (res.headers.get('x-dpc-err') ? ` · ERR ${res.headers.get('x-dpc-err')}` : '');
 
 // ---------------------------------------------------------------- leg 1: code
 console.log('\n== Leg 1 — the D1-off hook is wired and no page bypasses it ==');
@@ -106,7 +107,8 @@ for (const part of ['/sitemap/pages.xml', '/sitemap/part-0.xml']) {
     info(`${part} — ${res.status} · ${locs.length} URLs`);
     for (const loc of locs) {
       const p = new URL(loc).pathname;
-      if (p !== '/' && !p.includes('?') && !discovered.includes(p)) discovered.push(p);
+      const bare = p.replace(/\/$/, '') || '/';
+      if (p !== '/' && !p.includes('?') && !STATIC.some((s) => s.replace(/\/$/, '') === bare) && !discovered.includes(p)) discovered.push(p);
     }
   } catch (e) {
     fail(`${part} — could not be read: ${e.message}`);
@@ -157,7 +159,7 @@ for (const path of TARGETS) {
 // -------------------------------------------------------------- leg 3: control
 console.log('\n== Leg 3 — the same URLs without the parameter are untouched ==');
 
-for (const path of TARGETS.slice(0, 5).concat(picks.slice(0, 3))) {
+for (const path of TARGETS) {
   const { res, body } = await get(path, false);
   if (res.status !== 200) { fail(`${path} — control answered ${evid(res, body)}`); info(`body: ${excerpt(body)}`); continue; }
   if (res.headers.get('x-dpc-d1') === 'OFF') { fail(`${path} — the D1-off tag leaked into a normal request`); continue; }

@@ -1,1 +1,1 @@
-{"note":"phase 10.8 — forced D1-off test hook (?__rung=d1off) in middleware + dbFor, plus the phase108 gate (code, ten live D1-off URLs, control, frozen tags)","repos":["digipincode-india"],"requested_at":"2026-12-12T00:52:00Z"}
+{"note":"phase 10.8 diagnostic: a D1-off request that throws now reports the cause in X-DPC-Err (monitor UA only), so the gate can name why a hierarchy page answers empty","repos":["digipincode-india"],"requested_at":"2026-12-12T00:50:00Z"}
