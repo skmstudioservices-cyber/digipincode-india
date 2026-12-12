@@ -455,7 +455,12 @@ h1{font-size:1.6rem}a{color:#2563eb}</style></head><body>
   // tell an honest D1-off render from a normal one.
   if (d1offTest) (context.locals as any).D1_OFF = true;
   const tagD1Off = (r: Response): Response => {
-    if (!d1offTest) return r;
+    // `ladder()` is async, so a caller that forgets `await` hands this a Promise.
+    // `new Headers(undefined)` is legal and yields empty headers, and
+    // `new Response(undefined)` is a 200 with no body — i.e. a silent blank page.
+    // That is exactly what run 2 of the 10.8 gate measured (200, 0 bytes, no
+    // content-type). Refuse anything that is not a Response.
+    if (!d1offTest || !(r instanceof Response)) return r as Response;
     try {
       const h = new Headers(r.headers);
       h.set('X-DPC-D1', 'OFF');
@@ -518,7 +523,7 @@ h1{font-size:1.6rem}a{color:#2563eb}</style></head><body>
     // never a 5xx. A quota error also raises the pressure flag so the next
     // requests skip D1 entirely for five minutes.
     if (isQuotaError(e)) await markPressure();
-    const out = tagD1Off(ladder(isQuotaError(e) ? 'quota' : 'error'));
+    const out = tagD1Off(await ladder(isQuotaError(e) ? 'quota' : 'error'));
     // Phase 10.8 (12 Dec 2026): a D1-off request that throws reports WHY in a
     // header. Only the monitor UA can ask for this mode, so nothing internal is
     // exposed to a visitor or a crawler — and without it the gate can only say

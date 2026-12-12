@@ -1,1 +1,1 @@
-{"note":"phase 10.8 diagnostic: a D1-off request that throws now reports the cause in X-DPC-Err (monitor UA only), so the gate can name why a hierarchy page answers empty","repos":["digipincode-india"],"requested_at":"2026-12-12T00:50:00Z"}
+{"note":"phase 10.8 fix: ladder() is async — tagging it without await produced a silent empty 200 for hierarchy pages with D1 off. Await added + instanceof guard + gate assertions.","repos":["digipincode-india"],"requested_at":"2026-12-12T00:58:00Z"}

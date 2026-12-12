@@ -72,6 +72,14 @@ else fail('middleware: a d1off request could still read or write the edge cache'
 if (/h\.set\('X-DPC-D1', 'OFF'\)/.test(mwSrc)) pass('middleware: d1off responses are tagged X-DPC-D1: OFF');
 else fail('middleware: the X-DPC-D1 tag is missing, so the gate cannot tell a D1-off render apart');
 
+// 12 Dec 2026 — the bug this row actually found: `ladder()` is async, so tagging it
+// without `await` hands `new Response(undefined)` an empty body and no headers, i.e.
+// a 200 that renders as a blank page. Assert the await AND the instanceof guard.
+if (/tagD1Off\(await ladder\(/.test(mwSrc)) pass('middleware: the ladder is awaited before it is tagged');
+else fail('middleware: tagD1Off() is handed a Promise — that is a silent empty 200');
+
+if (/!\(r instanceof Response\)/.test(mwSrc)) pass('middleware: tagD1Off() refuses anything that is not a Response');
+else fail('middleware: tagD1Off() would wrap a non-Response');
 // Pages must go through dbFor(). src/lib/cf.ts IS the accessor and middleware.ts
 // holds the read-replication session, so both are expected to name the binding.
 // The one allow-listed page-level exception is the /search probe (phase 10.7: one
@@ -149,6 +157,7 @@ for (const path of TARGETS) {
   if (res.headers.get('x-dpc-d1') !== 'OFF') { fail(`${label} — the hook did not engage`); continue; }
   if (!/<h1[\s>]/i.test(body)) { fail(`${label} — 200 with no <h1>: a blank page is not a render`); info(`body: ${excerpt(body)}`); continue; }
   if (body.length < 2000) { fail(`${label} — body too small to be a page`); info(`body: ${excerpt(body)}`); continue; }
+  if (!(res.headers.get('content-type') || '').includes('text/html')) { fail(`${label} — not served as HTML`); continue; }
   const err = ERROR_TEXT.find((t) => body.includes(t));
   if (err) { fail(`${label} — error text in the page: "${err}"`); continue; }
   const mark = CONTENT_MARK[path];
