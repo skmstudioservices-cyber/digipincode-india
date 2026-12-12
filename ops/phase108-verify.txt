@@ -1,0 +1,1 @@
+phase 10.8 gate trigger — 12 Dec 2026 06:10 IST — first run against the deployed D1-off hook (commit 5fc3eb0)
