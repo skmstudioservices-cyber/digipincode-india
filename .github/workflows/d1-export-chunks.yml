@@ -21,12 +21,13 @@ on:
   # 00:00 UTC and read 3,483,257 rows inside that hour, so the export used to start
   # with 70% of the day already spent. Running 45 minutes later gives the sync time
   # to finish and the guard a fair reading.
-  # Daily, so the FIRST export lands tonight (00:45 UTC = 06:15 IST,
-  # minutes after the daily counter resets). A full export reads ~409k rows
-  # (~8% of the account-wide 5,000,000/day cap). Once chunks are live and verified,
-  # move this to weekly ("10 0 * * 0") — the pincode/LGD data rarely changes.
+  # Weekly (Sunday 00:45 UTC = 06:15 IST). Moved from daily on 13 Dec 2026:
+  # chunks are live and verified (phases 2 and 3 closed), and a full export
+  # reads ~409k rows (~8% of the account-wide 5,000,000/day cap) every day it
+  # runs. The pincode/LGD data rarely changes, so daily was pure read burn.
+  # On-demand paths are unchanged: push to ops/export-trigger.txt, or dispatch.
   schedule:
-    - cron: "45 0 * * *"
+    - cron: "45 0 * * 0"
 
 concurrency:
   group: d1-export-chunks
