@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "requested_at": "2026-12-12T06:55:00Z",
- "reason": "hub: ideas/index.html + ideas.json - 2 new parked records (CBAM 1 Feb 2027, January 2027 IPO approval-expiry queue)"
+ "requested_at": "2026-12-12T07:16:00Z",
+ "reason": "hub: builds/tools/pump-pass-through-clock/ + builds/index.html card + designs/layouts/pump-pass-through-clock/ + ideas/ 3 records (OMC margin ledger, diesel fleet board, 2027 forecast kill)"
 }
