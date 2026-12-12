@@ -7,6 +7,14 @@ name: Page Test Gate — ALL sites
 # when all its real pages passed. Now: no sitemap = a separate "no-sitemap"
 # bucket (a config issue, not a content fail); a site is only FAILING when it
 # HAS a sitemap and a real page fails.
+#
+# 13 Dec 2026 FIX (health pass): sites.json moved to the "sites" schema
+# (repo/type/project/enabled). This reader still looked for "pages"/"workers",
+# found neither, and printed "Sites: 0 | pages: 0 | PASSING: 0" as GREEN — the
+# gate had been verifying nothing and reporting success. It now reads both
+# shapes, skips disabled/unclassified rows, refuses an empty run outright, and
+# buckets HTTP 403/429 as BLOCKED (bot guard) instead of a content failure so a
+# Cloudflare bot challenge cannot masquerade as a broken page.
 
 on:
   schedule:
@@ -36,7 +44,19 @@ jobs:
           import os, re, json, urllib.request, urllib.error
           LIMIT=int(os.environ.get("LIMIT") or 12); MINW=int(os.environ.get("MINW") or 120)
           d=json.load(open("sites.json"))
+          def url_for(e):
+              t=e.get("type"); p=(e.get("project") or "").strip()
+              if not p: return None
+              if t=="worker": return "https://%s.india-in.workers.dev"%p
+              if t in ("pages-static","pages-build"): return "https://%s.pages.dev"%p
+              return None
           sites=[p.rstrip("/") for p in d.get("pages",[])]+[w["url"].rstrip("/") for w in d.get("workers",[])]
+          if not sites:
+              sites=[u for u in (url_for(e) for e in d.get("sites",[]) if e.get("enabled") is True) if u]
+          sites=sorted(set(sites))
+          if not sites:
+              raise SystemExit("page-test gate: 0 sites resolved from sites.json — refusing to report green on an empty run")
+          print("testing %d sites (limit %d pages each, min %d words)"%(len(sites),LIMIT,MINW))
           def get(u):
               try:
                   r=urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"Mozilla/5.0 skm-test"}),timeout=20)
@@ -55,32 +75,42 @@ jobs:
               if words<MINW: probs.append("thin %sw"%words)
               if "application/ld+json" not in html: probs.append("no JSON-LD")
               return probs
-          site_fail={}; no_sitemap={}; total_pages=0; total_bad=0; passed=0
+          site_fail={}; no_sitemap={}; blocked={}; total_pages=0; passed=0
           for s in sites:
               c,b=get(s+"/sitemap.xml")
               urls=re.findall(r"<loc>([^<]+)</loc>", b) if c==200 else []
               has_sitemap=bool(urls)
               if not urls: urls=[s+"/"]
               urls=urls[:LIMIT]
-              bad=[]
+              bad=[]; blk=[]
               for u in urls:
                   code,html=get(u); total_pages+=1
+                  if code in (403,429):
+                      blk.append("%s [HTTP %s]"%(u,code)); continue
                   probs=test_page(html,code)
                   if probs: bad.append("%s [%s]"%(u,"; ".join(probs)))
-              total_bad+=len(bad)
+              if blk: blocked[s]=blk
+              if bad: site_fail[s]=bad
               if not has_sitemap:
                   no_sitemap[s]=bad; print("NO-SITEMAP | %s"%s)
               elif bad:
-                  site_fail[s]=bad; print("FAIL %d/%d | %s"%(len(urls)-len(bad),len(urls),s))
+                  print("FAIL %d/%d | %s"%(len(urls)-len(bad)-len(blk),len(urls),s))
+              elif blk:
+                  print("BLOCKED %d/%d | %s (bot guard, not a content fail)"%(len(blk),len(urls),s))
               else:
                   passed+=1; print("PASS %d/%d | %s"%(len(urls),len(urls),s))
           print("\n===== NETWORK SUMMARY =====")
-          print("Sites: %d | pages: %d | PASSING: %d | FAILING: %d | NO-SITEMAP: %d"%(len(sites),total_pages,passed,len(site_fail),len(no_sitemap)))
+          print("Sites: %d | pages: %d | PASSING: %d | FAILING: %d | BLOCKED: %d | NO-SITEMAP: %d"%(len(sites),total_pages,passed,len(site_fail),len(blocked),len(no_sitemap)))
+          if blocked:
+              print("\n--- BLOCKED BY A BOT GUARD (not a content fail) ---")
+              for s in blocked: print("  - %s (%d page(s))"%(s,len(blocked[s])))
           if no_sitemap:
               print("\n--- NO SITEMAP (config, not content) ---")
               for s in no_sitemap: print("  - %s"%s)
           for s,bads in site_fail.items():
               print("\n%s:"%s)
               for x in bads[:6]: print("  - %s"%x)
+          if passed==0 and not site_fail:
+              raise SystemExit("page-test gate: 0 sites actually verified — refusing to report green on an empty run")
           if site_fail: raise SystemExit(1)
           PY
