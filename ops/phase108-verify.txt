@@ -1,1 +1,1 @@
-phase 10.8 gate trigger — run 2 — 12 Dec 2026 06:16 IST (sitemap-discovered URLs + evidence output)
+phase 10.8 gate trigger — run 3 — 12 Dec 2026 06:22 IST (X-DPC-Err diagnostics + control on every URL)
