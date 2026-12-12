@@ -1,1 +1,9 @@
-{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev"}
+{
+ "repo": "Demo",
+ "project": "skm-lab",
+ "dir": ".",
+ "branch": "main",
+ "verify_url": "https://skm-lab.pages.dev",
+ "requested_at": "2026-12-12T01:10:00Z",
+ "reason": "hub build: builds/tools/aadhaar-document-rule-checker + designs/layouts/aadhaar-document-rule-checker"
+}
