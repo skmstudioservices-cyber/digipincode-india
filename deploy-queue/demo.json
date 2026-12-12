@@ -3,5 +3,7 @@
   "project": "skm-lab",
   "dir": ".",
   "branch": "main",
-  "verify_url": "https://skm-lab.pages.dev"
+  "verify_url": "https://skm-lab.pages.dev",
+  "requested_at": "2026-12-12T13:10:04Z",
+  "note": "neet-2027-mode-clock build (Demo e48b2de)"
 }
