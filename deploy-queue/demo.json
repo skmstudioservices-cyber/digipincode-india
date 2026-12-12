@@ -1,9 +1,1 @@
-{
- "repo": "Demo",
- "project": "skm-lab",
- "dir": ".",
- "branch": "main",
- "verify_url": "https://skm-lab.pages.dev",
- "requested_at": "2026-12-12T07:32:00Z",
- "reason": "hub: pump pass-through clock \u2014 static city table fix (Demo 2nd commit) + build, design and 3 idea records"
-}
+{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev"}
