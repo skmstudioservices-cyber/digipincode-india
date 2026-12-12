@@ -1,0 +1,52 @@
+name: Phase 11 gate (safety — no leak, no drop, frozen files, one change)
+
+# WHY (12 Dec 2026, checklist 11.1 – 11.4):
+# Phase 11 is the last section of the D1 -> JSON migration and the only one that
+# cannot fail a build. A token pasted into a page, a DROP added to a script, a
+# frozen title edited, a second change riding along in one deploy — all four ship
+# green. This workflow is the machine that reads them:
+#
+#   11.1  no email content, credential or token in any page or log
+#   11.2  no D1 drop, no overwrite — additive export only
+#   11.3  frozen files honoured (docs/DO-NOT-TOUCH.md)
+#   11.4  one change per deploy
+#
+# A matched value is never printed — only the pattern name, the file and the line.
+# Printing the secret to prove it is not leaked is the leak.
+#
+# Read-only. No D1 query, no deploy, no write. It runs on the live site from
+# GitHub, because the agent sandbox cannot reach workers.dev.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ops/phase11-verify.txt"
+
+concurrency:
+  group: phase11-safety
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Frozen-file + safety-tag preflight (104 presence checks)
+        run: node scripts/preflight.mjs
+
+      - name: Phase 11 legs — repo tree, live pages, frozen tags, D1 code, one change
+        run: node ops/phase11-safety.mjs https://digipincode.india-in.workers.dev
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "phase 11 gate finished — a red run means a safety row is NOT met and the checklist row must stay unticked" >> $GITHUB_STEP_SUMMARY
