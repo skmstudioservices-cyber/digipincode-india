@@ -1,1 +1,3 @@
 phase 10.8 gate trigger — run 5 — 12 Dec 2026 06:38 IST (warm-then-test, rung-graded)
+
+--- health pass 13 Dec 2026 02:15 IST (daily) ---
