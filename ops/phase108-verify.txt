@@ -1,1 +1,1 @@
-phase 10.8 gate trigger — run 4 — 12 Dec 2026 06:30 IST (await fix deployed at cccfdc2)
+phase 10.8 gate trigger — run 5 — 12 Dec 2026 06:38 IST (warm-then-test, rung-graded)
