@@ -60,6 +60,30 @@ it is not part of this row, which only asserts the site survives.
 | 3 control | the same URLs without the parameter → 200, no banner, no D1-off tag |
 | 4 frozen | both `google-site-verification` metas, the `/api/collect` beacon, GA4, Ahrefs and the canonical link survive |
 
-## Result
+## Result — 🟢 12 Dec 2026, 06:45 IST
 
-See the "Result" section added after the first green run.
+Gate [run 48908318846](https://github.com/skmstudioservices-cyber/digipincode-india/actions/runs/48908318846) — **ALL LEGS PASS**. Eleven URLs, DB binding removed for each:
+
+| URL | With D1 off | Rung |
+|---|---|---|
+| `/` | 200 · 49,424 B · no banner | real render (37 states from `STATES_STATIC`) |
+| `/states/` | 200 · 47,754 B | real render |
+| `/digipin/` | 200 · 30,749 B | real render |
+| `/about/` | 200 · 34,951 B | real render |
+| `/contact/` | 200 · 34,543 B | real render |
+| `/privacy-policy/` | 200 · 36,083 B | real render |
+| `/terms/` | 200 · 35,221 B | real render |
+| `/search?q=744301` | 200 · 36,002 B | real render (static shard) |
+| village page ×3 (from the sitemap) | 200 · 47,556 / 48,216 / 47,093 B · banner | **rung 5a** — saved copy of that exact URL |
+
+Zero 5xx. Zero blank bodies. Zero error text. Control requests on the same eleven URLs: 200, no banner, no `X-DPC-D1` tag — the hook never reaches a visitor. Frozen tags all present (both verification metas, `/api/collect` beacon, GA4, Ahrefs, canonical).
+
+### The defect this row found and fixed
+
+Runs 2 and 3 measured a **silent blank page**: every hierarchy URL answered `200` with `0 B`, no `content-type`, no banner. Cause: `ladder()` is `async`, and the new tag wrapper was handed its Promise — `new Headers(undefined)` is legal and empty, and `new Response(undefined)` is a 200 with no body. Fixed by awaiting at the call site plus an `instanceof Response` guard in `tagD1Off`, both now asserted by leg 1 of the gate.
+
+Without the `X-DPC-Err` diagnostic header (monitor UA only) the gate could only have said "empty"; with it, the cause was named in one run.
+
+### Residual gap (recorded, not hidden)
+
+Hierarchy pages survive on the **saved copy** (rung 5a) when the edge cache holds one, and on the **shell** (rung 5b) when it does not — they do not yet render from `/data/tehsil/*.json`. So with D1 off and a cold cache, a village page answers with the honest "saved copy" page, not its own content. Chunk-backed hierarchy rendering is the remaining migration work; this row only asserts that nothing goes dark, and that now holds at every level.
