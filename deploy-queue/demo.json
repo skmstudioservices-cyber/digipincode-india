@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "requested_at": "2026-12-12T07:16:00Z",
- "reason": "hub: builds/tools/pump-pass-through-clock/ + builds/index.html card + designs/layouts/pump-pass-through-clock/ + ideas/ 3 records (OMC margin ledger, diesel fleet board, 2027 forecast kill)"
+ "requested_at": "2026-12-12T07:32:00Z",
+ "reason": "hub: pump pass-through clock \u2014 static city table fix (Demo 2nd commit) + build, design and 3 idea records"
 }
