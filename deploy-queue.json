@@ -1,1 +1,1 @@
-{"note":"phase 10.4 — meta description 70-165 characters everywhere: compact templates + render-time clamp in Base.astro, plus CACHE_VERSION v26 so the cached HTML picks the new copy up","repos":["digipincode-india"],"requested_at":"2026-12-11T17:56:00Z"}
+{"note":"phase 10.8 — forced D1-off test hook (?__rung=d1off) in middleware + dbFor, plus the phase108 gate (code, ten live D1-off URLs, control, frozen tags)","repos":["digipincode-india"],"requested_at":"2026-12-12T00:52:00Z"}
