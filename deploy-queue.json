@@ -1,1 +1,1 @@
-{"note":"phase 10.8 fix: ladder() is async — tagging it without await produced a silent empty 200 for hierarchy pages with D1 off. Await added + instanceof guard + gate assertions.","repos":["digipincode-india"],"requested_at":"2026-12-12T00:58:00Z"}
+{"note":"digipincode chunk publish","repos":["digipincode-india"],"requested_at":"2026-12-12T15:11:17Z"}
