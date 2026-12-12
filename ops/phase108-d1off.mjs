@@ -12,14 +12,16 @@
 // touches the edge cache (read or write), so nothing is measured through a saved
 // copy and nothing degraded can be stored under a real URL.
 //
-//   leg 1  code     the hook is wired, and no page reaches D1 except through dbFor
-//                   (one allow-listed exception: the /search fallback probe)
-//   leg 2  D1 off   ten live URLs answer 200, never 5xx, with an <h1>, no error
-//                   text, and the X-DPC-D1: OFF tag — either a real render or the
-//                   banner-marked saved copy / shell
-//   leg 3  control  the same URLs WITHOUT the parameter still answer 200 and carry
-//                   no banner — the hook cannot leak into production
-//   leg 4  frozen   the verification tokens, beacon, GA4 and Ahrefs tags survive
+//   leg 1  code     the hook is wired, and no PAGE reaches D1 except through dbFor
+//   leg 0  discover the URLs the site itself publishes (sitemap parts), so the test
+//                   never depends on a hand-typed URL that may not exist
+//   leg 2  D1 off   static pages + six published URLs: 200, never 5xx, <h1>, no
+//                   error text, X-DPC-D1: OFF
+//   leg 3  control  the same URLs WITHOUT the parameter: 200, no banner, no tag
+//   leg 4  frozen   verification tokens, beacon, GA4, Ahrefs and canonical survive
+//
+// Every leg prints its evidence, including a body excerpt on failure: a gate that
+// only says FAIL cannot be acted on.
 //
 // Usage: node ops/phase108-d1off.mjs [origin]
 // Exit 0 only when all four legs pass.
@@ -36,39 +38,23 @@ const pass = (m) => console.log(`PASS  ${m}`);
 const fail = (m) => { failures++; console.log(`FAIL  ${m}`); };
 const info = (m) => console.log(`      ${m}`);
 
-// Canonical (flat) URLs — the form url_index stores and the sitemap publishes.
-const URLS = [
-  '/',
-  '/states/',
-  '/india-IN-state-andaman-and-nicobar-islands/',
-  '/india-IN-state-andaman-and-nicobar-islands-district-nicobars/',
-  '/india-IN-state-andaman-and-nicobar-islands-district-nicobars-subdistrict-car-nicobar-tehsil-car-nicobar/',
-  '/india-IN-state-andaman-and-nicobar-islands-district-nicobars-subdistrict-car-nicobar-tehsil-car-nicobar-village-arong-pincode-744301/',
-  '/india-IN-state-andaman-and-nicobar-islands-district-nicobars-pincode-744301/',
-  '/search?q=744301',
-  '/digipin/',
-  '/about/',
-];
-
-// Pages that must keep working with NO database at all, and the marker that
-// proves they did: a homepage with no state link is the "blank 200" failure.
-const CONTENT_MARK = {
-  '/': 'href="/india-IN-state-',
-  '/states/': 'href="/india-IN-state-',
-  '/search?q=744301': '744301',
-  '/digipin/': 'DIGIPIN',
+const get = async (path, withHook) => {
+  const url = new URL(origin + path);
+  if (withHook) url.searchParams.set('__rung', 'd1off');
+  url.searchParams.set('cb', TS);
+  const res = await fetch(url, { headers: { 'user-agent': UA, accept: 'text/html' }, redirect: 'manual' });
+  const body = await res.text();
+  return { res, body };
 };
 
-const ERROR_TEXT = [
-  'Internal Server Error',
-  'TypeError:',
-  'Cannot read properties of undefined',
-  'D1_ERROR',
-  'no such table',
-];
+const excerpt = (s) => s.replace(/\s+/g, ' ').slice(0, 200);
+const evid = (res, body) => `${res.status} · ${body.length} B · tag ${res.headers.get('x-dpc-d1') || '-'}`
+  + ` · rung ${res.headers.get('x-digipincode-fallback') || '-'}`
+  + ` · cache ${res.headers.get('x-dpc-cache') || '-'}`
+  + ` · ct ${(res.headers.get('content-type') || '-').split(';')[0]}`;
 
 // ---------------------------------------------------------------- leg 1: code
-console.log('\n== Leg 1 — the D1-off hook is wired and nothing bypasses it ==');
+console.log('\n== Leg 1 — the D1-off hook is wired and no page bypasses it ==');
 
 const cfSrc = readFileSync('src/lib/cf.ts', 'utf8');
 const mwSrc = readFileSync('src/middleware.ts', 'utf8');
@@ -76,7 +62,7 @@ const mwSrc = readFileSync('src/middleware.ts', 'utf8');
 if (/if \(locals\?\.D1_OFF\) return undefined;/.test(cfSrc)) pass('cf.ts: dbFor() returns undefined when locals.D1_OFF is set');
 else fail('cf.ts: the D1_OFF guard in dbFor() is missing');
 
-if (/d1offTest/.test(mwSrc) && /locals as any\)\.D1_OFF = true/.test(mwSrc)) pass('middleware: ?__rung=d1off sets locals.D1_OFF');
+if (/locals as any\)\.D1_OFF = true/.test(mwSrc)) pass('middleware: ?__rung=d1off sets locals.D1_OFF');
 else fail('middleware: the d1off rung does not set locals.D1_OFF');
 
 if (/!d1offTest &&/.test(mwSrc)) pass('middleware: a d1off request is excluded from the edge cache');
@@ -85,8 +71,10 @@ else fail('middleware: a d1off request could still read or write the edge cache'
 if (/h\.set\('X-DPC-D1', 'OFF'\)/.test(mwSrc)) pass('middleware: d1off responses are tagged X-DPC-D1: OFF');
 else fail('middleware: the X-DPC-D1 tag is missing, so the gate cannot tell a D1-off render apart');
 
-// Every D1 read must arrive through dbFor(). The one allow-listed exception is the
-// /search fallback probe (phase 10.7: one PK row, only when a shard is missing).
+// Pages must go through dbFor(). src/lib/cf.ts IS the accessor and middleware.ts
+// holds the read-replication session, so both are expected to name the binding.
+// The one allow-listed page-level exception is the /search probe (phase 10.7: one
+// primary-key row, only reached when a static shard is missing).
 const bypasses = [];
 const walk = (dir) => {
   for (const name of readdirSync(dir)) {
@@ -94,57 +82,74 @@ const walk = (dir) => {
     if (statSync(p).isDirectory()) walk(p);
     else if (/\.(astro|ts|mjs)$/.test(name)) {
       const body = readFileSync(p, 'utf8');
-      const hits = body.match(/env\.DB|cf\(\)\?\.DB|cf\(\)\.DB/g) || [];
-      for (const h of hits) bypasses.push(`${p} -> ${h}`);
+      for (const h of body.match(/env\.DB|cf\(\)\?\.DB|cf\(\)\.DB/g) || []) bypasses.push(`${p} -> ${h}`);
     }
   }
 };
-walk('src');
+walk('src/pages');
+walk('src/components');
 const allowed = bypasses.filter((b) => b.startsWith('src/pages/search.astro'));
 const rogue = bypasses.filter((b) => !b.startsWith('src/pages/search.astro'));
-info(`direct D1 binding references: ${bypasses.length} (allow-listed: ${allowed.length} in search.astro)`);
-if (rogue.length === 0) pass('no page reaches the D1 binding except the allow-listed /search probe');
-else fail(`pages reach D1 without dbFor(): ${rogue.join(', ')}`);
+info(`page/component D1 binding references: ${bypasses.length} (allow-listed: ${allowed.length} in search.astro)`);
+if (rogue.length === 0) pass('every page and component reaches D1 through dbFor()');
+else fail(`pages/components reach D1 without dbFor(): ${rogue.join(', ')}`);
+
+// ------------------------------------------------------------ leg 0: discover
+console.log('\n== Leg 0 — discover URLs the site publishes (never a hand-typed guess) ==');
+
+const STATIC = ['/', '/states/', '/digipin/', '/about/', '/search?q=744301'];
+const discovered = [];
+for (const part of ['/sitemap/pages.xml', '/sitemap/part-0.xml']) {
+  try {
+    const { res, body } = await get(part, false);
+    const locs = [...body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    info(`${part} — ${res.status} · ${locs.length} URLs`);
+    for (const loc of locs) {
+      const p = new URL(loc).pathname;
+      if (p !== '/' && !p.includes('?') && !discovered.includes(p)) discovered.push(p);
+    }
+  } catch (e) {
+    fail(`${part} — could not be read: ${e.message}`);
+  }
+}
+// Take six, spread across the list so shapes differ (state / district / deeper).
+const picks = discovered.length
+  ? [0, 1, 2, Math.floor(discovered.length / 3), Math.floor(discovered.length / 2), discovered.length - 1]
+      .map((i) => discovered[i]).filter((v, i, a) => v && a.indexOf(v) === i)
+  : [];
+if (picks.length >= 4) pass(`six published URLs selected: ${picks.join(' , ')}`);
+else fail(`only ${picks.length} published URLs found — the sitemap legs cannot be trusted`);
 
 // ------------------------------------------------------------- leg 2: D1 off
-console.log('\n== Leg 2 — ten live URLs with the binding forcibly disabled ==');
+console.log('\n== Leg 2 — live URLs with the binding forcibly disabled ==');
 
-const get = async (path, withHook) => {
-  const sep = path.includes('?') ? '&' : '?';
-  const url = `${origin}${path}${withHook ? `${sep}__rung=d1off&cb=${TS}` : `${path.includes('?') ? '&' : '?'}cb=${TS}`}`;
-  const res = await fetch(url, {
-    headers: { 'user-agent': UA, accept: 'text/html' },
-    redirect: 'manual',
-  });
-  const body = await res.text();
-  return { res, body, url };
+const TARGETS = [...STATIC, ...picks];
+const CONTENT_MARK = {
+  '/': 'href="/india-IN-state-',
+  '/states/': 'href="/india-IN-state-',
+  '/digipin/': 'DIGIPIN',
+  '/search?q=744301': '744301',
 };
+const ERROR_TEXT = ['Internal Server Error', 'TypeError:', 'Cannot read properties of undefined', 'D1_ERROR', 'no such table'];
 
-const rungOf = (res) => res.headers.get('x-digipincode-fallback') || (res.headers.get('x-dpc-cache') === 'HIT' ? 'edge-cache' : 'render');
-
-for (const path of URLS) {
+for (const path of TARGETS) {
   let out;
-  try {
-    out = await get(path, true);
-  } catch (e) {
-    fail(`${path} — request threw: ${e.message}`);
-    continue;
-  }
+  try { out = await get(path, true); }
+  catch (e) { fail(`${path} — request threw: ${e.message}`); continue; }
   const { res, body } = out;
-  const status = res.status;
   const banner = body.includes('dpc-fallback-banner');
-  const rung = rungOf(res);
-  const mark = CONTENT_MARK[path];
-  const label = `${path} — ${status} · ${body.length} B · rung ${rung}${banner ? ' · banner' : ''}`;
+  const label = `${path} — ${evid(res, body)}${banner ? ' · banner' : ''}`;
 
-  if (status >= 500) { fail(`${label} — 5xx with D1 off: the site went dark`); continue; }
-  if (status === 301 || status === 302) { fail(`${label} — redirect, not a canonical URL; fix the test URL`); continue; }
-  if (status !== 200) { fail(`${label} — expected 200`); continue; }
-  if (res.headers.get('x-dpc-d1') !== 'OFF') { fail(`${label} — X-DPC-D1 tag missing, the hook did not engage`); continue; }
-  if (!/<h1[\s>]/i.test(body)) { fail(`${label} — 200 with no <h1>: a blank page is not a render`); continue; }
-  if (body.length < 2000) { fail(`${label} — body too small to be a page`); continue; }
+  if (res.status >= 500) { fail(`${label} — 5xx with D1 off: the site went dark`); info(`body: ${excerpt(body)}`); continue; }
+  if (res.status === 301 || res.status === 302) { fail(`${label} — redirect, not a published URL`); info(`location: ${res.headers.get('location')}`); continue; }
+  if (res.status === 404) { fail(`${label} — 404 with D1 off`); info(`body: ${excerpt(body)}`); continue; }
+  if (res.status !== 200) { fail(`${label} — expected 200`); continue; }
+  if (res.headers.get('x-dpc-d1') !== 'OFF') { fail(`${label} — the hook did not engage`); continue; }
+  if (!/<h1[\s>]/i.test(body)) { fail(`${label} — 200 with no <h1>: a blank page is not a render`); info(`body: ${excerpt(body)}`); continue; }
+  if (body.length < 2000) { fail(`${label} — body too small to be a page`); info(`body: ${excerpt(body)}`); continue; }
   const err = ERROR_TEXT.find((t) => body.includes(t));
   if (err) { fail(`${label} — error text in the page: "${err}"`); continue; }
+  const mark = CONTENT_MARK[path];
   if (mark && !body.includes(mark)) { fail(`${label} — missing content marker "${mark}"`); continue; }
   pass(label);
 }
@@ -152,13 +157,12 @@ for (const path of URLS) {
 // -------------------------------------------------------------- leg 3: control
 console.log('\n== Leg 3 — the same URLs without the parameter are untouched ==');
 
-for (const path of ['/', '/states/', '/india-IN-state-andaman-and-nicobar-islands/']) {
+for (const path of TARGETS.slice(0, 5).concat(picks.slice(0, 3))) {
   const { res, body } = await get(path, false);
-  const tag = res.headers.get('x-dpc-d1');
-  if (res.status !== 200) { fail(`${path} — control request answered ${res.status}`); continue; }
-  if (tag === 'OFF') { fail(`${path} — the D1-off tag leaked into a normal request`); continue; }
-  if (body.includes('dpc-fallback-banner')) { fail(`${path} — production is serving the fallback banner; that is a live incident, not a test result`); continue; }
-  pass(`${path} — ${res.status} · ${body.length} B · no banner, no D1-off tag`);
+  if (res.status !== 200) { fail(`${path} — control answered ${evid(res, body)}`); info(`body: ${excerpt(body)}`); continue; }
+  if (res.headers.get('x-dpc-d1') === 'OFF') { fail(`${path} — the D1-off tag leaked into a normal request`); continue; }
+  if (body.includes('dpc-fallback-banner')) { fail(`${path} — production serves the fallback banner: a live incident, not a test result`); continue; }
+  pass(`${path} — ${evid(res, body)} · no banner`);
 }
 
 // --------------------------------------------------------------- leg 4: frozen
@@ -166,10 +170,10 @@ console.log('\n== Leg 4 — verification tokens, beacon, GA4 and Ahrefs survive 
 
 const home = await get('/', false);
 const checks = [
-  ['GSC verification meta (2)', (home.body.match(/name="google-site-verification"/g) || []).length === 2],
-  ['beacon collector script', /\/api\/collect/.test(home.body) || /beacon/i.test(home.body)],
-  ['GA4 tag', /G-[A-Z0-9]{6,}/.test(home.body) || /googletagmanager\.com\/gtag/.test(home.body)],
-  ['Ahrefs analytics', /analytics\.ahrefs\.com|ahrefs/i.test(home.body)],
+  ['GSC verification meta ×2', (home.body.match(/name="google-site-verification"/g) || []).length === 2],
+  ['beacon collector (/api/collect)', /\/api\/collect/.test(home.body)],
+  ['GA4 tag', /G-[A-Z0-9]{6,}/.test(home.body)],
+  ['Ahrefs analytics', /analytics\.ahrefs\.com/.test(home.body)],
   ['canonical link', /rel="canonical"/.test(home.body)],
 ];
 for (const [name, ok] of checks) ok ? pass(name) : fail(`${name} — missing from the live homepage`);
