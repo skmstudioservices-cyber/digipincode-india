@@ -6,6 +6,15 @@ on:
     paths-ignore:
       - 'deploy-queue/**'
       - 'pages-admin-queue/**'
+      # 13 Dec 2026 (health pass): same defect deploy.yml fixed in Phase 10.3.
+      # A gate script, an ops note or a workflow edit cannot change the built
+      # site, yet every push to main rebuilt and redeployed the Pages mirror —
+      # this health pass's own ops/phase108-verify.txt stamp started a build
+      # (run 49023556812) for zero site change. The free tier allows 500
+      # builds/month, so each of these is a wasted unit.
+      - '.github/workflows/**'
+      - 'ops/**'
+      - 'docs/**'
     branches: [main]
 
 concurrency:
