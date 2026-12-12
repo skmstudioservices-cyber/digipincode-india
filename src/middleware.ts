@@ -302,8 +302,15 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // Query strings are intentionally NOT excluded: the cache key below already
   // ignores them, so ?utm=/?fbclid= bot hits share the cached entry instead of
   // bypassing the cache and burning a D1 read on every request.
+  // Phase 10.8 (12 Dec 2026) — D1-off test request (?__rung=d1off). It must never
+  // read or write the edge cache: a cache HIT would answer the request for it, and a
+  // cache WRITE could store a degraded render under a real URL. Computed here because
+  // `cacheable` needs it; the locals flag is set further down, next to the other rungs.
+  const d1offTest = (url.searchParams.get('__rung') || '').toLowerCase() === 'd1off'
+    && /skm-site-monitor|skm-network-audit|googlebot/i.test(_uaGeo);
   const cacheable =
     req.method === 'GET' &&
+    !d1offTest &&
     !url.pathname.includes('.') &&
     !SKIP.some((p) => url.pathname === p || url.pathname.startsWith(p));
   const cache = (globalThis as any).caches?.default;
@@ -440,6 +447,22 @@ h1{font-size:1.6rem}a{color:#2563eb}</style></head><body>
     if (rungTest === 'shell') return serveShell('test-shell');
   }
 
+  // --- 10.8 forced D1-off (test only) ---------------------------------
+  // Deliberately NOT a rung that returns a response: it takes the binding away and
+  // lets the page render for real, so the gate exercises the production path and
+  // whatever the ladder does with a genuine failure. Only our own monitors (or
+  // Googlebot, read-only) can ask for it, and the response is tagged so the gate can
+  // tell an honest D1-off render from a normal one.
+  if (d1offTest) (context.locals as any).D1_OFF = true;
+  const tagD1Off = (r: Response): Response => {
+    if (!d1offTest) return r;
+    try {
+      const h = new Headers(r.headers);
+      h.set('X-DPC-D1', 'OFF');
+      return new Response(r.body, { status: r.status, headers: h });
+    } catch { return r; }
+  };
+
   // Pressure already on: do not walk into D1 again for a page we can serve
   // from cache. This is what keeps a quota block from becoming an outage.
   if (cacheable && (await underPressure())) {
@@ -495,7 +518,7 @@ h1{font-size:1.6rem}a{color:#2563eb}</style></head><body>
     // never a 5xx. A quota error also raises the pressure flag so the next
     // requests skip D1 entirely for five minutes.
     if (isQuotaError(e)) await markPressure();
-    return ladder(isQuotaError(e) ? 'quota' : 'error');
+    return tagD1Off(ladder(isQuotaError(e) ? 'quota' : 'error'));
   }
 
   if (cacheable && cache && res.status === 200 && (res.headers.get('content-type') || '').includes('text/html')
@@ -529,7 +552,7 @@ h1{font-size:1.6rem}a{color:#2563eb}</style></head><body>
     } catch {
       /* caching must never break the page */
     }
-    return fresh;
+    return tagD1Off(fresh);
   }
-  return res;
+  return tagD1Off(res);
 });

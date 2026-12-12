@@ -1,0 +1,52 @@
+name: Phase 10.8 gate (site renders with D1 forcibly disabled)
+
+# WHY (12 Dec 2026, checklist 10.8 "Site renders with D1 forcibly disabled"):
+# the D1 -> JSON migration exists because the free-tier 5,000,000 rows/day cap was
+# spent on 8 Dec 2026 and the site went dark. Phase 4 built the never-go-dark ladder
+# and 4.4 proved each rung can be forced, but neither answers the actual question:
+# with the DB BINDING GONE, does a real request still come back 200 with something a
+# human can read?
+#
+# The hook under test: `?__rung=d1off` on a request from our own monitor UA makes
+# middleware set locals.D1_OFF, so src/lib/cf.ts dbFor() returns undefined and every
+# read path behaves exactly as it would with no binding. That request never reads or
+# writes the edge cache, so no saved copy can answer for it and no degraded render
+# can be stored under a real URL. The response carries `X-DPC-D1: OFF`.
+#
+#   leg 1  code     the hook is wired; no page reaches D1 except through dbFor
+#                   (one allow-listed exception: the /search fallback probe, 1 row)
+#   leg 2  D1 off   ten live URLs answer 200, never 5xx, with an <h1>, no error text
+#   leg 3  control  the same URLs without the parameter are untouched by the hook
+#   leg 4  frozen   verification tokens, beacon, GA4, Ahrefs and canonical survive
+#
+# A red run means "the site would go dark without D1" — never "measured bad".
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ops/phase108-verify.txt"
+  schedule:
+    - cron: "40 0 * * *"
+
+concurrency:
+  group: phase108-d1off
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Legs 1-4 — code wiring, ten D1-off URLs, control, frozen tags
+        run: |
+          set -euo pipefail
+          node ops/phase108-d1off.mjs https://digipincode.india-in.workers.dev
