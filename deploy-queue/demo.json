@@ -1,1 +1,8 @@
-{"repo": "Demo", "project": "skm-lab", "dir": ".", "branch": "main", "verify_url": "https://skm-lab.pages.dev"}
+{
+  "repo": "Demo",
+  "project": "skm-lab",
+  "dir": ".",
+  "branch": "main",
+  "verify_url": "https://skm-lab.pages.dev",
+  "requested_at": "2026-12-13T12:35:00Z"
+}
