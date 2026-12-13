@@ -1,1 +1,1 @@
-usage print 2026-12-11T20:37:27Z · phase 10.7 run: confirm the daily read cap that deferred leg 2
+usage print 2026-12-13T09:39Z · health pass: prove the maintenance-alias gate fix green (12 Dec gate day)

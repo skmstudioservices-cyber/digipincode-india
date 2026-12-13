@@ -13,4 +13,11 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           npx --yes wrangler d1 execute pincode-india-db --remote --command "SELECT name, tbl_name FROM sqlite_master WHERE type='index' AND name LIKE 'idx_%' ORDER BY tbl_name, name;" --json
-          npx --yes wrangler d1 execute pincode-india-db --remote --command "SELECT COUNT(*) AS villages FROM villages; SELECT COUNT(*) AS panchayats FROM lgd_panchayats;" --json
+          # 13 Dec 2026: COUNT(*) on villages reads all 384,479 rows per run (7.7% of the
+          # 5,000,000/day free cap) for one number — forbidden by
+          # docs/D1-CHEAP-HEALTH-CHECKS.md. MAX(rowid) is the primary key, so it is one
+          # index seek: 2 rows read, same answer (384,479 — rowids are dense, the table was
+          # bulk-loaded once and never deleted from). lgd_panchayats is empty today, so
+          # COALESCE keeps it at 0 instead of NULL. If a delete ever runs on villages,
+          # take one COUNT(*) that day and rebuild density (see the doc).
+          npx --yes wrangler d1 execute pincode-india-db --remote --command "SELECT (SELECT MAX(rowid) FROM villages) AS villages, (SELECT COALESCE(MAX(rowid),0) FROM lgd_panchayats) AS panchayats;" --json

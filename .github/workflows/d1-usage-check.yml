@@ -136,7 +136,13 @@ jobs:
           # with ^[[:space:]]* — without it the exclusion silently matched nothing and
           # the alarm fired on the very statements it was meant to skip.
           is_maintenance() {
-            printf '%s' "$1" | grep -qE '^[[:space:]]*SELECT COUNT\(\*\) AS n FROM (villages|pincodes|states|districts|sub_districts);[[:space:]]*$' && return 0
+            # 13 Dec 2026 fix: the alias is not always `n`. db-index-verify.yml writes
+            # `SELECT COUNT(*) AS villages FROM villages` (alias = the table name), which
+            # the `AS n` pattern missed — so the gate went RED on the 12 Dec gate day for
+            # a statement that IS the integrity proof, the exact false alarm this list
+            # exists to prevent. Match any alias, but only over the five known tables, so
+            # a genuine full-table scan on any other table still fails the gate.
+            printf '%s' "$1" | grep -qE '^[[:space:]]*SELECT COUNT\(\*\) AS [A-Za-z_][A-Za-z0-9_]* FROM (villages|pincodes|states|districts|sub_districts);[[:space:]]*$' && return 0
             # The same proof written as one statement of scalar subqueries (409,110 rows
             # = every row in all five tables). Ran on the 9 Dec gate day, and again on
             # 10 Dec (404,067 rows, villages + pincodes) — it is a habit, not a one-off.
@@ -193,7 +199,7 @@ jobs:
           MAINT=$(jq -r '.result[]? | [.rows_read, (.query | gsub("[\n\r\t]+"; " "))] | @tsv' \
             /tmp/ins-pincode-india-db.json /tmp/ins-seo-keywords-db.json 2>/dev/null \
             | awk -F'\t' '
-                $2 ~ /^[[:space:]]*SELECT COUNT\(\*\) AS n FROM (villages|pincodes|states|districts|sub_districts);[[:space:]]*$/ {s+=$1; next}
+                $2 ~ /^[[:space:]]*SELECT COUNT\(\*\) AS [A-Za-z_][A-Za-z0-9_]* FROM (villages|pincodes|states|districts|sub_districts);[[:space:]]*$/ {s+=$1; next}
                 $2 ~ /^[[:space:]]*SELECT \(SELECT COUNT\(\*\) FROM villages\) AS villages/ {s+=$1}
                 END {print s+0}')
           MAINT=${MAINT:-0}
