@@ -164,6 +164,14 @@ jobs:
             # count(*) FROM places) AS places, ...` (429,801 rows in one run on 12 Dec).
             # Case-insensitive, alias-agnostic: the shape is the proof, not the spelling.
             printf '%s' "$1" | grep -qiE '^[[:space:]]*SELECT \(SELECT count\(\*\) FROM [a-z_]+\)' && return 0
+            # 13 Dec 2026 (fourth shape): the phase-12 sitemap proof. One statement
+            # counts url_index and sums the two path ranges to prove the old OR query
+            # and the new two-range query return the same set (163,893 rows, one run,
+            # 13 Dec). It is a verification that runs once per fix, not site code.
+            # Anchored on the proof's own column list, so it cannot swallow a real
+            # regression: the site's own url_index statements are LIMIT-capped and
+            # would still alarm above 100,000 rows per run.
+            printf '%s' "$1" | grep -qE '^[[:space:]]*SELECT COUNT\(\*\) AS total, SUM\(url_path >= ' && return 0
             return 1
           }
           # Retired statements — added 10 Dec 2026.
