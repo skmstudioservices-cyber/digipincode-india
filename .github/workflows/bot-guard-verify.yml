@@ -127,6 +127,41 @@ jobs:
           echo "RESULT: $([ $fail -eq 0 ] && echo CONTENT-ALL-PASS || echo CONTENT-FAILURES)"
           exit $fail
 
+      # 14 Dec 2026 (health pass): the UA matrix above only checks that
+      # /sitemap.xml ANSWERS 200 — it never reads the XML. The network Page Test
+      # Gate does read it, but from a US runner with a UA the India-first geo
+      # guard refuses, so it reported "NO-SITEMAP" for a sitemap that actually
+      # serves 8 parts. This step reads the index and one child sitemap as our own
+      # allowlisted monitor UA and asserts the CONTENT. No ?cb= on purpose: a
+      # cache-buster would force a cold keyset walk (~15,000 D1 rows) on every run.
+      - name: Rendered sitemaps (index + child, content-level)
+        run: |
+          set +e
+          U="https://digipincode.india-in.workers.dev"
+          MUA='skm-site-monitor/1.0 (+https://digipincode.india-in.workers.dev/)'
+          fail=0
+          IDX=$(curl -s -m 30 -A "$MUA" -w '\n%{http_code}' "$U/sitemap.xml")
+          IDXCODE=$(printf %s "$IDX" | tail -n1); IDXBODY=$(printf %s "$IDX" | sed '$d')
+          PARTS=$(printf %s "$IDXBODY" | grep -c '<sitemap>')
+          echo "sitemap index http=$IDXCODE bytes=$(printf %s "$IDXBODY" | wc -c) parts=$PARTS"
+          [ "$IDXCODE" = "200" ] || { echo "FAIL sitemap index not 200"; fail=1; }
+          printf %s "$IDXBODY" | grep -q '<sitemapindex' || { echo "FAIL sitemap index is not a <sitemapindex>"; fail=1; }
+          printf %s "$IDXBODY" | grep -q '/sitemap/pages.xml' || { echo "FAIL sitemap index does not list /sitemap/pages.xml"; fail=1; }
+          [ "$PARTS" -ge 2 ] || { echo "FAIL sitemap index lists fewer than 2 children (parts=$PARTS)"; fail=1; }
+          PG=$(curl -s -m 30 -A "$MUA" -w '\n%{http_code}' "$U/sitemap/pages.xml")
+          PGCODE=$(printf %s "$PG" | tail -n1); PGBODY=$(printf %s "$PG" | sed '$d')
+          PGLOCS=$(printf %s "$PGBODY" | grep -c '<loc>')
+          echo "pages sitemap http=$PGCODE urls=$PGLOCS"
+          [ "$PGCODE" = "200" ] && [ "$PGLOCS" -ge 20 ] || { echo "FAIL /sitemap/pages.xml empty or not 200"; fail=1; }
+          P0=$(curl -s -m 40 -A "$MUA" -w '\n%{http_code}' "$U/sitemap/part-0.xml")
+          P0CODE=$(printf %s "$P0" | tail -n1); P0BODY=$(printf %s "$P0" | sed '$d')
+          P0LOCS=$(printf %s "$P0BODY" | grep -c '<loc>')
+          echo "part-0 sitemap http=$P0CODE urls=$P0LOCS"
+          [ "$P0CODE" = "200" ] && [ "$P0LOCS" -ge 1000 ] || { echo "FAIL /sitemap/part-0.xml empty or not 200"; fail=1; }
+          printf %s "$P0BODY" | grep -q 'india-IN-state-' || { echo "FAIL part-0 URLs are not the flat state scheme"; fail=1; }
+          echo "RESULT: $([ $fail -eq 0 ] && echo SITEMAP-ALL-PASS || echo SITEMAP-FAILURES)"
+          exit $fail
+
       - name: Rendered robots.txt (per bot, content-level)
         run: |
           set +e
