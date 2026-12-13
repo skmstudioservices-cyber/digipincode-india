@@ -5,6 +5,7 @@ name: Bot Guard Verify
 # Dispatch after any middleware change; also safe to run in the daily cron.
 
 on:
+  # 13 Dec 2026 (health pass): re-run the rendered-content proof after the 04:34Z deploy.
   workflow_dispatch:
   # 10 Dec 2026 (phase 5.2): the GitHub App cannot dispatch workflows, so the
   # bot-policy verify must trigger itself. Any robots.txt or middleware change
