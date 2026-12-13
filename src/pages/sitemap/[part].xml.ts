@@ -47,24 +47,35 @@ export async function GET({ request, params, locals }) {
 // walking them one after the other returns the same rows in the same order, and each
 // query uses idx_url_index_path for BOTH the range and the ORDER BY — so LIMIT stops
 // at 15,000 instead of the whole set. Same rows, same order, ~87% fewer reads.
+// Phase 13 (14 Dec 2026): the lower bound was always `url_path > cursor`, with
+// cursor = '' when null. SQLite then took `url_path > ''` as the index bound and
+// kept `>= 'india-IN-'` as a residual filter, so the first page of the SECOND
+// range walked the whole '/'-prefixed block before it matched: measured on
+// pincode-india-db, part-6 read 41,457 rows to return 15,000. Bound each range
+// with its own start instead — `>= start` when the cursor is null or sorts below
+// the range — and the same 15,000 rows cost 15,000 reads (identical first and
+// last url_path, checked against the live DB before the change).
 const RANGES = [
-  "url_path >= '/india-IN-' AND url_path < '/india-IN.'",
-  "url_path >= 'india-IN-' AND url_path < 'india-IN.'",
+  { lo: '/india-IN-', hi: '/india-IN.' },
+  { lo: 'india-IN-', hi: 'india-IN.' },
 ];
 const COLS = 'url_path, kind, state_slug, district_slug, pincode';
 
 async function takeAfter(db: any, cursor: string | null, limit: number): Promise<any[]> {
   const out: any[] = [];
-  // '' sorts before every url_path, so a null cursor needs no separate statement.
-  const from = cursor || '';
   for (const range of RANGES) {
     const want = limit - out.length;
     if (want <= 0) break;
+    // '/' (0x2F) sorts before 'i' (0x69), so a cursor from the first range sits
+    // below the second range's start and must not be used as its lower bound.
+    const useCursor = !!cursor && cursor > range.lo;
+    const op = useCursor ? '>' : '>=';
+    const from = useCursor ? cursor : range.lo;
     try {
       const r = await db.prepare(
-        `SELECT ${COLS} FROM url_index WHERE url_path > ? AND ${range}`
-        + " AND instr(url_path,'/') <= 1 ORDER BY url_path LIMIT ?"
-      ).bind(from, want).all();
+        `SELECT ${COLS} FROM url_index WHERE url_path ${op} ?`
+        + " AND url_path < ? AND instr(url_path,'/') <= 1 ORDER BY url_path LIMIT ?"
+      ).bind(from, range.hi, want).all();
       for (const row of ((r as any).results || [])) out.push(row);
     } catch {}
   }
