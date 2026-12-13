@@ -13,9 +13,8 @@ const MAX_HOPS = 3;
 // ("/india-IN-…", the majority) and without ("india-IN-…"). Both are valid and the
 // resolver now matches either. The two ranges below cover both, and the trailing
 // instr() rejects the two-segment "/india-IN/state-…" form, which cannot resolve.
-const VALID = "((url_path >= '/india-IN-' AND url_path < '/india-IN.')"
-            + " OR (url_path >= 'india-IN-' AND url_path < 'india-IN.'))"
-            + " AND instr(url_path,'/') <= 1";
+// Phase 12 (13 Dec 2026): the two ranges and the instr() guard now live in RANGES /
+// takeAfter() below, one statement per range instead of one OR'd statement.
 
 const EMPTY_URLSET =
   '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>';
@@ -37,6 +36,39 @@ export async function GET({ request, params, locals }) {
   } catch {
     return xmlResponse(EMPTY_URLSET, 300);
   }
+}
+
+// Phase 12 (13 Dec 2026): the single OR query cost 229,264 rows per run. SQLite could
+// not keep index order across a MULTI-INDEX OR, so it built a temp B-tree and
+// materialised every in-range row (114,631) twice before applying LIMIT — index +
+// table per row. The D1 Usage Check gate alarms above 100,000 rows per statement per
+// run, so the sitemap tripped it daily and blocked phase 5.3.
+// The two ranges are disjoint and ordered ('/' = 0x2F sorts before 'i' = 0x69), so
+// walking them one after the other returns the same rows in the same order, and each
+// query uses idx_url_index_path for BOTH the range and the ORDER BY — so LIMIT stops
+// at 15,000 instead of the whole set. Same rows, same order, ~87% fewer reads.
+const RANGES = [
+  "url_path >= '/india-IN-' AND url_path < '/india-IN.'",
+  "url_path >= 'india-IN-' AND url_path < 'india-IN.'",
+];
+const COLS = 'url_path, kind, state_slug, district_slug, pincode';
+
+async function takeAfter(db: any, cursor: string | null, limit: number): Promise<any[]> {
+  const out: any[] = [];
+  // '' sorts before every url_path, so a null cursor needs no separate statement.
+  const from = cursor || '';
+  for (const range of RANGES) {
+    const want = limit - out.length;
+    if (want <= 0) break;
+    try {
+      const r = await db.prepare(
+        `SELECT ${COLS} FROM url_index WHERE url_path > ? AND ${range}`
+        + " AND instr(url_path,'/') <= 1 ORDER BY url_path LIMIT ?"
+      ).bind(from, want).all();
+      for (const row of ((r as any).results || [])) out.push(row);
+    } catch {}
+  }
+  return out;
 }
 
 async function buildPart({ request, params, locals }): Promise<Response> {
@@ -65,8 +97,7 @@ async function buildPart({ request, params, locals }): Promise<Response> {
 
   if (i === 0) {
     try {
-      const r = await db.prepare('SELECT url_path, kind, state_slug, district_slug, pincode FROM url_index WHERE ' + VALID + ' ORDER BY url_path LIMIT ?').bind(CHUNK).all();
-      results = (r as any).results || [];
+      results = await takeAfter(db, null, CHUNK);
       if (results.length === CHUNK) {
         const nextStart = results[results.length - 1].url_path;
         try { await db.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('part_start_15k_v3_1', ?)").bind(nextStart).run(); } catch {}
@@ -82,8 +113,7 @@ async function buildPart({ request, params, locals }): Promise<Response> {
 
     if (startCursor) {
       try {
-        const r = await db.prepare('SELECT url_path, kind, state_slug, district_slug, pincode FROM url_index WHERE url_path > ? AND ' + VALID + ' ORDER BY url_path LIMIT ?').bind(startCursor, CHUNK).all();
-        results = (r as any).results || [];
+        results = await takeAfter(db, startCursor, CHUNK);
         if (results.length === CHUNK) {
           const nextStart = results[results.length - 1].url_path;
           try { await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(`part_start_15k_v3_${i + 1}`, nextStart).run(); } catch {}
@@ -107,30 +137,32 @@ async function buildPart({ request, params, locals }): Promise<Response> {
           let cur = nearestIdx;
           let curCursor = nearestCursor;
           while (cur < i && curCursor) {
-            const nx = await db.prepare('SELECT url_path, kind, state_slug, district_slug, pincode FROM url_index WHERE url_path > ? AND ' + VALID + ' ORDER BY url_path LIMIT ?').bind(curCursor, CHUNK).all();
-            const arr = (nx as any).results || [];
+            const arr = await takeAfter(db, curCursor, CHUNK);
             if (!arr.length) { curCursor = null; break; }
             curCursor = arr[arr.length - 1].url_path;
             cur++;
             try { await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(`part_start_15k_v3_${cur}`, curCursor).run(); } catch {}
           }
           if (cur === i && curCursor) {
-            const r4 = await db.prepare('SELECT url_path, kind, state_slug, district_slug, pincode FROM url_index WHERE url_path > ? AND ' + VALID + ' ORDER BY url_path LIMIT ?').bind(curCursor, CHUNK).all();
-            results = (r4 as any).results || [];
+            results = await takeAfter(db, curCursor, CHUNK);
           }
         } else {
-          // Bounded OFFSET fallback if no cursor exists
-          const offset = i * CHUNK;
-          const r5 = await db.prepare('SELECT url_path, kind, state_slug, district_slug, pincode FROM url_index WHERE ' + VALID + ' ORDER BY url_path LIMIT ? OFFSET ?').bind(CHUNK, offset).all();
-          results = (r5 as any).results || [];
+          // No cursor anywhere yet (phase 12): walk forward from the first row and
+          // store each chunk start as we pass it. Same rows as the old OFFSET, but
+          // every statement is LIMIT-bounded instead of a full-range sort.
+          let walkCursor: string | null = null;
+          let cur = 0;
+          while (cur <= i) {
+            const arr = await takeAfter(db, walkCursor, CHUNK);
+            if (!arr.length) break;
+            if (cur === i) results = arr;
+            walkCursor = arr[arr.length - 1].url_path;
+            try { await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(`part_start_15k_v3_${cur + 1}`, walkCursor).run(); } catch {}
+            if (arr.length < CHUNK) break;
+            cur++;
+          }
           if (results.length) {
-            try {
-              const prevStart = results[0].url_path;
-              await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(cursorKey, prevStart).run();
-              if (results.length === CHUNK) {
-                await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(`part_start_15k_v3_${i + 1}`, results[results.length - 1].url_path).run();
-              }
-            } catch {}
+            try { await db.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?, ?)').bind(cursorKey, results[0].url_path).run(); } catch {}
           }
         }
       } catch {}
