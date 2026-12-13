@@ -1,1 +1,2 @@
 phase 10.2 re-gate: sitemap pincode URLs are now the plain canonical form (11 Dec 2026)
+phase 12 re-gate (13 Dec 2026 10:11 IST): sitemap parts now walk url_index ranges one statement at a time; same rows, same order, ~87% fewer D1 reads per part.
