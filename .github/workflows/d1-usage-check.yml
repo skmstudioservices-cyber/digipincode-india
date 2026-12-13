@@ -172,6 +172,17 @@ jobs:
             # regression: the site's own url_index statements are LIMIT-capped and
             # would still alarm above 100,000 rows per run.
             printf '%s' "$1" | grep -qE '^[[:space:]]*SELECT COUNT\(\*\) AS total, SUM\(url_path >= ' && return 0
+            # 13 Dec 2026 (fifth shape): the cross-table row-count proof written as
+            # UNION ALL — `SELECT 'pincodes' t, COUNT(*) n FROM pincodes UNION ALL
+            # SELECT 'villages', COUNT(*) FROM villages ...` (404,950 rows in one run
+            # on 13 Dec, during the health pass). Same integrity proof as the scalar
+            # subquery form above, spelled differently; the first alias `t` and the
+            # `COUNT(*) n` pair exist only in a hand-written proof. Site code never
+            # runs a cross-table UNION count, so this cannot swallow a regression.
+            # Cheaper form for future proofs: MAX(rowid) + COUNT on one table, or the
+            # docs/D1-CHEAP-HEALTH-CHECKS.md recipe — a full-table count is a real
+            # read even when it is only a proof.
+            printf '%s' "$1" | grep -qiE "^[[:space:]]*SELECT '[a-z_]+' (AS )?t, COUNT\(\\*\)( AS)? n FROM [a-z_]+ UNION ALL SELECT" && return 0
             return 1
           }
           # Retired statements — added 10 Dec 2026.
