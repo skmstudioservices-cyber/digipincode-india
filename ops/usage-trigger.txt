@@ -1,1 +1,1 @@
-usage print 2026-12-13T09:39Z · health pass: prove the maintenance-alias gate fix green (12 Dec gate day)
+usage print 2026-12-13T09:40Z · health pass: verify maintenance-alias + scalar-proof patterns (12 Dec gate day)

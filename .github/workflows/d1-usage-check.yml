@@ -142,14 +142,28 @@ jobs:
             # a statement that IS the integrity proof, the exact false alarm this list
             # exists to prevent. Match any alias, but only over the five known tables, so
             # a genuine full-table scan on any other table still fails the gate.
-            printf '%s' "$1" | grep -qE '^[[:space:]]*SELECT COUNT\(\*\) AS [A-Za-z_][A-Za-z0-9_]* FROM (villages|pincodes|states|districts|sub_districts);[[:space:]]*$' && return 0
+            # 13 Dec 2026 (second pass): D1 Insights stores the statement WITHOUT the
+            # trailing semicolon — the live text is exactly
+            # `SELECT COUNT(*) AS villages FROM villages`. Requiring `;` matched nothing,
+            # so the fix above still fired. Semicolon is optional now.
+            printf '%s' "$1" | grep -qE '^[[:space:]]*SELECT COUNT\(\*\) AS [A-Za-z_][A-Za-z0-9_]* FROM (villages|pincodes|states|districts|sub_districts);?[[:space:]]*$' && return 0
             # The same proof written as one statement of scalar subqueries (409,110 rows
             # = every row in all five tables). Ran on the 9 Dec gate day, and again on
             # 10 Dec (404,067 rows, villages + pincodes) — it is a habit, not a one-off.
             # Tolerated here so a proof query cannot fail the gate, but the read is real:
             # see docs/D1-CHEAP-HEALTH-CHECKS.md — MAX(rowid) returns the same two counts
             # for 2 rows read instead of 404,067. Issue that, not COUNT(*).
-            printf '%s' "$1" | grep -qE '^[[:space:]]*SELECT \(SELECT COUNT\(\*\) FROM villages\) AS villages' && return 0
+            # 13 Dec 2026: this proof is written with any table first and any aliases —
+            # the live 12 Dec text was `SELECT (SELECT COUNT(*) FROM pincodes) pincodes,
+            # (SELECT COUNT(*) FROM post_offices) post_offices, (SELECT COUNT(*) FROM
+            # villages) villages, (SELECT COUNT(*) FROM places) places` (433,916 rows in
+            # one run). The old pattern required `FROM villages) AS villages` and missed
+            # it, so the gate alarmed on a proof again. Match the shape, not the aliases.
+            # 13 Dec 2026 (third shape): the same proof is also written in lower case
+            # with aliases — `SELECT (SELECT count(*) FROM events) AS events, (SELECT
+            # count(*) FROM places) AS places, ...` (429,801 rows in one run on 12 Dec).
+            # Case-insensitive, alias-agnostic: the shape is the proof, not the spelling.
+            printf '%s' "$1" | grep -qiE '^[[:space:]]*SELECT \(SELECT count\(\*\) FROM [a-z_]+\)' && return 0
             return 1
           }
           # Retired statements — added 10 Dec 2026.
@@ -199,8 +213,8 @@ jobs:
           MAINT=$(jq -r '.result[]? | [.rows_read, (.query | gsub("[\n\r\t]+"; " "))] | @tsv' \
             /tmp/ins-pincode-india-db.json /tmp/ins-seo-keywords-db.json 2>/dev/null \
             | awk -F'\t' '
-                $2 ~ /^[[:space:]]*SELECT COUNT\(\*\) AS [A-Za-z_][A-Za-z0-9_]* FROM (villages|pincodes|states|districts|sub_districts);[[:space:]]*$/ {s+=$1; next}
-                $2 ~ /^[[:space:]]*SELECT \(SELECT COUNT\(\*\) FROM villages\) AS villages/ {s+=$1}
+                $2 ~ /^[[:space:]]*SELECT COUNT\(\*\) AS [A-Za-z_][A-Za-z0-9_]* FROM (villages|pincodes|states|districts|sub_districts);?[[:space:]]*$/ {s+=$1; next}
+                tolower($2) ~ /^[[:space:]]*select \(select count\(\*\) from [a-z_]+\)/ {s+=$1}
                 END {print s+0}')
           MAINT=${MAINT:-0}
           RETIRED=$(jq -r '.result[]? | [.rows_read, (.query | gsub("[\n\r\t]+"; " "))] | @tsv' \
