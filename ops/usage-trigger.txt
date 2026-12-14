@@ -2,4 +2,4 @@ usage print 2026-12-13T09:40Z · health pass: verify maintenance-alias + scalar-
 
 health re-run 13/12/2026 18:15 IST — verify the phase-12 two-range sitemap fix cleared the >100k/run alarm
 
-health re-run 14/12/2026 06:15 IST — gate day 13 Dec (first complete day after the phase-12 sitemap fix); confirm the url_index statement is under 100k rows/run
+health re-run 14/12/2026 06:20 IST — gate day 13 Dec (post phase-12 sitemap fix); confirm attribution prints on a red run
