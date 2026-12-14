@@ -126,11 +126,23 @@ jobs:
               -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
               --data "{\"sql\":\"$1\"}" | jq -r '.result[0].results[0].n'
           }
-          V=$(Q "SELECT COUNT(*) AS n FROM villages;")
-          P=$(Q "SELECT COUNT(*) AS n FROM pincodes;")
-          S=$(Q "SELECT COUNT(*) AS n FROM states;")
-          D2=$(Q "SELECT COUNT(*) AS n FROM districts;")
-          SD=$(Q "SELECT COUNT(*) AS n FROM sub_districts;")
+          # 14 Dec 2026 — COUNT(*) -> MAX(rowid). The five counts above read 404,067
+          # rows on every export (villages alone is 384,479), and the D1 Usage Check
+          # attributes exactly that cost to this file as "known maintenance". rowid is
+          # the primary key, so MAX(rowid) is one index seek per table: 5 rows instead
+          # of 404,067. Same answers while rowids stay dense — verified live 14 Dec
+          # 2026 10:05 IST: 384479 / 19586 / 37 / 805 / 4203, identical to the counts
+          # published in public/data and to the phase-2 proof. See
+          # docs/D1-CHEAP-HEALTH-CHECKS.md, which already requires this form.
+          # PRECONDITION: this equals COUNT(*) only while no rows have been deleted
+          # from these tables. If a delete ever runs, the chunk count will no longer
+          # match and verify-chunks.mjs fails LOUDLY (never silently) — take one
+          # COUNT(*) that day, then rebuild the table to restore density.
+          V=$(Q "SELECT MAX(rowid) AS n FROM villages;")
+          P=$(Q "SELECT MAX(rowid) AS n FROM pincodes;")
+          S=$(Q "SELECT MAX(rowid) AS n FROM states;")
+          D2=$(Q "SELECT MAX(rowid) AS n FROM districts;")
+          SD=$(Q "SELECT MAX(rowid) AS n FROM sub_districts;")
           echo "before: states=$S districts=$D2 sub_districts=$SD villages=$V pincodes=$P"
           {
             echo "V=$V"
