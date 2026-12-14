@@ -50,29 +50,19 @@ export async function GET({ request, locals }) {
         total = Number((m as any)?.v || 0);
       } catch {}
       if (!total) {
-        // Phase 13 (14 Dec 2026): the fallback here was a full-table COUNT over
+        // Phase 13 (14 Dec 2026): this fallback was a full-table COUNT over
         // url_index — 163,893 rows read in a single run, 4 runs on 13 Dec
         // (655,572 rows, 13% of the 5,000,000/day cap) and the exact statement the
-        // D1 Usage Check gate failed on every scheduled run from 13 Dec onward.
-        // The number is only used to size the chunk list, and the part generator
-        // already records one cursor key per non-final part, so derive the part
-        // count from those keys instead: ~12 rows read, never a scan. Same output
-        // for today's data (114,631 -> 8 parts), which gate 10.2 verified live on
-        // 13 Dec 22:43 across all 114,775 emitted URLs.
-        // If the cursor keys are also gone, fall back to the last verified part
-        // count rather than to a scan: listing too many parts costs one empty
-        // child sitemap, listing too few would drop ~100k URLs from Google's view.
-        try {
-          const r = await db.prepare(
-            "SELECT k FROM meta WHERE k >= 'part_start_15k_v3_' AND k < 'part_start_15k_v3`'"
-          ).all();
-          let lastPart = 0;
-          for (const row of ((r as any)?.results || [])) {
-            const n = parseInt(String((row as any).k).slice('part_start_15k_v3_'.length), 10);
-            if (Number.isFinite(n) && n > lastPart) lastPart = n;
-          }
-          total = lastPart > 0 ? (lastPart + 1) * CHUNK : FALLBACK_PARTS * CHUNK;
-        } catch { total = FALLBACK_PARTS * CHUNK; }
+        // D1 Usage Check gate failed on for every scheduled run from 13 Dec.
+        // Do not replace it with a count derived from the part_start_15k_v3_*
+        // cursor keys: the keyset walker writes one cursor PAST the last partial
+        // chunk (v3_8 exists while only part-0..part-7 are live), so that basis is
+        // off by one and would list a 9th, empty child sitemap — the exact defect
+        // phase 10.2 removed. The part generator now records the true total in
+        // this same meta key whenever it serves the short final part, so the key
+        // stays current with no extra reads; FALLBACK_PARTS only covers the case
+        // where both are missing.
+        total = FALLBACK_PARTS * CHUNK;
       }
     }
     const parts = Math.max(1, Math.ceil(total / CHUNK));
