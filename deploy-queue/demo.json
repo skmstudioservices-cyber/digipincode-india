@@ -1,9 +1,1 @@
-{
-  "repo": "Demo",
-  "project": "skm-lab",
-  "dir": ".",
-  "branch": "main",
-  "verify_url": "https://skm-lab.pages.dev",
-  "queued_at": "2026-12-14T13:20:00Z",
-  "note": "AI visibility price index build 143d1a5 at /builds/tools/ai-visibility-price-index/"
-}
+{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev"}
