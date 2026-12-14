@@ -1,9 +1,20 @@
 name: Site Health Check
 
+# 14 Dec 2026 — MERGED: this workflow now checks examstatus as well.
+# Why: digipincode-india and examstatus each ran an identical `*/30` cron, so the
+# same probe fired 96 times a day and collided on every :00 and :30. The examstatus
+# check is a plain HTTPS probe of a public URL, so it runs from here with no loss.
+# examstatus/.github/workflows/health-check.yml keeps workflow_dispatch only.
+# Reversible: move the examstatus job back and restore its schedule block.
+
 on:
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
+
+concurrency:
+  group: health-check
+  cancel-in-progress: true
 
 env:
   # Cloudflare bot management 403s datacenter IPs (GitHub runners) even with a
@@ -15,7 +26,7 @@ env:
   UA: "skm-site-monitor/1.0 (+https://skmstudio.pages.dev)"
 
 jobs:
-  check:
+  digipincode:
     runs-on: ubuntu-latest
     steps:
       - name: Check digipincode homepage
@@ -55,3 +66,39 @@ jobs:
           case "$code" in
             000|522|523|504) echo "::error::skm-ai-worker.india-in.workers.dev unreachable (HTTP $code)"; exit 1 ;;
           esac
+
+  examstatus:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check examstatus homepage
+        run: |
+          # 4 Nov 2026 fix: the worker's bot middleware returns 403 to the default
+          # "curl/8.x" UA, so every run failed even though the site was healthy.
+          # Send a browser UA first; if the edge still bot-filters (403/429) the
+          # origin is UP, so that is a warning, not an outage.
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+          ok=0
+          soft=0
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 -L \
+              -A "$UA" \
+              -H "Accept: text/html,application/xhtml+xml" \
+              -H "Accept-Language: en-IN,en;q=0.9" \
+              "https://examstatus.india-in.workers.dev/")
+            echo "attempt $i: HTTP $code"
+            case "$code" in
+              2*|3*) ok=1; break ;;
+              403|429) soft=1 ;;
+            esac
+            sleep 10
+          done
+          if [ "$ok" = "1" ]; then
+            echo "examstatus homepage OK (HTTP $code)"
+            exit 0
+          fi
+          if [ "$soft" = "1" ]; then
+            echo "::warning::examstatus edge is bot-filtering (HTTP $code) - origin reachable, not an outage"
+            exit 0
+          fi
+          echo "::error::examstatus.india-in.workers.dev failed 3 attempts (last HTTP $code)"
+          exit 1
