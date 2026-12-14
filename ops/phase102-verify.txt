@@ -2,3 +2,4 @@ phase 10.2 re-gate: sitemap pincode URLs are now the plain canonical form (11 De
 phase 12 re-gate (13 Dec 2026 10:11 IST): sitemap parts now walk url_index ranges one statement at a time; same rows, same order, ~87% fewer D1 reads per part.
 
 health pass 14 Dec 2026 04:15 IST — re-verify every child sitemap after range-bound fix (af603b7)
+2026-12-14T02:46:58Z phase 13 sitemap meta-count fix — re-run gate 10.2
