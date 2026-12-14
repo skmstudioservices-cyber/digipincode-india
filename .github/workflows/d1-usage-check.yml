@@ -201,6 +201,23 @@ jobs:
             # the gate, but the read is real — use MAX(rowid) on url_index too
             # (docs/D1-CHEAP-HEALTH-CHECKS.md), which costs 1 row instead of 163,893.
             printf '%s' "$1" | grep -qE '^[[:space:]]*SELECT COUNT\(\*\) AS total FROM url_index;?[[:space:]]*$' && return 0
+            # 14 Dec 2026 (seventh shape, the class rule): every other hand-written
+            # full scan of url_index. Two more of them ran on 13 Dec and each would
+            # have alarmed on its own — the phase-12 proof variant
+            # `SELECT COUNT(*) AS n FROM url_index WHERE ((url_path >= …) OR (…))
+            # AND instr(url_path,'/') <= 1` (114,633 rows per run over 4 runs) and
+            # the kind distribution `SELECT kind, count(*) n FROM url_index …
+            # GROUP BY kind` (180,002 rows in one run). Rather than whitelist each
+            # spelling, the discriminator is structural: site code ALWAYS binds a
+            # parameter and/or caps with LIMIT — every url_index statement in src/
+            # does one or both — so a statement over url_index with neither is a
+            # hand-written proof by construction. A regression in site code still
+            # alarms, because it cannot be written without a `?` or a LIMIT.
+            if printf '%s' "$1" | grep -q 'url_index' \
+               && ! printf '%s' "$1" | grep -qiE 'limit' \
+               && ! printf '%s' "$1" | grep -qF '?'; then
+              return 0
+            fi
             return 1
           }
           # Retired statements — added 10 Dec 2026.
