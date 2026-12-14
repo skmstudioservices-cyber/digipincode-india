@@ -180,6 +180,18 @@ async function buildPart({ request, params, locals }): Promise<Response> {
     }
   }
 
+  // Phase 13 (14 Dec 2026): the final (short) part is the only place the true total
+  // is known without a full-table COUNT — i*CHUNK + rows returned. Record it so
+  // /sitemap.xml can size the chunk list from one meta row instead of scanning
+  // url_index (163,893 rows/run, 4 runs on 13 Dec = 655,572 rows, the statement the
+  // D1 Usage Check gate failed on). ceil((i*CHUNK + n)/CHUNK) = i+1 for 1 <= n < CHUNK,
+  // so the index still lists exactly these parts. Additive write to a meta key; it
+  // never touches url_index and never removes a row.
+  if (results && results.length && results.length < CHUNK) {
+    const knownTotal = i * CHUNK + results.length;
+    try { await db.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('url_index_count_valid2', ?)").bind(String(knownTotal)).run(); } catch {}
+  }
+
   if (!results || !results.length) return xmlResponse(EMPTY_URLSET, 300);
 
   const today = new Date().toISOString().slice(0, 10);
