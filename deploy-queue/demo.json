@@ -1,1 +1,8 @@
-{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev","note":"2026-12-14 12:20 IST — ideas library: 3 new WEAK briefs filed (two-outages status directory, rabi sowing deficit, UP scooty scheme) plus the IndiGo Azure record refreshed with 281 flights and incident YG6T-SK8; ideas.json and ideas/index.html now 714 records; final Demo commit 114852d"}
+{
+  "repo": "Demo",
+  "project": "skm-lab",
+  "dir": ".",
+  "branch": "main",
+  "verify_url": "https://skm-lab.pages.dev",
+  "note": "2026-12-14 12:31 IST — new build: builds/tools/eighth-cpc-fitment-ladder (8th CPC fitment ladder, proposal table, 7 attributed factors, break-even 1.63) + designs/layouts/eighth-cpc-fitment-ladder. builds/index.html and designs/index.html updated. Final Demo commit 4380dc3, tag build/eighth-cpc-fitment-ladder-2026-12-14."
+}
