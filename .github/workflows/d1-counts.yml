@@ -1,6 +1,28 @@
 name: D1 Counts (read-only)
+
+# WHY THIS CHANGED (14 Dec 2026 health pass):
+# On 13 Dec 2026 pincode-india-db read 5,633,877 rows = 112.7% of the 5M/day free
+# cap. The single largest consumer was this workflow's own
+# `SELECT COUNT(*) AS n FROM villages` — 6 dispatches that day, 384,479 rows each
+# = 2,306,874 rows, 46% of the whole cap, for four integers.
+# docs/D1-CHEAP-HEALTH-CHECKS.md (10 Dec 2026) already prescribes MAX(rowid);
+# this file was the one place still ignoring it.
+#
+# Default is now the cheap form: MAX(rowid) is a primary-key seek, ~2 rows read,
+# and returns the same numbers while rowids stay dense (bulk-loaded, never deleted).
+# `full: true` takes the true COUNT(*) for the day a delete ever runs — that is the
+# only case where the shortcut is void, and it must be asked for explicitly.
+#
+# Reversible: this commit changes one file; revert it to restore COUNT(*).
+
 on:
   workflow_dispatch:
+    inputs:
+      full:
+        description: "Take a true COUNT(*) (only after a DELETE; reads ~404k rows)"
+        type: boolean
+        default: false
+
 jobs:
   c:
     runs-on: ubuntu-latest
@@ -10,11 +32,24 @@ jobs:
       - env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FULL: ${{ inputs.full }}
         run: |
-          Q() { npx --yes wrangler@latest d1 execute pincode-india-db --remote --json --command "$1" 2>/dev/null | tail -c 400; }
-          echo "pincodes_total:"; Q "SELECT COUNT(*) AS n FROM pincodes;"
-          echo "pincodes_with_latlon:"; Q "SELECT COUNT(*) AS n FROM pincodes WHERE lat IS NOT NULL AND lon IS NOT NULL;"
-          echo "villages_total:"; Q "SELECT COUNT(*) AS n FROM villages;"
-          echo "villages_with_digipin:"; Q "SELECT COUNT(*) AS n FROM villages WHERE digipin IS NOT NULL;"
+          set -uo pipefail
+          Q() { npx --yes wrangler@latest d1 execute pincode-india-db --remote --json --command "$1" 2>/dev/null | tail -c 600; }
+
+          if [ "${FULL:-false}" = "true" ]; then
+            echo "MODE: full COUNT(*) — expects ~404,067 rows read"
+            echo "pincodes_total:";            Q "SELECT COUNT(*) AS n FROM pincodes;"
+            echo "villages_total:";            Q "SELECT COUNT(*) AS n FROM villages;"
+            echo "villages_with_digipin:";     Q "SELECT COUNT(*) AS n FROM villages WHERE digipin IS NOT NULL;"
+            echo "pincodes_with_latlon:";      Q "SELECT COUNT(*) AS n FROM pincodes WHERE lat IS NOT NULL AND lon IS NOT NULL;"
+          else
+            echo "MODE: cheap (MAX(rowid)) — expects ~2 rows read; see docs/D1-CHEAP-HEALTH-CHECKS.md"
+            echo "counts_by_rowid:"
+            Q "SELECT (SELECT MAX(rowid) FROM villages) AS villages, (SELECT MAX(rowid) FROM pincodes) AS pincodes;"
+            # villages_with_digipin is a scan of all 384,479 rows (no index on digipin),
+            # so it is not part of the cheap path — ask for it with full: true.
+          fi
+
           echo "digipin_total:"; Q "SELECT COUNT(*) AS n FROM digipin;"
           echo "sample_pincodes:"; Q "SELECT pincode, office_name, lat, lon FROM pincodes WHERE lat IS NOT NULL LIMIT 3;"
