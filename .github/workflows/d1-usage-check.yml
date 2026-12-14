@@ -107,6 +107,14 @@ jobs:
       # statement read 384,480 rows per run. Total percentage alone cannot show that,
       # so this prints rows-read per execution and fails above a scan-sized number.
       - name: Attribute reads to individual statements (D1 Insights)
+        # 14 Dec 2026 health pass: this step sat AFTER the cap-alert step, which
+        # exits 1 the moment the gate day is over 85%. So on exactly the days the
+        # gate exists to explain (13 Dec 2026 = 112.7%), the per-statement evidence
+        # never printed and the red run said only "over cap". `if: always()` makes
+        # the attribution run whatever the cap step decided. Nothing else changes:
+        # the gate still fails, the alarm still fires, the exclusions are untouched.
+        # Reversible: delete this block.
+        if: always()
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
