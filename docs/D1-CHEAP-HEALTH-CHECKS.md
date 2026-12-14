@@ -41,6 +41,10 @@ one `COUNT(*)` on that day, then rebuild the table to restore density.
 
 - `SELECT COUNT(*) FROM villages` — 384,479 rows
 - `SELECT COUNT(*) FROM pincodes` — 19,586 rows
+- `SELECT COUNT(*) AS total FROM url_index` — **163,893 rows** (4 runs on 13 Dec
+  2026 = 655,572 rows, from health passes counting URLs). Use
+  `SELECT MAX(rowid) FROM url_index` instead — 1 row read, same number while
+  rowids stay dense.
 - the combined scalar-subquery proof
   (`SELECT (SELECT MAX(id) FROM events) AS events_total, … (SELECT COUNT(*) FROM
   villages) AS villages, …`) — **404,067 rows in one execution**, run on 10 Dec

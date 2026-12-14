@@ -191,6 +191,16 @@ jobs:
             # docs/D1-CHEAP-HEALTH-CHECKS.md recipe — a full-table count is a real
             # read even when it is only a proof.
             printf '%s' "$1" | grep -qiE "^[[:space:]]*SELECT '[a-z_]+' (AS )?t, COUNT\(\\*\)( AS)? n FROM [a-z_]+ UNION ALL SELECT" && return 0
+            # 14 Dec 2026 (sixth shape): the bare url_index row count —
+            # `SELECT COUNT(*) AS total FROM url_index` (163,893 rows per run, 4
+            # runs on 13 Dec, from health passes comparing url_index against the
+            # 114,775 sitemap URLs). A hand-written count proof, never site code:
+            # every url_index statement in src/ is WHERE-scoped and LIMIT-capped,
+            # so an unfiltered full-table count cannot come from the site and a
+            # real regression there still alarms. Tolerated so a proof cannot fail
+            # the gate, but the read is real — use MAX(rowid) on url_index too
+            # (docs/D1-CHEAP-HEALTH-CHECKS.md), which costs 1 row instead of 163,893.
+            printf '%s' "$1" | grep -qE '^[[:space:]]*SELECT COUNT\(\*\) AS total FROM url_index;?[[:space:]]*$' && return 0
             return 1
           }
           # Retired statements — added 10 Dec 2026.
