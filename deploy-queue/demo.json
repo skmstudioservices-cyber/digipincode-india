@@ -1,1 +1,9 @@
-{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev","requested_at":"2026-12-15T00:45:00Z","reason":"ideas library: 2 new WEAK records from the 15 Dec 06:07 IST radar run (chatgpt skydive query gap, GIFT Nifty pre-open board); 747 to 749 records"}
+{
+  "repo": "Demo",
+  "project": "skm-lab",
+  "dir": ".",
+  "branch": "main",
+  "verify_url": "https://skm-lab.pages.dev",
+  "requested_at": "2026-12-15T01:15:00Z",
+  "reason": "build(tools) petrol-price-cut-threshold: new build at /builds/tools/petrol-price-cut-threshold/, design captured at /designs/layouts/petrol-price-cut-threshold/, builds+designs indexes updated, 6 parked alternatives filed to /ideas/ (749 to 755 records), omc-margin idea marked promoted. Commit c545e38."
+}
