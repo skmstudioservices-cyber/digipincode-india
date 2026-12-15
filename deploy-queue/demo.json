@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-15T12:42:00Z",
-  "reason": "ideas: file Census 2027 5 January reference date (WEAK, revival 4). New brief at /ideas/census-2027-5-january-reference-date.md, ideas.json and ideas/index.html both at 774 records, README count corrected. Commit 2a80370."
+  "requested_at": "2026-12-15T13:06:49Z",
+  "reason": "builds(tools): Delhi 99-service deadline clock shipped at /builds/tools/delhi-service-deadline-clock/ with spec, draft and meta; design kept at /designs/layouts/delhi-service-deadline-clock/; three parked/weak concepts filed to /ideas/ (ideas.json and ideas/index.html now 777 records). Commit 8dbdc01, tag build/delhi-service-deadline-clock-2026-12-15."
 }
