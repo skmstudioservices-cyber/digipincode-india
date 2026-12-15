@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-15T15:50:00Z",
-  "reason": "ideas: three parked/weak concepts from the 15 Dec 21:05 IST radar sweep filed to /ideas/ - Rajasthan UCC 60-day marriage registration (WEAK 26, brand-safety flagged), the two-state women's cash-scheme board (PARK 28), and the Amul butter shortage (WEAK 21, revisit never). ideas.json and the embedded array in ideas/index.html now hold 780 records; README count updated. Demo commit 539fd5d."
+  "requested_at": "2026-12-15T18:45:00Z",
+  "reason": "ideas: two parked/weak concepts from the 16 Dec 00:06 IST radar sweep filed to /ideas/ - RBI FX help desk 3:30pm window (PARK 28, revisit 29 Dec) and the 4.7% unemployment LFPR board (WEAK 22, revisit 15 Jan 2027). ideas.json and the embedded array in ideas/index.html now hold 782 records; README count updated. Demo commit 3d8a4e5."
 }
