@@ -94,12 +94,24 @@ jobs:
               sm_blocked = c in (403,429)
               if sm_blocked:
                   print("SITEMAP-BLOCKED | %s (HTTP %s - UA refused, not a missing sitemap)"%(s,c))
-              urls=re.findall(r"<loc>([^<]+)</loc>", b) if c==200 else []
+              # 16 Dec 2026 (health pass): follow ONE level of sitemap index and never
+              # test a .xml child sitemap as an HTML page. Before this, digipincode
+              # scored "FAIL 0/9" on six .xml children and no real page — the same
+              # defect page-test.yml fixed in 9ed88dd, still open in this gate.
+              def locs(xml):
+                  return [u for u in re.findall(r"<loc>([^<]+)</loc>", xml) if not u.split("?")[0].rstrip("/").endswith(".xml")]
+              all_locs=re.findall(r"<loc>([^<]+)</loc>", b) if c==200 else []
+              urls=locs(b)
+              for child in [u for u in all_locs if u.split("?")[0].rstrip("/").endswith(".xml")][:20]:
+                  cc,bb=get(child)
+                  if cc==200: urls+=locs(bb)
+              seen=set(); urls=[u for u in urls if not (u in seen or seen.add(u))]
               has_sitemap=bool(urls) or sm_blocked
               if not urls: urls=[s+"/"]
               urls=urls[:LIMIT]
               bad=[]; blk=[]
               for u in urls:
+                  if u.split("?")[0].rstrip("/").lower().endswith(".xml"): continue
                   code,html=get(u); total_pages+=1
                   if code in (403,429):
                       blk.append("%s [HTTP %s]"%(u,code)); continue
