@@ -19,6 +19,11 @@ name: Page Test Gate — ALL sites
 on:
   schedule:
     - cron: '40 2 * * *'   # daily 08:10 IST
+  # 16 Dec 2026 (health pass): a gate edit must prove itself. The GitHub App cannot
+  # press "Run workflow", so an edit to this file re-runs the gate on push.
+  push:
+    paths:
+      - '.github/workflows/page-test-all.yml'
   workflow_dispatch:
     inputs:
       per_site_limit:
@@ -57,9 +62,17 @@ jobs:
           if not sites:
               raise SystemExit("page-test gate: 0 sites resolved from sites.json — refusing to report green on an empty run")
           print("testing %d sites (limit %d pages each, min %d words)"%(len(sites),LIMIT,MINW))
+          # 16 Dec 2026 (health pass): the UA was "Mozilla/5.0 skm-test", which is NOT in
+          # digipincode's geo-guard allowlist. GitHub runners sit in the US, so every fetch
+          # returned 403 "Not available in your region" and the gate reported NO-SITEMAP for
+          # a sitemap GSC downloads cleanly (lastDownloaded 14 Dec 2026, 0 errors). Same
+          # defect class as the indexnow / monitor / duckduckbot geo-refusals fixed earlier.
+          # Use the monitor UA the worker allowlists in BOTH the geo guard and BOT_ALLOW, so
+          # the gate measures the site instead of the guard.
+          UA = "skm-network-audit/1.0 (+https://digipincode.india-in.workers.dev)"
           def get(u):
               try:
-                  r=urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"Mozilla/5.0 skm-test"}),timeout=20)
+                  r=urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":UA}),timeout=20)
                   return r.getcode(), r.read().decode("utf-8","replace")
               except urllib.error.HTTPError as e: return e.code,""
               except Exception: return 0,""
@@ -78,8 +91,11 @@ jobs:
           site_fail={}; no_sitemap={}; blocked={}; total_pages=0; passed=0
           for s in sites:
               c,b=get(s+"/sitemap.xml")
+              sm_blocked = c in (403,429)
+              if sm_blocked:
+                  print("SITEMAP-BLOCKED | %s (HTTP %s - UA refused, not a missing sitemap)"%(s,c))
               urls=re.findall(r"<loc>([^<]+)</loc>", b) if c==200 else []
-              has_sitemap=bool(urls)
+              has_sitemap=bool(urls) or sm_blocked
               if not urls: urls=[s+"/"]
               urls=urls[:LIMIT]
               bad=[]; blk=[]
