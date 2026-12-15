@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-16T00:20:00+05:30",
-  "reason": "ideas: two parked/weak concepts from the 16 Dec 00:08 IST forward-calendar refresh filed to /ideas/ - CBDT data-centre dual reporting (WEAK 21, revisit 31 Mar 2027) and IPL 2027 27-March start, moved from 10 March (PARK 24, revisit 20 Feb 2027). ideas.json and the embedded array in ideas/index.html now hold 784 records; README count updated. Demo commit 183644d."
+  "requested_at": "2026-12-16T00:40:00+05:30",
+  "reason": "build: delhi-circle-rate-delta (tools) — registry-bill delta calculator for Delhi's 15 Dec 2026 circle rate revision. New builds/tools/delhi-circle-rate-delta/ (index.html, spec.md, draft.md, meta.json), new designs/layouts/delhi-circle-rate-delta/ (preview.html, theme.css, design.md), cards added to builds/index.html and designs/index.html, 3 parked ideas filed (ideas library now 787 records). Demo commit 6803641, tag build/delhi-circle-rate-delta-2026-12-16. Verify https://skm-lab.pages.dev/builds/tools/delhi-circle-rate-delta/ and /designs/layouts/delhi-circle-rate-delta/preview.html."
 }
