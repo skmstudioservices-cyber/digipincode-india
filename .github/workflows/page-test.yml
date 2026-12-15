@@ -34,11 +34,19 @@ jobs:
                   return r.getcode(), r.read().decode("utf-8","replace")
               except urllib.error.HTTPError as e: return e.code,""
               except Exception: return 0,""
-          # discover pages: sitemap first, else root + common paths
+          # discover pages: sitemap first (follow ONE level of sitemap index,
+          # never treat a .xml child sitemap as a page), else root
+          def locs(xml):
+              return [u for u in re.findall(r"<loc>([^<]+)</loc>", xml) if not u.split("?")[0].rstrip("/").endswith(".xml")]
           urls=[]
           c,b=get(SITE+"/sitemap.xml")
           if c==200:
-              urls=re.findall(r"<loc>([^<]+)</loc>", b)
+              all_locs=re.findall(r"<loc>([^<]+)</loc>", b)
+              urls=locs(b)
+              for child in [u for u in all_locs if u.split("?")[0].rstrip("/").endswith(".xml")][:50]:
+                  cc,bb=get(child)
+                  if cc==200: urls+=locs(bb)
+              seen=set(); urls=[u for u in urls if not (u in seen or seen.add(u))]
           if not urls:
               urls=[SITE+"/"]
           print(f"Testing {len(urls)} pages on {SITE} (min {MINW} words)\n")
