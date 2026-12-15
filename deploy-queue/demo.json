@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-15T13:06:49Z",
-  "reason": "builds(tools): Delhi 99-service deadline clock shipped at /builds/tools/delhi-service-deadline-clock/ with spec, draft and meta; design kept at /designs/layouts/delhi-service-deadline-clock/; three parked/weak concepts filed to /ideas/ (ideas.json and ideas/index.html now 777 records). Commit 8dbdc01, tag build/delhi-service-deadline-clock-2026-12-15."
+  "requested_at": "2026-12-15T15:50:00Z",
+  "reason": "ideas: three parked/weak concepts from the 15 Dec 21:05 IST radar sweep filed to /ideas/ - Rajasthan UCC 60-day marriage registration (WEAK 26, brand-safety flagged), the two-state women's cash-scheme board (PARK 28), and the Amul butter shortage (WEAK 21, revisit never). ideas.json and the embedded array in ideas/index.html now hold 780 records; README count updated. Demo commit 539fd5d."
 }
