@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-15T07:15:00Z",
-  "reason": "build(tools) ai-visibility-error-bars: new build at /builds/tools/ai-visibility-error-bars/, design captured at /designs/layouts/ai-visibility-error-bars/, builds+designs indexes updated, 3 parked alternatives filed to /ideas/ (763 to 766 records). Commit 26a46ce, tag build/ai-visibility-error-bars-2026-12-15."
+  "requested_at": "2026-12-15T12:42:00Z",
+  "reason": "ideas: file Census 2027 5 January reference date (WEAK, revival 4). New brief at /ideas/census-2027-5-january-reference-date.md, ideas.json and ideas/index.html both at 774 records, README count corrected. Commit 2a80370."
 }
