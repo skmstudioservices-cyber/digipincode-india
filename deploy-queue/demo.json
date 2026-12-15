@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-15T01:15:00Z",
-  "reason": "build(tools) petrol-price-cut-threshold: new build at /builds/tools/petrol-price-cut-threshold/, design captured at /designs/layouts/petrol-price-cut-threshold/, builds+designs indexes updated, 6 parked alternatives filed to /ideas/ (749 to 755 records), omc-margin idea marked promoted. Commit c545e38."
+  "requested_at": "2026-12-15T07:15:00Z",
+  "reason": "build(tools) ai-visibility-error-bars: new build at /builds/tools/ai-visibility-error-bars/, design captured at /designs/layouts/ai-visibility-error-bars/, builds+designs indexes updated, 3 parked alternatives filed to /ideas/ (763 to 766 records). Commit 26a46ce, tag build/ai-visibility-error-bars-2026-12-15."
 }
