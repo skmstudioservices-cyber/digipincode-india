@@ -187,3 +187,33 @@ Budget rule for a health pass: **a full pass should cost under 2,000 rows.** Tod
 pass cost 894 (beacon liveness) + 68 (table list) + 4 (rowid ceilings) + 52 (schema)
 = 1,018 rows. If a proposed statement would read more than ~1,000 rows, it is not a
 health check.
+
+## 17 Dec 2026, 01:01 IST — 16 Dec closed at 2,805,257 rows = 56.1%
+
+The 21:05 IST entry above caught 16 Dec at 54.5% mid-day. The day is now closed:
+**2,805,257 rows read** on `pincode-india-db` against the account-wide
+5,000,000/day cap. Cap not breached, but 56.1% for a day whose site code read
+~175k is the same eight probe statements, not traffic.
+
+| day (UTC) | rows read | % of 5M cap |
+|---|---|---|
+| 10 Dec | 2,071,599 | 41.4% |
+| 11 Dec | 5,081,343 | 101.6% 🔴 |
+| 12 Dec | 4,174,830 | 83.5% |
+| 13 Dec | 5,633,877 | 112.7% 🔴 |
+| 14 Dec | 1,940,693 | 38.8% |
+| 15 Dec | 2,287,624 | 45.8% |
+| 16 Dec | 2,805,257 | 56.1% |
+
+Two of the seven days breached the cap. The 14 Dec fixes (`d1-counts.yml` →
+`MAX(rowid)`, `d1-export-chunks.yml` → `MAX(rowid)` + weekly) took the workflow
+share out — 14 Dec fell to 38.8% and the export now runs Sundays only. What
+remains is the hand-run probe family in the 21:05 entry, which returned on 16 Dec
+across four separate health passes in one day.
+
+**Nothing in the repo issues these statements any more.** They are typed by hand.
+The fix is not a commit, it is a refusal: the budget rule below is the gate, and a
+pass that costs more than ~1,000 rows has failed its own check.
+
+16 Dec health pass (this run) cost: 6 (rowid ceilings) + 52 (table list) + 52
+(schema) + 4 (beacon liveness) = **114 rows**.
