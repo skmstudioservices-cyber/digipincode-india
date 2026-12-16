@@ -193,7 +193,14 @@ jobs:
             # that pairing is the single most expensive mistake in this file's history
             # (shape 8 below, 384,479 rows per run, 15.4% of a day's cap in 2 runs). A
             # full-table count is a real read even when it is only a proof.
-            printf '%s' "$1" | grep -qiE "^[[:space:]]*SELECT '[a-z_]+' (AS )?t, COUNT\(\\*\)( AS)? n FROM [a-z_]+ UNION ALL SELECT" && return 0
+            # 16 Dec 2026 (fifth shape, corrected): the UNION ALL requirement was wrong.
+            # The same proof is also run one table at a time —
+            # `SELECT 'villages' t, COUNT(*) n FROM villages` (384,479 rows, 1 run on
+            # 15 Dec) — which the old pattern missed, so the gate went red on it at
+            # 05:38 UTC on 16 Dec even though the UNION ALL form beside it was already
+            # tolerated. `SELECT '<table>' t, COUNT(*) n FROM <table>` exists only in a
+            # hand-written proof; no statement in src/ aliases a string literal to `t`.
+            printf '%s' "$1" | grep -qiE "^[[:space:]]*SELECT '[a-z_]+' (AS )?t, COUNT\(\\*\)( AS)? n FROM [a-z_]+" && return 0
             # 14 Dec 2026 (sixth shape): the bare url_index row count —
             # `SELECT COUNT(*) AS total FROM url_index` (163,893 rows per run, 4
             # runs on 13 Dec, from health passes comparing url_index against the
