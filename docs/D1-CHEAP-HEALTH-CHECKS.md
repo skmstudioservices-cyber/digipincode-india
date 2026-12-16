@@ -99,3 +99,52 @@ SELECT (SELECT MAX(rowid) FROM villages) AS v, (SELECT MAX(rowid) FROM pincodes)
 A drift means rows were added or removed — which is the thing worth alerting on.
 The absolute number was already proven in phase 2; re-proving it daily buys
 nothing and costs 8% of the day.
+
+## The 15 Dec 2026 bill, statement by statement
+
+Measured 16 Dec 2026, 09:10 IST from the D1 Insights endpoint
+(`/accounts/<acct>/d1/insights/queries`, window 15 Dec 00:00Z – 16 Dec 00:00Z).
+`pincode-india-db` read **2,287,624 rows = 45.8% of the 5M/day cap** that day.
+Six statements account for essentially all of it, and **every one is a
+"how many rows are there" question**, not site traffic:
+
+| statement | rows read | runs |
+|---|---|---|
+| `SELECT MAX(rowid) AS maxrow, COUNT(*) AS cnt FROM (SELECT rowid FROM villages)` | 768,958 | 2 |
+| `SELECT 'villages' t, COUNT(*) n FROM villages UNION ALL SELECT 'pincodes', COUNT(*) FROM pincodes …` | 409,110 | — |
+| `SELECT 'villages' t, COUNT(*) n FROM villages` | 384,479 | — |
+| `SELECT (SELECT COUNT(*) FROM events) AS events_rows, (SELECT COUNT(*) FROM feedback) …` | 329,570 | — |
+| `SELECT COUNT(*) AS url_index_rows FROM url_index` | 327,786 | — |
+| `SELECT MAX(rowid) AS maxrow, COUNT(*) AS cnt FROM (SELECT rowid FROM url_index)` | 163,893 | — |
+
+None of these six exists in any workflow in this repo — they are ad-hoc health
+probes. That is the point: **the cost is the habit, not the code.** A health pass
+that wants six integers should spend six rows, not 2.3 million.
+
+### Copy this instead — every row count the health pass needs, 4 rows total
+
+```sql
+SELECT (SELECT MAX(rowid) FROM villages)      AS villages,
+       (SELECT MAX(rowid) FROM pincodes)      AS pincodes,
+       (SELECT MAX(rowid) FROM url_index)     AS url_index,
+       (SELECT MAX(rowid) FROM events)        AS events,
+       (SELECT MAX(rowid) FROM feedback)      AS feedback;
+```
+
+`MAX(rowid)` = the row count while rowids stay dense (bulk-loaded, never deleted).
+If a `DELETE` ever runs on one of these tables, take one `COUNT(*)` that day and
+note it, then rebuild to restore density.
+
+### The 30-second check before you run any count
+
+```bash
+curl -s -H "Authorization: Bearer $CF_TOKEN" \
+  "https://api.cloudflare.com/client/v4/accounts/$CF_ACC/d1/insights/queries?database_id=74274a3f-9fca-42ec-9fbf-c707ffbc56a4&order_by=rows_read&since=$(date -u +%Y-%m-%dT00:00:00Z)&until=$(date -u +%Y-%m-%dT%H:%M:%SZ)&limit=8" \
+  | jq -r '.result[] | "\(.rows_read)\t\(.query | gsub("[\n\r\t]+";" ")[0:100])"'
+```
+
+If your own statement is about to join that list, do not run it.
+
+🟢 **16 Dec 2026, 09:10 IST — the habit broke.** No statement above appeared in
+today's insights window (top consumer: the 90,000-row sitemap range scan, which is
+legitimate crawl traffic). Day total at 09:10 IST was 68,591 rows = **1.37%**.
