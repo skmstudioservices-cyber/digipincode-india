@@ -39,6 +39,17 @@ one `COUNT(*)` on that day, then rebuild the table to restore density.
 
 ## Never use
 
+- **`SELECT MAX(rowid) AS maxrow, COUNT(*) AS cnt FROM (SELECT rowid FROM villages)`
+  — 384,479 rows per run** (measured by the D1 Usage Check on the 15 Dec 2026 gate
+  day: 2 runs, 768,958 rows, 15.4% of the whole daily cap, and it failed the gate at
+  02:22 UTC on 16 Dec). This is the trap the cheap-check rule has to name
+  explicitly: the statement *says* `MAX(rowid)`, so it reads as the cheap form, but
+  the derived table `(SELECT rowid FROM villages)` materialises every row first and
+  the extra `COUNT(*)` guarantees a full scan. `MAX(rowid)` is only a single index
+  seek when it is applied **directly to the table**, never over a subquery that
+  projects the rowid. The `COUNT(*)` is redundant as well — `MAX(rowid)` already
+  returns the row count while rowids stay dense.
+
 - `SELECT COUNT(*) FROM villages` — 384,479 rows
 - `SELECT COUNT(*) FROM pincodes` — 19,586 rows
 - `SELECT COUNT(*) AS total FROM url_index` — **163,893 rows** (4 runs on 13 Dec
