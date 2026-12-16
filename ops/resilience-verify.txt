@@ -1,1 +1,1 @@
-health pass 17 Dec 2026 00:10 IST — rendered-content gate (token, beacon, ad tags, cache rungs)
+health pass 17 Dec 2026 00:20 IST — re-run gate after stale-expectation fix

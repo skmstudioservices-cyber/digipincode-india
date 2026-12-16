@@ -51,13 +51,22 @@ jobs:
           exit 1
 
       - name: Check digipincode deep page
+        # 17 Dec 2026 (health pass): /v7/ was never a real route - it is the HTML
+        # edge-cache key prefix, and middleware.ts deliberately answers 410 Gone for
+        # the whole /v<digits>/ subtree (30 Oct 2026 leak guard: direct /v7/ hits were
+        # cache MISSES that re-rendered + re-read D1, 17.1M rows in one afternoon).
+        # Probing it here raised a permanent false warning every 30 minutes, so the
+        # deep-page probe now uses a real, cacheable route.
         run: |
-          code=$(curl -s -o /dev/null -w "%{http_code}" -A "$UA" --max-time 30 "https://digipincode.india-in.workers.dev/v7/")
-          echo "digipincode /v7/ : HTTP $code"
+          code=$(curl -s -o /dev/null -w "%{http_code}" -A "$UA" --max-time 30 "https://digipincode.india-in.workers.dev/states")
+          echo "digipincode /states : HTTP $code"
           case "$code" in
             200|301|302|204) ;;
-            *) echo "::warning::digipincode /v7/ returned HTTP $code" ;;
+            *) echo "::warning::digipincode /states returned HTTP $code" ;;
           esac
+          v7=$(curl -s -o /dev/null -w "%{http_code}" -A "$UA" --max-time 30 "https://digipincode.india-in.workers.dev/v7/")
+          echo "digipincode /v7/ : HTTP $v7 (want 410, deliberate cache-key leak guard)"
+          [ "$v7" = "410" ] || echo "::warning::/v7/ returned HTTP $v7, want 410"
 
       - name: Check skm-ai-worker responds
         run: |

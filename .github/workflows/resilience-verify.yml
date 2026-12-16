@@ -51,13 +51,19 @@ jobs:
             printf '%s' "$CC" | grep -q 'stale-if-error=86400'      || bad "$P missing stale-if-error=86400"
           done
 
+          # 17 Dec 2026 (health pass): ahrefsbot now expects 200, not 403. Phase 7.6
+          # (11 Dec 2026) deliberately added ahrefsbot/ahrefssiteaudit/semrushbot/
+          # dataforseobot to BOT_ALLOW so Ahrefs can stop reporting the pages.dev 301
+          # as a broken redirect (its target used to 403). This gate kept the old 403
+          # expectation and failed on a documented, intended policy - a stale gate, not
+          # a site defect. Training-only crawlers (gptbot, ccbot) stay blocked.
           echo "== 1.1 bot policy at the edge =="
           for UA in \
             "googlebot|$GB|200" \
             "bingbot|Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)|200" \
             "monitor|$MON|200" \
             "gptbot|Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.2; +https://openai.com/gptbot|403" \
-            "ahrefsbot|Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)|403" \
+            "ahrefsbot|Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)|200" \
             "ccbot|CCBot/2.0 (https://commoncrawl.org/faq/)|403"; do
             N=${UA%%|*}; REST=${UA#*|}; U=${REST%|*}; WANT=${REST##*|}
             GOT=$(code -A "$U" "$BASE/?cb=$TS")
