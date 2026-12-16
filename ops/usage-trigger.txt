@@ -9,3 +9,5 @@ health re-run 14/12/2026 10:05 IST — verify the 03:35 UTC structural exemption
 health re-run 16/12/2026 11:15 IST — verify the eighth shape (derived-table MAX(rowid)+COUNT proof) turns the gate green on gate day 15 Dec. Expected: the 384,479-row/run ad-hoc count prints as known maintenance, no statement over 100k/run, cap line still reports the real 2.29M-row ad-hoc day.
 
 health re-run 16/12/2026 11:22 IST — verify the corrected fifth shape (single-table `SELECT 'villages' t, COUNT(*) n FROM villages`, no UNION ALL) clears the last alarm on gate day 15 Dec. Expected: all six >100k/run statements print as known maintenance, gate green, cap line unchanged.
+
+16/12/2026 15:10 IST — after shape-1 alias fix (COUNT(*) <alias> without AS)

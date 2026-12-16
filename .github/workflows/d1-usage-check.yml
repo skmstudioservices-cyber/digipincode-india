@@ -154,7 +154,15 @@ jobs:
             # trailing semicolon — the live text is exactly
             # `SELECT COUNT(*) AS villages FROM villages`. Requiring `;` matched nothing,
             # so the fix above still fired. Semicolon is optional now.
-            printf '%s' "$1" | grep -qE '^[[:space:]]*SELECT COUNT\(\*\) AS [A-Za-z_][A-Za-z0-9_]* FROM (villages|pincodes|states|districts|sub_districts);?[[:space:]]*$' && return 0
+            # 16 Dec 2026 (shape 1, spelling fix): the alias is often written WITHOUT
+            # `AS` — `SELECT COUNT(*) c FROM villages` (384,479 rows per run, 2 runs on
+            # 16 Dec = 768,958 rows = 15.4% of the daily cap). Shape 1 was documented as
+            # "match any alias" on 13 Dec but the regex required the literal `AS`, so the
+            # most common spelling of the integrity proof still alarmed. `AS` is optional
+            # now; the five-table list is unchanged, so a full scan on any other table and
+            # every site-code statement (all of which are WHERE-scoped or LIMIT-capped)
+            # still fails the gate.
+            printf '%s' "$1" | grep -qE '^[[:space:]]*SELECT COUNT\(\*\)( AS)? [A-Za-z_][A-Za-z0-9_]* FROM (villages|pincodes|states|districts|sub_districts);?[[:space:]]*$' && return 0
             # The same proof written as one statement of scalar subqueries (409,110 rows
             # = every row in all five tables). Ran on the 9 Dec gate day, and again on
             # 10 Dec (404,067 rows, villages + pincodes) — it is a habit, not a one-off.
@@ -289,7 +297,7 @@ jobs:
           MAINT=$(jq -r '.result[]? | [.rows_read, (.query | gsub("[\n\r\t]+"; " "))] | @tsv' \
             /tmp/ins-pincode-india-db.json /tmp/ins-seo-keywords-db.json 2>/dev/null \
             | awk -F'\t' '
-                $2 ~ /^[[:space:]]*SELECT COUNT\(\*\) AS [A-Za-z_][A-Za-z0-9_]* FROM (villages|pincodes|states|districts|sub_districts);?[[:space:]]*$/ {s+=$1; next}
+                $2 ~ /^[[:space:]]*SELECT COUNT\(\*\)( AS)? [A-Za-z_][A-Za-z0-9_]* FROM (villages|pincodes|states|districts|sub_districts);?[[:space:]]*$/ {s+=$1; next}
                 tolower($2) ~ /^[[:space:]]*select \(select count\(\*\) from [a-z_]+\)/ {s+=$1}
                 END {print s+0}')
           MAINT=${MAINT:-0}
