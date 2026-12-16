@@ -1,1 +1,1 @@
-health pass 17 Dec 2026 00:20 IST — re-run gate after stale-expectation fix
+health pass 17 Dec 2026 00:24 IST — re-run gate after adding GA4 to the must-survive markers

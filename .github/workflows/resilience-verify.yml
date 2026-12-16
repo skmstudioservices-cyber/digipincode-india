@@ -79,9 +79,14 @@ jobs:
           B=$(wc -c < /tmp/body.html)
           echo "  body bytes: $B"
           [ "$B" -gt 4000 ] && ok "homepage body is real ($B bytes)" || bad "homepage body only $B bytes"
-          for M in 'google-site-verification' 'analytics.ahrefs.com' '/api/collect'; do
+          # 17 Dec 2026 (health pass): GA4 added to the must-survive set. The three
+          # owner-frozen items are the GSC verification token, the first-party beacon
+          # (/api/collect) and the ad/analytics tags - on this site the ad slot is GA4
+          # + Ahrefs (digipincode has no Monetag zone by design, phase 2 notes).
+          for M in 'google-site-verification' 'analytics.ahrefs.com' '/api/collect' 'googletagmanager.com/gtag/js'; do
             if grep -q "$M" /tmp/body.html; then ok "marker present: $M"; else bad "marker MISSING: $M"; fi
           done
+          if grep -qi 'monetag' /tmp/body.html; then ok "ad tag present (monetag)"; else echo "INFO  no monetag zone on this host (none configured - nothing to lose)"; fi
           for M in 'Cities setup in progress' 'Coming soon</h1>'; do
             if grep -qi "$M" /tmp/body.html; then bad "placeholder text found: $M"; else ok "no placeholder: $M"; fi
           done
