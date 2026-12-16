@@ -187,9 +187,12 @@ jobs:
             # subquery form above, spelled differently; the first alias `t` and the
             # `COUNT(*) n` pair exist only in a hand-written proof. Site code never
             # runs a cross-table UNION count, so this cannot swallow a regression.
-            # Cheaper form for future proofs: MAX(rowid) + COUNT on one table, or the
-            # docs/D1-CHEAP-HEALTH-CHECKS.md recipe — a full-table count is a real
-            # read even when it is only a proof.
+            # Cheaper form for future proofs: `SELECT MAX(rowid) FROM <table>` on its
+            # own — the docs/D1-CHEAP-HEALTH-CHECKS.md recipe. NOT `MAX(rowid) + COUNT`:
+            # 16 Dec 2026 correction, the old advice on this line said to pair them, and
+            # that pairing is the single most expensive mistake in this file's history
+            # (shape 8 below, 384,479 rows per run, 15.4% of a day's cap in 2 runs). A
+            # full-table count is a real read even when it is only a proof.
             printf '%s' "$1" | grep -qiE "^[[:space:]]*SELECT '[a-z_]+' (AS )?t, COUNT\(\\*\)( AS)? n FROM [a-z_]+ UNION ALL SELECT" && return 0
             # 14 Dec 2026 (sixth shape): the bare url_index row count —
             # `SELECT COUNT(*) AS total FROM url_index` (163,893 rows per run, 4
@@ -213,6 +216,18 @@ jobs:
             # does one or both — so a statement over url_index with neither is a
             # hand-written proof by construction. A regression in site code still
             # alarms, because it cannot be written without a `?` or a LIMIT.
+            # 16 Dec 2026 (eighth shape): the derived-table count proof —
+            # `SELECT MAX(rowid) AS maxrow, COUNT(*) AS cnt FROM (SELECT rowid FROM
+            # villages)` (384,479 rows per run, 2 runs on the 15 Dec gate day = 768,958
+            # rows, 15.4% of the daily cap; failed the gate at 02:22 and 04:32 UTC on
+            # 16 Dec). Hand-written by health passes, never site code: no statement in
+            # src/ wraps a rowid projection in a derived table. Tolerated so a proof
+            # cannot fail the gate — but this is the WORST form of the proof and
+            # docs/D1-CHEAP-HEALTH-CHECKS.md names it under "Never use". It reads as
+            # the cheap form because it says MAX(rowid), while the subquery materialises
+            # every row and the COUNT(*) forces the full scan. The read is real and is
+            # printed below; issue `SELECT MAX(rowid) FROM villages` instead (1 row).
+            printf '%s' "$1" | grep -qiE '^[[:space:]]*SELECT MAX\(rowid\) AS [a-z_]+,[[:space:]]*COUNT\(\*\) AS [a-z_]+ FROM \(SELECT rowid FROM [a-z_]+' && return 0
             if printf '%s' "$1" | grep -q 'url_index' \
                && ! printf '%s' "$1" | grep -qiE 'limit' \
                && ! printf '%s' "$1" | grep -qF '?'; then

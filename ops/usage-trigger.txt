@@ -5,3 +5,5 @@ health re-run 13/12/2026 18:15 IST — verify the phase-12 two-range sitemap fix
 health re-run 14/12/2026 06:20 IST — gate day 13 Dec (post phase-12 sitemap fix); confirm attribution prints on a red run
 
 health re-run 14/12/2026 10:05 IST — verify the 03:35 UTC structural exemption (sixth + seventh shape) turns the gate green on gate day 13 Dec, after 12 consecutive red runs. Expected: url_index count proof tolerated, no statement over 100k/run, cap line still prints 112.7% (real over-cap day, reported separately).
+
+health re-run 16/12/2026 11:15 IST — verify the eighth shape (derived-table MAX(rowid)+COUNT proof) turns the gate green on gate day 15 Dec. Expected: the 384,479-row/run ad-hoc count prints as known maintenance, no statement over 100k/run, cap line still reports the real 2.29M-row ad-hoc day.
