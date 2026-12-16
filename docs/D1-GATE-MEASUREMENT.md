@@ -77,3 +77,42 @@ blaming traffic.
 `seo-keywords-db` is a separate database that shares the same 5M account cap and has
 been reading 3.4–3.5M/day. digipincode can pass its own 40% gate while the **account**
 is still over 100%. Report both numbers, always.
+
+## Proofs, not visitors, set this number (17 Dec 2026)
+
+The gate was breached on two consecutive UTC days while the site served almost no
+traffic — the beacon's highest event rowid was 893 on 16 Dec:
+
+| UTC day | pincode-india-db rows read | % of cap | gate (40% = 2M) |
+|---|---|---|---|
+| 14 Dec | 1,940,693 | 38.8% | pass |
+| 15 Dec | 2,287,624 | 45.8% | **fail** |
+| 16 Dec (to 22:35 UTC) | 2,809,519 | 56.2% | **fail** |
+
+D1 Insights for 16 Dec names the cause — full-table integrity proofs, run several
+times in one day by gates and ad-hoc health checks, not by page requests:
+
+| statement | runs | rows read |
+|---|---|---|
+| `SELECT COUNT(*) c FROM villages` | 2 | 768,958 |
+| 8-table scalar `COUNT(*)` proof | 1 | 593,913 |
+| `pincodes/villages/states/districts` proof | 1 | 404,907 |
+| `SELECT COUNT(*) AS n FROM villages` | 1 | 384,479 |
+| `SELECT kind, COUNT(*) n FROM url_index GROUP BY kind` | 1 | 327,791 |
+| `url_index` range scans (sitemap build) | 24 | 253,902 |
+
+Hourly, the day was flat at 1–20k except four bursts: 571k (06:00), 1.10M (07:00),
+412k (10:00), 501k (13:00) UTC. Those hours are proof runs, not traffic.
+
+### The rule
+
+1. **A row count is a proof, not a health check.** Use `MAX(rowid)` (one index seek,
+   ~1 row read per table). Reserve a true `COUNT(*)` for two cases only: the weekly
+   `d1-export-chunks` rows-in = rows-out proof, and the day after any `DELETE`.
+2. `MAX(rowid)` equals `COUNT(*)` only while nothing has been deleted. After a
+   delete, take the true count once and rebuild the table to restore density.
+3. D1 refuses a compound `SELECT` with more than 5 terms. Write the watermarks as one
+   statement of scalar subqueries, not a 7-way `UNION ALL`.
+4. `d1-usage-check.yml` flags any single run reading over 100,000 rows that is not
+   one of the five named export proofs. When it goes red on a proof, the fix is the
+   query, not the alarm.

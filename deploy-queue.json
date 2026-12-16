@@ -1,1 +1,1 @@
-{"note":"sitemap fallback correction (phase 13)","repos":["digipincode-india"],"requested_at":"2026-12-14T02:52:00Z"}
+{"note": "D1 proof cost fix \u2014 d1-populate counts to MAX(rowid) + gate doc rule (17 Dec 2026 health pass)", "repos": ["digipincode-india"], "requested_at": "2026-12-16T22:36:41Z"}

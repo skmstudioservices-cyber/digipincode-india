@@ -7,18 +7,39 @@ on:
         description: 'Extra read-only SQL (SELECT only) to run after the default checks'
         required: false
         default: ''
+      full:
+        description: 'true = take a true COUNT(*) (only after a DELETE; reads ~404k rows). Default MAX(rowid).'
+        required: false
+        default: 'false'
 
 jobs:
   d1:
     runs-on: ubuntu-latest
     steps:
-      - name: Counts (geo tables)
+      # 17 Dec 2026 — COUNT(*) -> MAX(rowid) by default (same rule as d1-export-chunks
+      # on 14 Dec and d1-counts). villages alone is 384,479 rows, so one dispatch of
+      # the old COUNT(*) steps read ~404k rows = 8.1% of the 5M daily cap for a number
+      # nobody needed. Verified on 17 Dec 2026: this statement reads 7 rows in 1.7 ms.
+      # D1 refuses a compound SELECT with more than 5 terms, so this is one statement
+      # of scalar subqueries, not a 7-way UNION ALL.
+      # PRECONDITION: MAX(rowid) equals COUNT(*) only while no rows have been deleted.
+      # Pass full=true for a true COUNT(*) after any DELETE.
+      - name: Row watermarks (MAX(rowid), cheap)
+        if: ${{ github.event.inputs.full != 'true' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 execute pincode-india-db --remote --json --command "SELECT (SELECT MAX(rowid) FROM states) AS states, (SELECT MAX(rowid) FROM districts) AS districts, (SELECT MAX(rowid) FROM sub_districts) AS sub_districts, (SELECT MAX(rowid) FROM villages) AS villages, (SELECT MAX(rowid) FROM pincodes) AS pincodes, (SELECT MAX(rowid) FROM lgd_panchayats) AS lgd_panchayats, (SELECT MAX(rowid) FROM digipin) AS digipin"
+      - name: True COUNT(*) (full=true only, ~404k rows read)
+        if: ${{ github.event.inputs.full == 'true' }}
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: d1 execute pincode-india-db --remote --json --command "SELECT 'states' AS tbl, COUNT(*) AS n FROM states UNION ALL SELECT 'districts', COUNT(*) FROM districts UNION ALL SELECT 'sub_districts', COUNT(*) FROM sub_districts UNION ALL SELECT 'villages', COUNT(*) FROM villages"
-      - name: Counts (other tables)
+      - name: True COUNT(*) part 2 (full=true only)
+        if: ${{ github.event.inputs.full == 'true' }}
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
