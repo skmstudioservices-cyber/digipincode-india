@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-16T12:05:00+05:30",
-  "reason": "data: ideas library 798 -> 799 records. New ideas/psl-2027-march-may-cricket-window.md (WEAK, revival 3) filed for the PSL 2027 window; ideas/ipl-2027-27-march-start-no-cricket-surface.md updated with the confirmed 27 March - 30 May 2027 season and the Varanasi debut (revival 5 -> 6); ideas.json and the embedded JSON in ideas/index.html both appended, README count corrected. Demo commit fb0c338. Verify https://skm-lab.pages.dev/ideas/ shows 799 records."
+  "requested_at": "2026-12-16T12:45:00+05:30",
+  "reason": "build: new tracker builds/trackers/sir-roll-deadline-board/ (electoral roll deadline board, Notion card 437d732a925f81c784d2dc00103e7355, 38/45, T0) with spec.md, draft.md, meta.json; layout copied to designs/layouts/sir-roll-deadline-board/; both gallery indexes updated. Demo commit 02b8af8, tag build/sir-roll-deadline-board-2026-12-16. Verify https://skm-lab.pages.dev/builds/trackers/sir-roll-deadline-board/ returns 200 and the day-count computes, and https://skm-lab.pages.dev/designs/layouts/sir-roll-deadline-board/preview.html loads."
 }
