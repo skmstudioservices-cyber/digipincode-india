@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-16T06:55:00+05:30",
-  "reason": "build: sbi-777-day-fd-calculator (tools) — SBI Sapta Nidhi-777 at 6.75% vs the bank's own 5-year at 6.05%. New builds/tools/sbi-777-day-fd-calculator/ (index.html, spec.md, draft.md, meta.json), new designs/layouts/sbi-777-day-fd-calculator/ (preview.html, theme.css, design.md), cards added to builds/index.html and designs/index.html, 3 parked ideas filed (ideas library now 797 records). Demo commit ce96268, tag build/sbi-777-day-fd-calculator-2026-12-16. Verify https://skm-lab.pages.dev/builds/tools/sbi-777-day-fd-calculator/ and /designs/layouts/sbi-777-day-fd-calculator/preview.html."
+  "requested_at": "2026-12-16T12:05:00+05:30",
+  "reason": "data: ideas library 798 -> 799 records. New ideas/psl-2027-march-may-cricket-window.md (WEAK, revival 3) filed for the PSL 2027 window; ideas/ipl-2027-27-march-start-no-cricket-surface.md updated with the confirmed 27 March - 30 May 2027 season and the Varanasi debut (revival 5 -> 6); ideas.json and the embedded JSON in ideas/index.html both appended, README count corrected. Demo commit fb0c338. Verify https://skm-lab.pages.dev/ideas/ shows 799 records."
 }
