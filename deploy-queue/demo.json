@@ -1,9 +1,1 @@
-{
-  "repo": "Demo",
-  "project": "skm-lab",
-  "dir": ".",
-  "branch": "main",
-  "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-16T12:45:00+05:30",
-  "reason": "build: new tracker builds/trackers/sir-roll-deadline-board/ (electoral roll deadline board, Notion card 437d732a925f81c784d2dc00103e7355, 38/45, T0) with spec.md, draft.md, meta.json; layout copied to designs/layouts/sir-roll-deadline-board/; both gallery indexes updated. Demo commit 02b8af8, tag build/sir-roll-deadline-board-2026-12-16. Verify https://skm-lab.pages.dev/builds/trackers/sir-roll-deadline-board/ returns 200 and the day-count computes, and https://skm-lab.pages.dev/designs/layouts/sir-roll-deadline-board/preview.html loads."
-}
+{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev"}
