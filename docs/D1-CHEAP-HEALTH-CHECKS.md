@@ -148,3 +148,42 @@ If your own statement is about to join that list, do not run it.
 🟢 **16 Dec 2026, 09:10 IST — the habit broke.** No statement above appeared in
 today's insights window (top consumer: the 90,000-row sitemap range scan, which is
 legitimate crawl traffic). Day total at 09:10 IST was 68,591 rows = **1.37%**.
+
+## 16 Dec 2026, 21:05 IST — the habit came back within the same day, 2.71M rows
+
+At 09:10 IST this file recorded the habit broken (day total 68,591 = 1.37%).
+By 15:32 UTC the same day `pincode-india-db` had read **2,723,532 rows = 54.5%** of
+the 5,000,000/day cap, and D1 Insights attributes **2,708,119 of them (99.4%)** to
+eight hand-written probe statements. The site's own code read ~175k rows all day.
+
+| statement (verbatim, truncated) | runs | rows read | rows/run |
+|---|---|---|---|
+| `SELECT COUNT(*) c FROM villages` | 2 | 768,958 | 384,479 |
+| `SELECT (SELECT COUNT(*) FROM events) AS events, (SELECT COALESCE(MAX(id),0) FROM events) AS events_maxid, …` | 1 | 593,913 | 593,913 |
+| `SELECT (SELECT COUNT(*) FROM pincodes) AS pincodes, (SELECT COUNT(*) FROM villages) AS villages, …` | 1 | 404,907 | 404,907 |
+| `SELECT COUNT(*) AS n FROM villages` | 1 | 384,479 | 384,479 |
+| `SELECT kind, COUNT(*) n FROM url_index GROUP BY kind ORDER BY n DESC LIMIT ?` | 1 | 327,791 | 327,791 |
+| `SELECT url_path, kind FROM url_index WHERE url_path LIKE '%110001%' LIMIT ?` | 1 | 163,893 | 163,893 |
+| `SELECT COUNT(*) c FROM pincodes` | 2 | 39,172 | 19,586 |
+| `SELECT site, COUNT(*) AS n FROM places GROUP BY site ORDER BY n DESC` | 1 | 25,006 | 25,006 |
+
+Two of these are new shapes and each has a cheap twin:
+
+- `GROUP BY kind` over `url_index` is a full scan (327,791 rows). The kind totals are
+  already in `public/data/manifest.json` and in `meta`; read those, not the table.
+- `WHERE url_path LIKE '%110001%'` has a leading wildcard, so no index can help and
+  the whole 163,893-row table is read. A pincode lookup is `WHERE pincode = ?` on
+  `pincodes` (indexed, single-digit rows) or a prefix range on `url_index`.
+
+The other six are the same family already documented above: a full-table count, or
+a scalar-subquery proof that counts several tables in one statement. Both are
+answers this file already gives for 4 rows. **A proof is not free just because it
+is a proof.** If a run needs an integrity number, it takes the `MAX(rowid)` form in
+the "Copy this instead" block, and if it needs several tables it issues that one
+statement — never one statement per table, never `COUNT(*)`, never a `GROUP BY` over
+a big table, never a leading-wildcard `LIKE`.
+
+Budget rule for a health pass: **a full pass should cost under 2,000 rows.** Today's
+pass cost 894 (beacon liveness) + 68 (table list) + 4 (rowid ceilings) + 52 (schema)
+= 1,018 rows. If a proposed statement would read more than ~1,000 rows, it is not a
+health check.
