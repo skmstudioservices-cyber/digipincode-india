@@ -1,2 +1,3 @@
 final gate run — head + survival
 16 Dec 2026 05:20 IST - health pass: re-fire phase 10.1 gate (rendered verification tag, canonical, sitemap)
+16 Dec 2026 08:10 IST - health pass: re-fire phase 10.1 gate after the 00:12Z worker deploy (tokens, beacon, GA4, Ahrefs, canonical)
