@@ -11,3 +11,5 @@ health re-run 16/12/2026 11:15 IST — verify the eighth shape (derived-table MA
 health re-run 16/12/2026 11:22 IST — verify the corrected fifth shape (single-table `SELECT 'villages' t, COUNT(*) n FROM villages`, no UNION ALL) clears the last alarm on gate day 15 Dec. Expected: all six >100k/run statements print as known maintenance, gate green, cap line unchanged.
 
 16/12/2026 15:10 IST — after shape-1 alias fix (COUNT(*) <alias> without AS)
+17 Dec 2026 16:15 IST - health pass: re-score the gate after allowing the parameterised kind-distribution proof (ninth shape)
+17 Dec 2026 16:15 IST - health pass: re-score the gate after allowing the parameterised kind-distribution proof (ninth shape)

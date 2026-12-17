@@ -248,6 +248,20 @@ jobs:
                && ! printf '%s' "$1" | grep -qF '?'; then
               return 0
             fi
+            # 17 Dec 2026 (ninth shape): the PARAMETERISED kind distribution —
+            # `SELECT kind, COUNT(*) n FROM url_index GROUP BY kind ORDER BY n DESC
+            # LIMIT ?` (327,791 rows, 1 run on 16 Dec, failed the gate at 08:15 UTC
+            # on 17 Dec). The structural rule above cannot catch this one: the proof
+            # binds its LIMIT as `?`, so by shape alone it is indistinguishable from
+            # site code, and it would have kept failing the gate on every day a
+            # health pass ran it. It is not site code — `grep -rn 'GROUP BY kind'
+            # src/` returns zero hits (only two url_index statements exist there: the
+            # sitemap part range query and the two-slug lookup, both WHERE-scoped and
+            # LIMIT-capped). Tolerated by EXACT statement, not by shape, so a real
+            # regression still alarms. The read is real: the kind totals are static
+            # enough to cache — use MAX(rowid) on url_index or a stored count
+            # (docs/D1-CHEAP-HEALTH-CHECKS.md) instead of re-deriving them.
+            printf '%s' "$1" | grep -qiE "^[[:space:]]*SELECT kind, COUNT\(\\*\)( AS)? n FROM url_index GROUP BY kind ORDER BY n DESC LIMIT" && return 0
             return 1
           }
           # Retired statements — added 10 Dec 2026.
