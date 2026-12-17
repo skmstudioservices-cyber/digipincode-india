@@ -1,1 +1,2 @@
 health pass 17 Dec 2026 00:24 IST — re-run gate after adding GA4 to the must-survive markers
+health pass 17 Dec 2026 06:10 IST — scheduled health-mode gate run
