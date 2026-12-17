@@ -1,1 +1,9 @@
-{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev"}
+{
+ "repo": "Demo",
+ "project": "skm-lab",
+ "dir": ".",
+ "branch": "main",
+ "verify_url": "https://skm-lab.pages.dev",
+ "queued_at": "2026-12-17T18:40:00Z",
+ "reason": "Newsjack forward-calendar run 1 of 4, 18 Dec 2026: ideas/index.html repaired (the embedded IDEAS array had a duplicate 2,256-record chunk and would not parse; now regenerated from ideas.json, 868 records, node --check passes) + 1 new parked record (tnrd-village-panchayat-secretary-2060-posts-18-december-2026). Demo commit ebadb9c. Verify https://skm-lab.pages.dev/ideas/"
+}
