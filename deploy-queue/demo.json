@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-17T12:45:00Z",
- "reason": "ideas library: 4 new PARK/WEAK records from the 17 Dec 18:05 IST forward-calendar refresh (SulaFest 2027 revival 5; RSSB JE 1909 posts 6; CGPSC Mains 2; UPSC CBI DSP LDCE 1). 849 to 853 records. Demo commit 630eb42. Verify https://skm-lab.pages.dev/ideas/"
+ "queued_at": "2026-12-17T13:15:00Z",
+ "reason": "Newsjack build: builds/tools/gstr9-late-fee-clock/ (GSTR-9 late-fee calculator, spec, draft, meta) + designs/layouts/gstr9-late-fee-clock/ + 4 new ideas records (853 to 857). Demo commit e12bedb, tag build/gstr9-late-fee-clock-2026-12-17. Verify https://skm-lab.pages.dev/builds/tools/gstr9-late-fee-clock/ and https://skm-lab.pages.dev/designs/layouts/gstr9-late-fee-clock/preview.html"
 }
