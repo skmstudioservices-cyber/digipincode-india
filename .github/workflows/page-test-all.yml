@@ -58,6 +58,18 @@ jobs:
           sites=[p.rstrip("/") for p in d.get("pages",[])]+[w["url"].rstrip("/") for w in d.get("workers",[])]
           if not sites:
               sites=[u for u in (url_for(e) for e in d.get("sites",[]) if e.get("enabled") is True) if u]
+          # 17 Dec 2026 (network cron): internal admin surfaces were in the enabled set,
+          # so an SEO page gate demanded >=120 words + JSON-LD from a login-less dashboard
+          # and a voice proxy. Those can never satisfy an SEO gate; including them made
+          # this workflow fail every run and hid the real content defects behind noise.
+          # They are excluded from the PAGE gate only - they are still monitored by
+          # Site Monitor / Network Audit, and their auth problem is tracked separately.
+          INTERNAL=("my-cms-dashboard","cms","my-dashboard","dashboardmapsnearme",
+                    "skm-voice-agent-proxy","voice-brain","skm-analytics","spoc-writer",
+                    "skm-ai-worker","sitemaps")
+          before=len(sites)
+          sites=[u for u in sites if not any(k in u.lower() for k in INTERNAL)]
+          print("excluded %d internal surface(s) from the SEO page gate"%(before-len(sites)))
           sites=sorted(set(sites))
           if not sites:
               raise SystemExit("page-test gate: 0 sites resolved from sites.json — refusing to report green on an empty run")
