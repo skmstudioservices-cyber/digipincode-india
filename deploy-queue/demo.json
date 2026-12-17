@@ -1,9 +1,9 @@
 {
-"repo": "Demo",
-"project": "skm-lab",
-"dir": ".",
-"branch": "main",
-"verify_url": "https://skm-lab.pages.dev",
-"queued_at": "2026-12-17T09:55:00Z",
-"reason": "prototypes/bihar-si-notice-ledger (two-document test + dated ledger) and 3 ideas records — commit e310ff5"
+ "repo": "Demo",
+ "project": "skm-lab",
+ "dir": ".",
+ "branch": "main",
+ "verify_url": "https://skm-lab.pages.dev",
+ "queued_at": "2026-12-17T12:45:00Z",
+ "reason": "ideas library: 5 new PARK/WEAK records from the 17 Dec 18:00 IST radar sweep (pollingboothnearme NEW NICHE revival 6; PRATHAM defence AI 1; Khelo India medal tally 3; rupee-euro travel leg 4; Canada Bill C-22 2). 844 to 849 records. Demo commit c3f442d. Verify https://skm-lab.pages.dev/ideas/"
 }
