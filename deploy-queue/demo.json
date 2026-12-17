@@ -1,1 +1,9 @@
-{"repo": "Demo", "project": "skm-lab", "dir": ".", "branch": "main", "verify_url": "https://skm-lab.pages.dev", "queued_at": "2026-12-17T06:47:00Z", "reason": "ideas library: 5 new parked records (forward-calendar sweep 17 Dec 2026)"}
+{
+"repo": "Demo",
+"project": "skm-lab",
+"dir": ".",
+"branch": "main",
+"verify_url": "https://skm-lab.pages.dev",
+"queued_at": "2026-12-17T07:20:00Z",
+"reason": "builds/tools/eu-car-quota-ladder + designs/layouts/eu-car-quota-ladder + ideas records (commit a6bf644)"
+}
