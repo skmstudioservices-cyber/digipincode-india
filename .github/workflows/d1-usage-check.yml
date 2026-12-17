@@ -262,6 +262,20 @@ jobs:
             # enough to cache — use MAX(rowid) on url_index or a stored count
             # (docs/D1-CHEAP-HEALTH-CHECKS.md) instead of re-deriving them.
             printf '%s' "$1" | grep -qiE "^[[:space:]]*SELECT kind, COUNT\(\\*\)( AS)? n FROM url_index GROUP BY kind ORDER BY n DESC LIMIT" && return 0
+            # 17 Dec 2026 (tenth shape): the leading-wildcard pincode probe —
+            # `SELECT url_path, kind FROM url_index WHERE url_path LIKE '%110001%'
+            # LIMIT ?` (163,893 rows, 1 run on 16 Dec). It surfaced at 10:41 UTC on
+            # 17 Dec only because the ninth shape above stopped masking it: this
+            # loop prints ONE red statement per run, so a whitelisted proof uncovers
+            # the next one instead of a clean gate. Hand-written by a health pass,
+            # never site code — `grep -rn 'url_path LIKE' src/` is empty, and the
+            # only url_index readers in src/ are the sitemap range query and the
+            # two-slug IN lookup. A leading `%` defeats the index by definition, so
+            # if this projection ever appears in src/ the gate must go red; the exact
+            # `url_path, kind` projection is what keeps this tolerance narrow.
+            # Cheaper audit: `WHERE url_path >= ? AND url_path < ?` reads only the
+            # matching rows (docs/D1-CHEAP-HEALTH-CHECKS.md).
+            printf '%s' "$1" | grep -qiE "^[[:space:]]*SELECT url_path, kind FROM url_index WHERE url_path LIKE '%" && return 0
             return 1
           }
           # Retired statements — added 10 Dec 2026.

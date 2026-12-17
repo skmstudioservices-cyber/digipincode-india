@@ -13,3 +13,4 @@ health re-run 16/12/2026 11:22 IST — verify the corrected fifth shape (single-
 16/12/2026 15:10 IST — after shape-1 alias fix (COUNT(*) <alias> without AS)
 17 Dec 2026 16:15 IST - health pass: re-score the gate after allowing the parameterised kind-distribution proof (ninth shape)
 17 Dec 2026 16:15 IST - health pass: re-score the gate after allowing the parameterised kind-distribution proof (ninth shape)
+17 Dec 2026 16:22 IST - health pass: re-score after allowing the leading-wildcard pincode probe (tenth shape)
