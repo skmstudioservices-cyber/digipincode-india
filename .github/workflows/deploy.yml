@@ -183,6 +183,18 @@ jobs:
           echo "$ttl" | grep -qi 'panchayat' || { echo "FAIL: homepage title lost the panchayat phrase (phase 9.1 snippet)"; exit 1; }
           [ "$faq" -ge 1 ] || { echo "FAIL: homepage lost the FAQPage schema"; exit 1; }
           [ "$lv" -ge 1 ] || { echo "FAIL: beacon client lost the leave event (dwell/scroll fix)"; exit 1; }
+          # 18 Dec 2026 (health pass): phase 8.5 removed the three past-dated 2026
+          # festival blocks from src/pages/index.astro, but that edit landed AFTER the
+          # v26 CACHE_VERSION bump, so the /v26/ edge entry kept serving the
+          # pre-removal homepage and every gate above still went green - none of them
+          # looked for retired content. A retired-seasonal block must never come back,
+          # and a stale edge entry must not survive a bump. Assert the rendered body is
+          # free of them. Scoped to the removed section headings only: "Karva Chauth"
+          # also appears legitimately in the network footer card + its ItemList, so
+          # that name alone is not a failure signal.
+          fest=$(grep -ciE 'Chhath ghats|Lakshmi Puja muhurat|Karva Chauth — 29 October' /tmp/home.html || true)
+          echo "retired-festival-blocks=$fest"
+          [ "$fest" -eq 0 ] || { echo "FAIL: homepage still renders a past-dated 2026 festival block ($fest hits) - the edge cache is serving pre-removal HTML"; exit 1; }
           echo "OK: rendered page carries verification meta, beacon, GA4, Ahrefs tag and real content"
           # 11 Dec 2026 (phase 6.3): only the homepage was read after a deploy, so a
           # broken /states or state page could still ship green. Read two deep routes
