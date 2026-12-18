@@ -1,1 +1,10 @@
-{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev"}
+{
+ "repo": "Demo",
+ "project": "skm-lab",
+ "dir": ".",
+ "branch": "main",
+ "verify_url": "https://skm-lab.pages.dev",
+ "requested_at": "2026-12-18T12:42:14Z",
+ "requested_by": "newsjack-radar",
+ "reason": "18 Dec radar run: bank-holiday build refreshed, 5 new idea records"
+}
