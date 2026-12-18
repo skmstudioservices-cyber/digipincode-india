@@ -4,7 +4,7 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "requested_at": "2026-12-18T13:10:00Z",
+ "requested_at": "2026-12-18T15:45:00Z",
  "requested_by": "newsjack-radar",
- "reason": "18 Dec radar run: builds/tools/vande-bharat-sleeper-premium shipped (commit 5ace8c1), design frozen, 3 idea records filed"
+ "reason": "18 Dec 21:00 radar run: ideas/ library now 906 records (2 filed), index.html array rebuilt, README count updated - commit 44c2c01"
 }
