@@ -1,9 +1,1 @@
-{
- "repo": "Demo",
- "project": "skm-lab",
- "dir": ".",
- "branch": "main",
- "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-18T01:16:00Z",
- "reason": "Newsjack build ship, 18 Dec 2026 06:46 IST, redeploy. Demo commit c938a80 is the new head. Two gallery fixes after the first deploy served correctly: (1) '&rupee;' was not an HTML entity and rendered literally on /builds/ - replaced with 'Rs' across the gallery, which also repaired the same latent defect in older cards; (2) the replacement left figures tight ('Rs100'), so 54 occurrences were spaced to 'Rs 100'. Build contents unchanged: builds/tools/apple-self-repair-cost/ (index.html, spec.md, draft.md, meta.json, build_type tools), designs/layouts/apple-self-repair-cost/ (preview.html, theme.css, design.md), one card in builds/index.html and one in designs/index.html, three PARK/WEAK alternatives in ideas/ with ideas.json and the embedded IDEAS array at 887 records. Tag build/apple-self-repair-cost-2026-12-18. Verify https://skm-lab.pages.dev/builds/ shows 'Rs 100 more than' and no literal entity, and https://skm-lab.pages.dev/builds/tools/apple-self-repair-cost/"
-}
+{"repo": "Demo", "project": "skm-lab", "dir": ".", "branch": "main", "verify_url": "https://skm-lab.pages.dev"}
