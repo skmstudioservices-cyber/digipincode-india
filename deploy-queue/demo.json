@@ -4,7 +4,7 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "requested_at": "2026-12-18T18:50:00Z",
+ "requested_at": "2026-12-18T19:15:00Z",
  "requested_by": "newsjack-radar",
- "reason": "19 Dec 00:10 radar forward-calendar run: ideas/ library now 910 records (3 filed: GTA Annexure V window, SEBI Common Advertisement Code, RBI branch authorisation), index.html array rebuilt to 910, README count updated - commit 6860259"
+ "reason": "Build the winner: builds/tools/rbi-fraud-compensation/ (index.html, spec.md, draft.md, meta.json), designs/layouts/rbi-fraud-compensation/ (preview.html, theme.css, design.md), builds/index.html and designs/index.html updated, two skipped Draft cards re-scored in ideas/ - commit 3f1e452, tag build/rbi-fraud-compensation-2026-12-19"
 }
