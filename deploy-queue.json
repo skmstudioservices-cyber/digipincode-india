@@ -1,1 +1,1 @@
-{"note": "Health pass 19 Dec 2026 00:10 IST: re-run the deploy gate so the rendered homepage is read live (the 18 Dec 17:46Z festival assertion had never executed). No src/ change.", "repos": ["digipincode-india"], "requested_at": "2026-12-18T18:45:00Z"}
+{"note": "Health pass 19 Dec 2026 02:10 IST: re-run the deploy gate so the rendered homepage and deep routes are read live from the current build. No src/ change, no content edit.", "repos": ["digipincode-india"], "requested_at": "2026-12-18T20:45:00Z"}
