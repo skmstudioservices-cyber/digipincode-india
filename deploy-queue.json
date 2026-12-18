@@ -1,1 +1,1 @@
-{"note": "CACHE_VERSION v26 -> v27 (18 Dec 2026 health pass): purge the stale festival homepage; phase 8.5 removed the past-dated blocks after the v26 bump", "repos": ["digipincode-india"], "requested_at": "2026-12-18T17:42:00Z"}
+{"note": "Health pass 19 Dec 2026 00:10 IST: re-run the deploy gate so the rendered homepage is read live (the 18 Dec 17:46Z festival assertion had never executed). No src/ change.", "repos": ["digipincode-india"], "requested_at": "2026-12-18T18:45:00Z"}
