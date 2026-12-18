@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-17T19:14:00Z",
- "reason": "Newsjack build run, 18 Dec 2026: new staging build builds/tools/ai-click-haircut/ (the AI click haircut calculator, from Google's $1bn FTC settlement of 16 Dec 2026) + its design freeze at designs/layouts/ai-click-haircut/ + gallery entries in builds/index.html and designs/index.html + one new parked record in ideas/ (toiletsnearme-035-click-gap, 869 total, IDEAS array parses under node). Demo commit 376a105, tag build/ai-click-haircut-2026-12-18. Verify https://skm-lab.pages.dev/builds/tools/ai-click-haircut/"
+ "queued_at": "2026-12-18T00:40:00Z",
+ "reason": "Newsjack forward-calendar refresh, 18 Dec 2026 06:08 IST: 5 new parked records in ideas/ (18-december-hprca-fireman-232-posts, 18-december-ukmssb-nursing-tutor-30-posts, 18-december-bsf-si-ldce-last-date-moved, 18-december-iisf-2026-pune, 18-december-bharat-tex-2027-dates-moved), ideas.json and the embedded IDEAS array now 884 records, README count corrected. Also repairs ideas/index.html: a record spliced at ~2.66M chars left the IDEAS array unparseable, so the library page did not render; the array was rebuilt from ideas.json and passes node --check. Demo commit 2e56672. Verify https://skm-lab.pages.dev/ideas/"
 }
