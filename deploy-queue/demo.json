@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-18T00:40:00Z",
- "reason": "Newsjack forward-calendar refresh, 18 Dec 2026 06:08 IST: 5 new parked records in ideas/ (18-december-hprca-fireman-232-posts, 18-december-ukmssb-nursing-tutor-30-posts, 18-december-bsf-si-ldce-last-date-moved, 18-december-iisf-2026-pune, 18-december-bharat-tex-2027-dates-moved), ideas.json and the embedded IDEAS array now 884 records, README count corrected. Also repairs ideas/index.html: a record spliced at ~2.66M chars left the IDEAS array unparseable, so the library page did not render; the array was rebuilt from ideas.json and passes node --check. Demo commit 2e56672. Verify https://skm-lab.pages.dev/ideas/"
+ "queued_at": "2026-12-18T01:10:00Z",
+ "reason": "Newsjack build ship, 18 Dec 2026 06:40 IST: builds/tools/apple-self-repair-cost/ (prototype, spec, draft, meta.json) — the DIY premium calculator for Apple's Self Service Repair India launch of 17 Dec 2026. designs/layouts/apple-self-repair-cost/ (preview.html, theme.css, design.md). builds/index.html and designs/index.html each gained one card. Three PARK/WEAK alternatives filed to ideas/ (apple-parts-trade-margin-calculator, apple-self-repair-model-coverage-checker, apple-repair-23-tool-board), ideas.json and the embedded IDEAS array now 887 records and verified equal by bracket-matched parse. Demo commit bf96ce8, tag build/apple-self-repair-cost-2026-12-18. Verify https://skm-lab.pages.dev/builds/tools/apple-self-repair-cost/"
 }
