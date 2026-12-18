@@ -4,7 +4,7 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "requested_at": "2026-12-18T19:15:00Z",
+ "requested_at": "2026-12-18T19:26:00Z",
  "requested_by": "newsjack-radar",
- "reason": "Build the winner: builds/tools/rbi-fraud-compensation/ (index.html, spec.md, draft.md, meta.json), designs/layouts/rbi-fraud-compensation/ (preview.html, theme.css, design.md), builds/index.html and designs/index.html updated, two skipped Draft cards re-scored in ideas/ - commit 3f1e452, tag build/rbi-fraud-compensation-2026-12-19"
+ "reason": "Re-deploy after fallback fix: builds/tools/rbi-fraud-compensation + designs/layouts/rbi-fraud-compensation, static hero line now reads six eligibility gates - Demo@7ee0bc4, tag build/rbi-fraud-compensation-2026-12-19"
 }
