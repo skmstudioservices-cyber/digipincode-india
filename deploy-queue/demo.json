@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-19T09:45:00Z",
-  "note": "Newsjack radar 15:08 IST — ideas/ library +2 records (a579adb), 933 total; watertanker niche PARK, agent-search table WEAK"
+  "requested_at": "2026-12-19T12:40:00Z",
+  "note": "Newsjack radar 18:04 IST forward-calendar refresh — ideas/ library +3 PARK/WEAK records (Makar Sankranti 2027 revival 4, Maha Shivratri 2027 revival 3, Q3 FY27 earnings calendar revival 2), 933 to 936 total. Demo commit 6ef8ee2. Verify https://skm-lab.pages.dev/ideas/"
 }
