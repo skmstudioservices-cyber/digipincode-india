@@ -4,5 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested_at": "2026-12-19T06:50:00Z"
+  "requested_at": "2026-12-19T07:12:00Z",
+  "note": "CLAT 2027 rank ladder build a39a831 — builds/tools/clat-2027-rank-inflation + designs/layouts copy"
 }
