@@ -134,3 +134,5 @@ jobs:
               raise SystemExit(1)
           print(f"RESULT: PASS (0 hard failures, {len(warns)} warnings)")
           PY
+
+# post-deploy re-run marker: 19 Dec 2026 21:00 IST (beacon host fix)
