@@ -1,7 +1,7 @@
 name: Live Content Gate (digipincode)
 
 # Health-pass gate (19 Dec 2026, 20:15 IST).
-# Re-run trigger — health pass 20 Dec 2026, 02:12 IST (comment only; no site rebuild).
+# Re-run trigger — health pass 20 Dec 2026, 02:18 IST (comment only; no site rebuild).
 # 200 OK is NOT verification. This reads the RENDERED page and asserts the
 # three markers that must survive every deploy (GSC verification token,
 # first-party analytics beacon, ad tags) plus real content, schema, sitemap
@@ -70,7 +70,11 @@ jobs:
           # were removed from src/pages/index.astro on 11 Dec 2026. If they are
           # still in the live homepage HTML, an old build or a stale cache is
           # being served. Warn only — it must never block a deploy.
-          stale = [x for x in ("Karva Chauth", "Chhath Puja", "Diwali") if x in home]
+          # Strip HTML comments and script/style first: index.astro keeps a
+          # comment naming the removed festivals, and a comment is not content.
+          _vis = re.sub(r'<!--[\s\S]*?-->', ' ', home)
+          _vis = re.sub(r'<script[\s\S]*?</script>|<style[\s\S]*?</style>', ' ', _vis)
+          stale = [x for x in ("sargi deadline", "Moonrise time for 45 cities", "ghats, ponds and beaches") if x in _vis]
           notes.append("stale seasonal strings on homepage: " + (", ".join(stale) if stale else "none"))
           if stale: warns.append("homepage still shows past-dated festival block: " + ", ".join(stale))
 
