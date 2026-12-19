@@ -1,0 +1,32 @@
+name: Network Page Audit
+
+# Read-only: fetches every live site's homepage + one deep page and reports
+# rendered content, title, h1, canonical, GSC tag, sitemap locs, deep-page status.
+# Added 19 Dec 2026 by the network cron so "site health" is measured on content,
+# not on a 200. Writes nothing to any site.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run page audit
+        run: python3 scripts/network-page-audit.py
+      - name: Publish summary
+        if: always()
+        run: cat audit.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: network-page-audit
+          path: audit.md
