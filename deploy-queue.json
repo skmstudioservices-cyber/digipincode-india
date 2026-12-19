@@ -1,5 +1,5 @@
 {
-  "note": "Health pass 19 Dec 2026 07:15 IST: fix GSC Dataset rich-result warnings on the homepage - spatialCoverage now a Place, license added (terms page). No content or data change.",
+  "note": "Health pass 19 Dec 2026 20:55 IST: fix the search-beacon host fallback in api/collect.ts (484 of 923 events stored as bare '/search', breaking the host rollup). One file, no schema, no D1 write pattern change, no row dropped. No content change, no cache-version bump needed (server-side route).",
   "repos": ["digipincode-india"],
-  "requested_at": "2026-12-19T01:45:00Z"
+  "requested_at": "2026-12-19T15:25:00Z"
 }

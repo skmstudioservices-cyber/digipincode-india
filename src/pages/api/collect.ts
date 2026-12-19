@@ -32,7 +32,13 @@ export async function POST({ request, locals }: any) {
     const db = dbFor(locals);
     if (!db?.prepare) return new Response('ok', { headers: CORS });
 
-    const host = String(b.host || '').slice(0, 100);
+    // 19 Dec 2026 (health pass): the /search beacon in Base.astro sends no `host`,
+    // so normalisation below could not prefix it and 484 of 923 events landed as a
+    // bare '/search' (the events-summary host rollup read them as host ''). Fall
+    // back to the request's own host, which is the host that served the page.
+    let reqHost = '';
+    try { reqHost = new URL(request.url).host; } catch {}
+    const host = String(b.host || reqHost || '').slice(0, 100);
     let path = String(b.path || '').slice(0, 180);
     // Phase 9.1 (11 Dec 2026): ONE page must produce ONE path shape. Until now a
     // client that sent an absolute URL, a client that sent a bare hostname+path

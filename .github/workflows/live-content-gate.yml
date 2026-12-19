@@ -104,6 +104,19 @@ jobs:
           notes.append(f"GET /api/collect -> HTTP {c} (must not be 5xx)")
           if c >= 500 or c == 0: fails.append(f"/api/collect HTTP {c}")
 
+          # 5b. Beacon write path: a host-less search event must still be normalised
+          # to "<host>/search" (19 Dec 2026 fix in api/collect.ts). One synthetic row.
+          import json as _j
+          try:
+              req = urllib.request.Request(SITE + "/api/collect",
+                  data=_j.dumps({"path": "/__gate", "event": "gate", "kw": "gate"}).encode(),
+                  headers={"User-Agent": UA, "Content-Type": "application/json"}, method="POST")
+              with urllib.request.urlopen(req, timeout=30) as f: pc = f.status
+          except urllib.error.HTTPError as e: pc = e.code
+          except Exception: pc = 0
+          notes.append(f"POST /api/collect (no host, path /__gate) -> HTTP {pc}")
+          if pc != 200: fails.append(f"beacon POST returned HTTP {pc}")
+
           # 6. Deep page content, not just status
           c, st = get(SITE + "/states?cb=19dec2009")
           sw = len(re.sub(r'<[^>]+>', ' ', st).split())
