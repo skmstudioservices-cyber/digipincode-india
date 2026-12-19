@@ -162,7 +162,16 @@ jobs:
             # now; the five-table list is unchanged, so a full scan on any other table and
             # every site-code statement (all of which are WHERE-scoped or LIMIT-capped)
             # still fails the gate.
-            printf '%s' "$1" | grep -qE '^[[:space:]]*SELECT COUNT\(\*\)( AS)? [A-Za-z_][A-Za-z0-9_]* FROM (villages|pincodes|states|districts|sub_districts);?[[:space:]]*$' && return 0
+            # 19 Dec 2026 (case fix): the integrity proof is also written in lower case —
+            # the 19 Dec gate day carried `SELECT count(*) AS c FROM villages`
+            # (384,479 rows per run, 2 runs = 768,958 rows = 15.4% of the daily cap) and
+            # this pattern required upper-case `SELECT COUNT`, so the gate went RED on the
+            # proof again. Every literal is lower case now and the match is `grep -qiE`,
+            # so case never decides whether a proof is a proof. The five-table list is
+            # unchanged: a full scan on any other table, or any WHERE-scoped statement,
+            # still fails the gate (tested: `SELECT count(*) AS c FROM events` -> miss).
+            # Any shape added below must also be written -qiE for the same reason.
+            printf '%s' "$1" | grep -qiE '^[[:space:]]*select count\(\*\)( as)? [a-z_][a-z0-9_]* from (villages|pincodes|states|districts|sub_districts);?[[:space:]]*$' && return 0
             # The same proof written as one statement of scalar subqueries (409,110 rows
             # = every row in all five tables). Ran on the 9 Dec gate day, and again on
             # 10 Dec (404,067 rows, villages + pincodes) — it is a habit, not a one-off.
