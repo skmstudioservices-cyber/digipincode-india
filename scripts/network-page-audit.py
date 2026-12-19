@@ -98,7 +98,8 @@ def words(html):
 def audit(site):
     base = site if site.endswith("/") else site + "/"
     code, home = get(base)
-    t = re.search(r"(?is)<title[^>]*>(.*?)</title>", home)
+    head = home.split("</head>")[0] if "</head>" in home else home[:20000]
+    t = re.search(r"(?is)<title[^>]*>(.*?)</title>", head)
     title = re.sub(r"\s+", " ", t.group(1)).strip() if t else ""
     h = re.search(r"(?is)<h1[^>]*>(.*?)</h1>", home)
     h1 = re.sub(r"<[^>]+>", "", h.group(1)).strip()[:60] if h else ""
