@@ -325,7 +325,7 @@ jobs:
           MAINT=$(jq -r '.result[]? | [.rows_read, (.query | gsub("[\n\r\t]+"; " "))] | @tsv' \
             /tmp/ins-pincode-india-db.json /tmp/ins-seo-keywords-db.json 2>/dev/null \
             | awk -F'\t' '
-                $2 ~ /^[[:space:]]*SELECT COUNT\(\*\)( AS)? [A-Za-z_][A-Za-z0-9_]* FROM (villages|pincodes|states|districts|sub_districts);?[[:space:]]*$/ {s+=$1; next}
+                tolower($2) ~ /^[[:space:]]*select count\(\*\)( as)? [a-z_][a-z0-9_]* from (villages|pincodes|states|districts|sub_districts);?[[:space:]]*$/ {s+=$1; next}
                 tolower($2) ~ /^[[:space:]]*select \(select count\(\*\) from [a-z_]+\)/ {s+=$1}
                 END {print s+0}')
           MAINT=${MAINT:-0}
