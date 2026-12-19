@@ -75,11 +75,25 @@ jobs:
               if bad in home: warns.append(f"homepage contains suspicious string: {bad!r}")
 
           # 4. Sitemap + robots
+          # 19 Dec 2026 fix: the root /sitemap.xml is a SITEMAP INDEX (9 children),
+          # so counting <loc> at the root counts children, not pages. Follow it.
           c, sm = get(SITE + "/sitemap.xml")
-          locs = len(re.findall(r'<loc>', sm))
-          notes.append(f"sitemap.xml HTTP {c}, <loc> count {locs}")
           if c != 200: fails.append(f"sitemap.xml HTTP {c}")
-          if locs < 100: fails.append(f"sitemap.xml only {locs} urls")
+          if "<sitemapindex" in sm:
+              kids = re.findall(r'<loc>(.*?)</loc>', sm)
+              total = 0; broken = []
+              for k in kids:
+                  kc, ks = get(k.strip())
+                  n = len(re.findall(r'<loc>', ks))
+                  if kc != 200 or n == 0: broken.append(f"{k.strip()} HTTP {kc} urls {n}")
+                  total += n
+              notes.append(f"sitemap.xml HTTP {c} = INDEX with {len(kids)} children, {total} page urls total")
+              for b in broken: fails.append(f"child sitemap broken: {b}")
+              if total < 1000: fails.append(f"sitemap index only {total} page urls across {len(kids)} children")
+          else:
+              locs = len(re.findall(r'<loc>', sm))
+              notes.append(f"sitemap.xml HTTP {c} = flat, <loc> count {locs}")
+              if locs < 1000: fails.append(f"sitemap.xml only {locs} urls")
           c, rb = get(SITE + "/robots.txt")
           notes.append(f"robots.txt HTTP {c}, has Sitemap: {'Sitemap:' in rb}")
           if c != 200: fails.append(f"robots.txt HTTP {c}")
