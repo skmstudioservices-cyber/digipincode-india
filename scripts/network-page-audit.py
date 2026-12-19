@@ -111,7 +111,8 @@ def audit(site):
     deep_url = m[1] if len(m) > 1 else (m[0] if m else "")
     if deep_url:
         deep_code, deep = get(deep_url)
-    return dict(site=base, home=code, words=words(home), title_len=len(title), h1=h1,
+    return dict(site=base, home=code, words=words(home), title_len=len(title), title=title, h1=h1,
+                idx=("yes" if "<sitemapindex" in sm else "no"),
                 canonical=canon, gsc_tag=ver, sitemap=sm_code, locs=locs,
                 deep_url=deep_url, deep=deep_code, deep_words=words(deep))
 
@@ -126,6 +127,8 @@ def main():
             r["site"], r["home"], r["words"], r["title_len"], (r["h1"] or "-")[:40],
             r["canonical"], r["gsc_tag"], r["sitemap"], r["locs"], r["deep"], r["deep_words"]))
     dead = [r["site"] for r in rows if r["home"] != 200]
+    longs = [(r["site"], r["title_len"], r["title"][:200]) for r in rows if r["title_len"] > 200]
+    idxs = [r["site"] for r in rows if r["idx"] == "yes"]
     thin = [r["site"] for r in rows if r["home"] == 200 and r["words"] < 150]
     notag = [r["site"] for r in rows if r["gsc_tag"] != "yes"]
     noloc = [r["site"] for r in rows if r["locs"] < 5]
@@ -137,7 +140,9 @@ def main():
             "- no GSC verification tag in HTML: **%d** %s" % (len(notag), ", ".join(notag[:12])),
             "- sitemap under 5 loc: **%d** %s" % (len(noloc), ", ".join(noloc[:12])),
             "- deep page not 200: **%d** %s" % (len(deepbad), ", ".join(deepbad[:12])),
-            "", "|".join([])]
+            "- sitemap is an index: **%d**" % len(idxs),
+            "- titles over 200 chars: **%d**" % len(longs),
+            ""] + ["  - %s (%d): %s" % (a, b, c) for a, b, c in longs[:12]] + [""]
     out = "\n".join(head) + "\n" + "\n".join(lines)
     print(out)
     open("audit.md", "w").write(out)
