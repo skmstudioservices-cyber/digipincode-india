@@ -1,1 +1,5 @@
-{"note": "Health pass 19 Dec 2026 02:10 IST: re-run the deploy gate so the rendered homepage and deep routes are read live from the current build. No src/ change, no content edit.", "repos": ["digipincode-india"], "requested_at": "2026-12-18T20:45:00Z"}
+{
+  "note": "Health pass 19 Dec 2026 07:15 IST: fix GSC Dataset rich-result warnings on the homepage - spatialCoverage now a Place, license added (terms page). No content or data change.",
+  "repos": ["digipincode-india"],
+  "requested_at": "2026-12-19T01:45:00Z"
+}

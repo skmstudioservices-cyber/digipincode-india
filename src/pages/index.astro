@@ -77,7 +77,8 @@ if (!states.length) states = STATES_STATIC as any[];
         "name": "India Village, Panchayat, Tehsil & District PIN and DIGIPIN Directory",
         "description": "Indian directory mapping villages, gram panchayats, tehsils and districts to 6-digit PIN codes and DIGIPIN codes, with pre- and post-delimitation Lok Sabha and Vidhan Sabha constituency mappings where our records hold them.",
         "keywords": ["India PIN Code Directory","DIGIPIN Code List","Village PIN Code","Panchayat Code","Tehsil PIN Code","Pre and Post Delimitation Constituency","Local Amenities Directory"],
-        "spatialCoverage": { "@type": "Country", "name": "India" },
+        "spatialCoverage": { "@type": "Place", "name": "India", "address": { "@type": "PostalAddress", "addressCountry": "IN" } },
+        "license": "https://digipincode.india-in.workers.dev/terms",
         "isAccessibleForFree": true,
         "creator": { "@type": "Organization", "name": "Digipincode India", "url": "https://digipincode.india-in.workers.dev/" }
       },
