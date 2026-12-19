@@ -4,6 +4,34 @@ Reads the rendered HTML (not just the status) and reports words, title, h1,
 canonical, GSC verification tag, sitemap loc count and the deep-page status.
 Run by .github/workflows/network-page-audit.yml. Never writes to any site."""
 import concurrent.futures, re, urllib.request, urllib.error
+from html.parser import HTMLParser
+
+class Head(HTMLParser):
+    """Reads only the real <head><title> and the meta/link tags in it."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.title = ""
+        self.canonical = False
+        self.gsc = False
+        self._in_title = False
+        self._done = False
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "title" and not self._done:
+            self._in_title = True
+        elif tag == "link" and "canonical" in (a.get("rel") or "").lower():
+            self.canonical = True
+        elif tag == "meta" and "google-site-verification" in (a.get("name") or "").lower():
+            self.gsc = True
+        elif tag in ("body", "svg"):
+            self._done = True
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self._in_title = False
+            self._done = True
+    def handle_data(self, data):
+        if self._in_title:
+            self.title += data
 
 SITES = [
     "https://mapsnearme.pages.dev/",
@@ -98,13 +126,14 @@ def words(html):
 def audit(site):
     base = site if site.endswith("/") else site + "/"
     code, home = get(base)
-    head = home.split("</head>")[0] if "</head>" in home else home[:20000]
-    t = re.search(r"(?is)<title[^>]*>(.*?)</title>", head)
-    title = re.sub(r"\s+", " ", t.group(1)).strip() if t else ""
+    hp = Head()
+    try: hp.feed(home)
+    except Exception: pass
+    title = re.sub(r"\s+", " ", hp.title).strip()
     h = re.search(r"(?is)<h1[^>]*>(.*?)</h1>", home)
     h1 = re.sub(r"<[^>]+>", "", h.group(1)).strip()[:60] if h else ""
-    canon = "yes" if re.search(r"(?i)rel=[\"']canonical", home) else "no"
-    ver = "yes" if re.search(r"(?i)google-site-verification", home) else "no"
+    canon = "yes" if hp.canonical else "no"
+    ver = "yes" if hp.gsc else "no"
     sm_code, sm = get(base + "sitemap.xml")
     locs = len(re.findall(r"<loc>", sm))
     deep_code, deep = 0, ""
