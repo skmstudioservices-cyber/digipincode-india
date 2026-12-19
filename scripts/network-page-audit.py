@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Network page audit - fetches every live SKM site's homepage and one deep page.
+Reads the rendered HTML (not just the status) and reports words, title, h1,
+canonical, GSC verification tag, sitemap loc count and the deep-page status.
+Run by .github/workflows/network-page-audit.yml. Never writes to any site."""
+import concurrent.futures, re, urllib.request, urllib.error
+
+SITES = [
+    "https://mapsnearme.pages.dev/",
+    "https://churchesnearme.pages.dev/",
+    "https://policestationsnearme.pages.dev/",
+    "https://skmtools.pages.dev/",
+    "https://laundrynearme.pages.dev/",
+    "https://erickshawstandnearme.pages.dev/",
+    "https://sweetsshopnearme.pages.dev/",
+    "https://lodgenearme.pages.dev/",
+    "https://busstationnearme.pages.dev/",
+    "https://parksnearme.pages.dev/",
+    "https://hotelnearme.pages.dev/",
+    "https://railwaystationnearme.pages.dev/",
+    "https://electricityofficenearme.pages.dev/",
+    "https://paintshopnearme.pages.dev/",
+    "https://aadhaarcenternearme.pages.dev/",
+    "https://petrolpumpsnearme.pages.dev/",
+    "https://banksnearme.pages.dev/",
+    "https://cngpumpsnearme.pages.dev/",
+    "https://atmsnearme.pages.dev/",
+    "https://bloodbanksnearme.pages.dev/",
+    "https://courtnearme.pages.dev/",
+    "https://salonnearme.pages.dev/",
+    "https://karvachauth.india-in.workers.dev/",
+    "https://mobilerepairnearme.pages.dev/",
+    "https://tailorshopnearme.pages.dev/",
+    "https://mosquesnearme.pages.dev/",
+    "https://carrepairsnearme.pages.dev/",
+    "https://hospitalsnearme-9cp.pages.dev/",
+    "https://bikestandnearme.pages.dev/",
+    "https://karvachauth.pages.dev/",
+    "https://digipincode.pages.dev/",
+    "https://floodsnearme.pages.dev/",
+    "https://thananearme.pages.dev/",
+    "https://postofficenearme.pages.dev/",
+    "https://busstopnearme.pages.dev/",
+    "https://mechanicnearme.pages.dev/",
+    "https://hardwareshopnearme.pages.dev/",
+    "https://rationcardofficernearme.pages.dev/",
+    "https://digipincode.india-in.workers.dev/",
+    "https://restareanearme.pages.dev/",
+    "https://sitemaps.india-in.workers.dev/",
+    "https://bikerepairsnearme.pages.dev/",
+    "https://washroomsnearme.pages.dev/",
+    "https://bakerynearme.pages.dev/",
+    "https://airqualitynearme.pages.dev/",
+    "https://cafenearme.pages.dev/",
+    "https://tirenearme.pages.dev/",
+    "https://rtoofficenearme.pages.dev/",
+    "https://isrotracker.pages.dev/",
+    "https://tollplazanearme.pages.dev/",
+    "https://medicalshopnearme.pages.dev/",
+    "https://earthquakenearme.pages.dev/",
+    "https://autostandnearme.pages.dev/",
+    "https://aadhaar-seva-kendra-near-me.pages.dev/",
+    "https://bharatlive.pages.dev/",
+    "https://gymnearme.pages.dev/",
+    "https://templesnearme.pages.dev/",
+    "https://asiangamesmedaltally2026.pages.dev/",
+    "https://dentistsnearme.pages.dev/",
+    "https://evchargersnearme.pages.dev/",
+    "https://restaurantsnearme.pages.dev/",
+    "https://issspotter.pages.dev/",
+    "https://examstatus.india-in.workers.dev/",
+    "https://dhabanearme.pages.dev/",
+    "https://protestsnearme.pages.dev/",
+    "https://carparkingnearme.pages.dev/",
+    "https://safealleys.pages.dev/",
+    "https://toiletsnearme.pages.dev/",
+    "https://bicyclestandnearme.pages.dev/"
+]
+
+UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+      "Chrome/124.0.0.0 Safari/537.36")
+
+def get(url, timeout=25):
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, ""
+    except Exception:
+        return 0, ""
+
+def words(html):
+    html = re.sub(r"(?is)<(script|style|noscript)[^>]*>.*?</\1>", " ", html)
+    txt = re.sub(r"(?s)<[^>]+>", " ", html)
+    return len(re.findall(r"[A-Za-z0-9\u0900-\u097F]+", txt))
+
+def audit(site):
+    base = site if site.endswith("/") else site + "/"
+    code, home = get(base)
+    t = re.search(r"(?is)<title[^>]*>(.*?)</title>", home)
+    title = re.sub(r"\s+", " ", t.group(1)).strip() if t else ""
+    h = re.search(r"(?is)<h1[^>]*>(.*?)</h1>", home)
+    h1 = re.sub(r"<[^>]+>", "", h.group(1)).strip()[:60] if h else ""
+    canon = "yes" if re.search(r"(?i)rel=[\"']canonical", home) else "no"
+    ver = "yes" if re.search(r"(?i)google-site-verification", home) else "no"
+    sm_code, sm = get(base + "sitemap.xml")
+    locs = len(re.findall(r"<loc>", sm))
+    deep_code, deep = 0, ""
+    m = [u for u in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", sm) if u.rstrip("/") != base.rstrip("/")]
+    deep_url = m[1] if len(m) > 1 else (m[0] if m else "")
+    if deep_url:
+        deep_code, deep = get(deep_url)
+    return dict(site=base, home=code, words=words(home), title_len=len(title), h1=h1,
+                canonical=canon, gsc_tag=ver, sitemap=sm_code, locs=locs,
+                deep_url=deep_url, deep=deep_code, deep_words=words(deep))
+
+def main():
+    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as ex:
+        rows = list(ex.map(audit, SITES))
+    rows.sort(key=lambda r: (r["home"] != 200, r["words"] < 150, r["site"]))
+    lines = ["| site | home | words | title | h1 | canon | gsc | sitemap | locs | deep | dwords |",
+             "|---|---|---|---|---|---|---|---|---|---|---|"]
+    for r in rows:
+        lines.append("| %s | %s | %d | %d | %s | %s | %s | %s | %d | %s | %d |" % (
+            r["site"], r["home"], r["words"], r["title_len"], (r["h1"] or "-")[:40],
+            r["canonical"], r["gsc_tag"], r["sitemap"], r["locs"], r["deep"], r["deep_words"]))
+    dead = [r["site"] for r in rows if r["home"] != 200]
+    thin = [r["site"] for r in rows if r["home"] == 200 and r["words"] < 150]
+    notag = [r["site"] for r in rows if r["gsc_tag"] != "yes"]
+    noloc = [r["site"] for r in rows if r["locs"] < 5]
+    deepbad = [r["site"] for r in rows if r["deep"] != 200]
+    head = ["## Network page audit", "",
+            "- sites checked: **%d**" % len(rows),
+            "- homepage not 200: **%d** %s" % (len(dead), ", ".join(dead[:12])),
+            "- homepage thin (<150 words): **%d** %s" % (len(thin), ", ".join(thin[:12])),
+            "- no GSC verification tag in HTML: **%d** %s" % (len(notag), ", ".join(notag[:12])),
+            "- sitemap under 5 loc: **%d** %s" % (len(noloc), ", ".join(noloc[:12])),
+            "- deep page not 200: **%d** %s" % (len(deepbad), ", ".join(deepbad[:12])),
+            "", "|".join([])]
+    out = "\n".join(head) + "\n" + "\n".join(lines)
+    print(out)
+    open("audit.md", "w").write(out)
+
+if __name__ == "__main__":
+    main()
