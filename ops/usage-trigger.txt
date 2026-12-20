@@ -14,3 +14,5 @@ health re-run 16/12/2026 11:22 IST — verify the corrected fifth shape (single-
 17 Dec 2026 16:15 IST - health pass: re-score the gate after allowing the parameterised kind-distribution proof (ninth shape)
 17 Dec 2026 16:15 IST - health pass: re-score the gate after allowing the parameterised kind-distribution proof (ninth shape)
 17 Dec 2026 16:22 IST - health pass: re-score after allowing the leading-wildcard pincode probe (tenth shape)
+
+20/12/2026 14:15 IST — health pass: re-score the gate after the quote-normalisation fix (is_maintenance strips " and ` before matching). Expected on gate day 19 Dec: SELECT COUNT(*) AS n FROM "villages" prints as known maintenance instead of alarming; a full scan on any table outside the five-table list still fails.
