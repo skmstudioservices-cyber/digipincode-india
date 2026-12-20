@@ -1,1 +1,9 @@
-{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev","requested_at":"2026-12-20T06:34:00Z","reason":"ideas library: 1 new WEAK record from the 20 Dec 12:04 IST forward-calendar refresh (IBSAT 2026 Tests 7 and 8, 26-27 Dec; revival 2). 966 to 967 records. Demo commit 2d65397. Verify https://skm-lab.pages.dev/ideas/ and /ideas/20-december-ibsat-test-window-examstatus.html"}
+{
+"repo": "Demo",
+"project": "skm-lab",
+"dir": ".",
+"branch": "main",
+"verify_url": "https://skm-lab.pages.dev",
+"requested_at": "2026-12-20T15:50:00Z",
+"reason": "ideas library: 4 new PARK/WEAK records from the 20 Dec 21:00 IST radar (45-50% of global GDP trade claim, PARK 26; Banking Corporate Governance Reforms Bill, WEAK 24; BRICS chairship to China, WEAK 12 kill; scooter three-year running cost, PARK 27). 976 to 980 records. Demo commit 1326069. Verify https://skm-lab.pages.dev/ideas/ and the four new /ideas/20-december-*.html pages"
+}
