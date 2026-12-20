@@ -144,6 +144,16 @@ jobs:
           # with ^[[:space:]]* — without it the exclusion silently matched nothing and
           # the alarm fired on the very statements it was meant to skip.
           is_maintenance() {
+            # 20 Dec 2026 (quote fix): D1 Insights keeps the statement's own quoting,
+            # and a quoted identifier decides nothing about what a statement costs.
+            # The 19 Dec gate day carried `SELECT COUNT(*) AS n FROM "villages"`
+            # (384,479 rows) beside the tolerated unquoted `... FROM villages` — the
+            # SAME integrity proof, RED only because of two `"` characters. Every
+            # shape below would have missed its quoted twin, so normalise once here
+            # and let all ten patterns match: strip identifier quotes from the copy
+            # the matcher reads. The five-table list is unchanged, so a full scan on
+            # any other table still fails (`... FROM "events"` -> alarm, tested).
+            set -- "$(printf '%s' "$1" | sed 's/["`]//g')"
             # 13 Dec 2026 fix: the alias is not always `n`. db-index-verify.yml writes
             # `SELECT COUNT(*) AS villages FROM villages` (alias = the table name), which
             # the `AS n` pattern missed — so the gate went RED on the 12 Dec gate day for
