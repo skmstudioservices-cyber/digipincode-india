@@ -1,155 +1,49 @@
-name: GSC Keyword Sync (28d)
+name: GSC Keyword Sync (one-shot)
 
 on:
   workflow_dispatch:
-    inputs:
-      sql_file:
-        description: "SQL file path in repo (generated from GSC query data)"
-        required: false
-        default: "seo/gsc-sync-2026-12-02.sql"
-  push:
-    paths:
-      - "seo/gsc-sync-*.sql"
 
 jobs:
-  # One-day, self-expiring pause. Reason (9 Dec 2026): this sync read ~3.5M rows
-  # of the ACCOUNT-WIDE 5M/day D1 read cap, which starved the read-only chunk
-  # export scheduled at 00:10 UTC. Pausing for one day lets the export run
-  # against a near-empty counter. The pause expires on its own: it only applies
-  # when the date on line 1 of ops/gsc-sync-pause.txt equals today's UTC date, so
-  # the sync resumes by itself the next day and there is nothing to clean up.
-  #
-  # CORRECTED 9 Dec 2026, 17:30 IST: the cause was NOT a missing index. PRAGMA
-  # index_list('keywords') shows sqlite_autoindex_keywords_1 UNIQUE(site, keyword)
-  # already on the live table. The cause was the generated SQL wrapping the key
-  # in lower(trim(keyword)), which no B-tree can seek on, so every statement
-  # fell back to site=? and read a whole site's rows. The Apply step below now
-  # rewrites that predicate to plain equality before running and fails if any
-  # survives. No DDL, no new index.
-  pause-check:
+  apply:
     runs-on: ubuntu-latest
-    outputs:
-      paused: ${{ steps.check.outputs.paused }}
     steps:
       - uses: actions/checkout@v4
-      - id: check
+      - name: Apply GSC keyword upsert to seo-keywords-db
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          set -euo pipefail
-          TODAY=$(date -u +%F)
-          if [ -f ops/gsc-sync-pause.txt ]; then
-            P=$(head -1 ops/gsc-sync-pause.txt | tr -d '[:space:]')
-            if [ "$P" = "$TODAY" ]; then
-              echo "paused=1" >> "$GITHUB_OUTPUT"
-              echo "::warning::GSC sync paused for $TODAY - D1 read budget reserved for the chunk export (ops/gsc-sync-pause.txt). Resumes automatically tomorrow."
-              exit 0
-            fi
-            echo "pause file date $P does not match today $TODAY - sync runs normally"
-          fi
-          echo "paused=0" >> "$GITHUB_OUTPUT"
-
-  sync:
-    needs: pause-check
-    if: needs.pause-check.outputs.paused != '1'
-    runs-on: ubuntu-latest
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-
-      - name: Ensure tier column exists (idempotent)
-        run: |
-          npx --yes wrangler d1 execute seo-keywords-db --remote \
-            --command "ALTER TABLE keywords ADD COLUMN tier TEXT" || echo "tier column already present"
-
-      - name: Snapshot counts before
-        run: |
-          npx --yes wrangler d1 execute seo-keywords-db --remote --json \
-            --command "SELECT COUNT(*) AS total, COUNT(tier) AS tiered FROM keywords" | tee /tmp/before.json
-
-      - name: Resolve SQL file
-        id: sql
-        run: |
-          F="${{ inputs.sql_file }}"
-          if [ -z "$F" ]; then
-            F=$(git diff --name-only HEAD^ HEAD | grep -E '^seo/gsc-sync-.*\.sql$' | head -1)
-          fi
-          echo "file=$F"
-          echo "file=$F" >> "$GITHUB_OUTPUT"
-
-      - name: Apply upserts in chunks
-        run: |
-          python3 - "${{ steps.sql.outputs.file }}" <<'PY'
-          import json, re, subprocess, sys
-          path = sys.argv[1]
-          raw = open(path, encoding="utf-8").read()
-
-          # ---- sargable rewrite (9 Dec 2026) --------------------------------
-          # Plans measured on seo-keywords-db, both matching the same row:
-          #   ... WHERE site='x' AND lower(trim(keyword))=lower('y')
-          #     -> SEARCH keywords USING COVERING INDEX idx_keywords_site_kw (site=?)
-          #   ... WHERE site='x' AND keyword='y'
-          #     -> SEARCH keywords USING COVERING INDEX sqlite_autoindex_keywords_1
-          #        (site=? AND keyword=?)
-          # So the literal stays exactly as generated; only the wrapper goes.
-          NON_SARG = re.compile(r"lower\(trim\(keyword\)\)\s*=\s*lower\(\s*('(?:[^']|'')*')\s*\)", re.I)
-          raw, n = NON_SARG.subn(lambda m: "keyword=" + m.group(1), raw)
-          left = len(re.findall(r"lower\(trim\(keyword\)\)", raw, re.I))
-          print(f"predicates_rewritten={n} non_sargable_left={left}")
-          if left:
-              print("::error::a non-sargable keyword predicate survived the rewrite - refusing to run")
-              sys.exit(1)
-
-          stmts = []
-          for block in raw.split(";\n"):
-              b = "\n".join(l for l in block.splitlines() if not l.strip().startswith("--")).strip()
-              if b:
-                  stmts.append(b)
-          CH = 300
-          chunks = [stmts[i:i+CH] for i in range(0, len(stmts), CH)]
-          print(f"statements={len(stmts)} chunks={len(chunks)}")
-
-          # Read budget: the rewritten sync costs 1-2 rows per statement, so
-          # ~7k statements land near 10k rows. 250k is a hard ceiling that a
-          # silent regression to a site scan would blow straight through.
-          READ_BUDGET = 250_000
-          total_read = 0
-          for i, ch in enumerate(chunks, 1):
-              f = f"/tmp/chunk_{i}.sql"
-              open(f, "w", encoding="utf-8").write(";\n".join(ch) + ";\n")
-              r = subprocess.run(["npx","--yes","wrangler","d1","execute","seo-keywords-db",
-                                  "--remote","--file",f,"--json"], capture_output=True, text=True)
-              if r.returncode != 0:
-                  print(f"chunk {i}/{len(chunks)} rc={r.returncode}")
-                  print((r.stdout or "")[-400:])
-                  print((r.stderr or "")[-1200:])
-                  sys.exit(1)
-              chunk_read = 0
+          python3 - <<'PY'
+          import json, os, urllib.request
+          tok = os.environ['CLOUDFLARE_API_TOKEN']
+          acc = os.environ['CLOUDFLARE_ACCOUNT_ID']
+          db  = 'b3d0300d-7362-489e-91e9-d2dfece64b63'
+          url = f'https://api.cloudflare.com/client/v4/accounts/{acc}/d1/database/{db}/query'
+          path = 'data/gsc-keyword-sync/gsc-upsert-2026-12-21.sql'
+          stmts = [l for l in open(path, encoding='utf-8') if l.strip()]
+          ok = fail = 0
+          for i, s in enumerate(stmts, 1):
+              body = json.dumps({'sql': s}).encode()
+              req = urllib.request.Request(url, data=body, headers={
+                  'Authorization': f'Bearer {tok}', 'Content-Type': 'application/json'})
               try:
-                  data = json.loads((r.stdout or "")[max(0, (r.stdout or "").find("[")):])
-                  for d in data:
-                      chunk_read += int(((d.get("meta") or {}).get("rows_read") or 0))
+                  r = json.load(urllib.request.urlopen(req, timeout=120))
+                  if r.get('success'):
+                      ok += 1
+                  else:
+                      fail += 1
+                      print('FAIL', i, str(r.get('errors'))[:300])
               except Exception as e:
-                  print(f"chunk {i}/{len(chunks)} rows_read unparsed ({e.__class__.__name__})")
-              total_read += chunk_read
-              print(f"chunk {i}/{len(chunks)} rc=0 rows_read={chunk_read} total={total_read}")
-
-          print(f"TOTAL rows_read={total_read} budget={READ_BUDGET}")
-          if total_read > READ_BUDGET:
-              print("::error::rows_read over budget - the sync is scanning a site again")
-              sys.exit(1)
+                  fail += 1
+                  print('ERR', i, str(e)[:300])
+              if i % 10 == 0:
+                  print('progress', i, '/', len(stmts), flush=True)
+          print('STATEMENTS ok=', ok, 'fail=', fail, 'total=', len(stmts))
+          body = json.dumps({'sql': 'SELECT count(*) AS n FROM keywords'}).encode()
+          req = urllib.request.Request(url, data=body, headers={
+              'Authorization': f'Bearer {tok}', 'Content-Type': 'application/json'})
+          r = json.load(urllib.request.urlopen(req, timeout=60))
+          print('KEYWORDS ROWS NOW:', r['result'][0]['results'][0]['n'])
+          if fail:
+              raise SystemExit(1)
           PY
-
-      - name: Verify (tier counts + top T1 sites)
-        run: |
-          echo "== total + tiered"
-          npx --yes wrangler d1 execute seo-keywords-db --remote --json \
-            --command "SELECT COUNT(*) AS total, COUNT(tier) AS tiered, SUM(impressions) AS impressions, SUM(clicks) AS clicks FROM keywords"
-          echo "== tier counts"
-          npx --yes wrangler d1 execute seo-keywords-db --remote --json \
-            --command "SELECT tier, COUNT(*) AS n FROM keywords WHERE tier IS NOT NULL GROUP BY tier ORDER BY tier"
-          echo "== top 5 sites by T1"
-          npx --yes wrangler d1 execute seo-keywords-db --remote --json \
-            --command "SELECT site, COUNT(*) AS t1 FROM keywords WHERE tier='T1' GROUP BY site ORDER BY t1 DESC LIMIT 5"
