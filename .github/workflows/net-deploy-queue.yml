@@ -140,6 +140,21 @@ jobs:
             if [ -z "$title" ]; then echo "::error::$PROJ has no <title>"; fail=$((fail+1)); continue; fi
             if [ -z "$h1" ]; then echo "::error::$PROJ has no <h1>"; fail=$((fail+1)); continue; fi
             if [ "$words" -lt 120 ]; then echo "::error::$PROJ thin content (${words}w)"; fail=$((fail+1)); continue; fi
+
+            # Optional path-level smoke tests for moved directories and critical routes.
+            path_fail=0
+            VERIFY_PATHS="$(jq -r '.verify_paths // [] | .[]' "$f")"
+            while IFS= read -r path; do
+              [ -n "$path" ] || continue
+              case "$path" in
+                /*) ;;
+                *) echo "::error::invalid verify path (must start with /): $path"; path_fail=1; continue ;;
+              esac
+              pcode=$(curl -s -L -o /dev/null -w '%{http_code}' -m 30 -A "$UA" "$BASE$path")
+              echo "VERIFY PATH $path=$pcode"
+              if [ "$pcode" != "200" ]; then path_fail=1; fi
+            done <<< "$VERIFY_PATHS"
+            if [ "$path_fail" != "0" ]; then echo "::error::$PROJ route smoke test failed"; fail=$((fail+1)); continue; fi
             ok=$((ok+1))
           done
           echo "=== QUEUE DONE ok=$ok fail=$fail ==="
