@@ -2,60 +2,23 @@
 import { dbFor } from '../lib/cf';
 import Layout from '../layouts/Base.astro';
 import { getStates } from '../lib/db';
-// Phase 10.3 (11 Dec 2026): link the CANONICAL flat state URL, not the hierarchy form.
-// lib/urls.ts stateUrl() returns "/{state}", which 301s to "/india-IN-state-{state}/"; the
-// link gate measured all 37 state pages with zero inbound internal links because the only
-// page linking them pointed at a redirect. flaturls.stateUrl() has the same signature.
 import { stateUrl } from '../lib/flaturls';
+import STATES_STATIC from '../data/states.json';
 
 export const prerender = false;
-// D1-resilience (16 Oct 2026): never 500 if D1 is over-quota/slow — fall back to a static list.
-// Phase 10.3 (11 Dec 2026): the fallback used to be an EMPTY list, and the empty render was then
-// cached at the edge for 7 days — which is why the phase-10.3 link gate measured 0 state links
-// on the live homepage and all 37 state pages with no inbound link. src/data/states.json is the
-// same 37 rows as the export manifest, so a degraded render now still links every state.
-import STATES_STATIC from '../data/states.json';
+
+// Keep the existing resilient state lookup: D1 first, static list on failure.
 let states: any[] = [];
-try { states = await getStates(dbFor(Astro.locals)); } catch (e) { states = []; }
+try { states = await getStates(dbFor(Astro.locals)); } catch { states = []; }
 if (!states.length) states = STATES_STATIC as any[];
+const featuredStates = states.slice(0, 10);
 ---
-{/* ===== BLOCK:SERP-TITLE — FROZEN 11 Dec 2026 to 11 Feb 2027 (owner rule) =====
-     ⛔ DO NOT TOUCH the title or description below. The owner froze them for a
-     month or two so Google settles on one snippet; the homepage snippet changed
-     three times in the past month and the CTR paid for it.
 
-     Why this title: the front four nouns (Tehsil, Panchayat, Village, District)
-     are what a person skims and what the queries say; DIGIPIN + local amenities
-     carry the data story; the tail (Pre & Post Delimitation Constituency, Info,
-     Status) exists for Google's index, not for the reader, and it is allowed to
-     truncate in the SERP. That is deliberate.
-
-     VARIANTS kept for reuse — swap one in only after the freeze:
-       1. …Local Amenities, Pre & Post Delimitation Info - India PIN Code Directory
-       2. …Local Amenities & Pre/Post Delimitation Constituency - India PIN Code Directory
-       3. …Local Amenities, Pre & Post Delimitation - India PIN Code Directory
-       4. …Local Amenities & Pre-Post Delimitation Status - India PIN Code Directory
-       5. …Local Amenities, Pre & Post Delimitation Constituency Data  (no brand, ~25 chars saved)
-       6. …Local Amenities, PIN · DIGIPIN · Delimitation Lookup - India PIN Code Directory
-       7. …Local Amenities, DIGIPIN · PIN · Constituency Finder - India PIN Code Directory
-       8. …Local Amenities, Village · Tehsil · Panchayat Codes & Delimitation Map
-     Freeze rule: one change, then eight weeks of quiet. Never swap a phrase that
-     currently ranks — add to it. */}
+{/* SERP TITLE/DESCRIPTION intentionally preserved during the existing owner freeze. */}
 <Layout
   title="Tehsil, Panchayat, Village & District DIGIPIN Code List With Local Amenities, Pre & Post Delimitation Constituency, Info, Status - India PIN Code Directory"
   description="Find Tehsil, Panchayat, Village and District PIN and DIGIPIN codes with local amenities, plus pre- and post-delimitation constituency info and status across India."
 >
-  {/* Phase 9.1 (11 Dec 2026) - the homepage snippet now names what people
-      actually type (panchayat pin code, village pin code list) and states the
-      REAL counts: 384,479 villages and 19,586 pincodes. The old copy claimed
-      "6 lakh villages and 1.5 lakh+ pincodes" - both wrong, and a wrong number
-      in a snippet is a trust loss on a data site. Frozen-file rule: this change
-      was asked for by the owner on 11 Dec 2026 ("can improve homepage title,
-      meta and its schema for better clicks"). Rollback = git revert. */}
-  {/* BLOCK:SERP-SCHEMA — WebPage + Dataset + FAQPage + BreadcrumbList.
-      The two FAQ answers below are ALSO rendered as visible text further down
-      this page: Google requires FAQ markup to match visible content, and a
-      mismatch silently loses the rich result. */}
   <script slot="head" type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
     "@graph": [
@@ -106,78 +69,202 @@ if (!states.length) states = STATES_STATIC as any[];
       }
     ]
   })} />
-  <section class="hero">
-    <h1>📮 India Pincode Directory</h1>
-<p class="answer-first" style="background:#fff7ed;color:#7c2d12;border-left:4px solid #ea580c;padding:.7rem .9rem;border-radius:8px;margin:1rem 0;font-size:1.02rem;font-weight:500"><b>Quick answer:</b> Every pincode, village and panchayat in India is searchable here — find any DIGIPIN, pincode or LGD panchayat instantly, free, in your browser.</p>
-    <p class="sub">Every pincode, village, and panchayat in India — searchable.</p>
-    <div class="chips">
-      <span class="chip">🏘️ 3.84 lakh villages</span>
-      <span class="chip">📮 19,586 pincodes</span>
-      <span class="chip">🏛️ Panchayat & LGD data</span>
-      <span class="chip">🛰️ DIGIPIN codes</span>
+
+  <section class="home-hero" aria-labelledby="home-title">
+    <div class="hero-landmark hero-landmark-left" aria-hidden="true">भारत</div>
+    <div class="hero-landmark hero-landmark-right" aria-hidden="true">IN</div>
+    <div class="hero-copy">
+      <span class="eyebrow"><span class="eyebrow-dot"></span> INDIA'S POSTAL & LOCATION DIRECTORY</span>
+      <h1 id="home-title">Find any <span class="text-saffron">PIN code</span>, <span class="text-green">village</span> or DIGIPIN in India.</h1>
+      <p>Search postal locations, local administration details and digital address codes.</p>
     </div>
-    <form action="/search" method="get" class="search" style="margin-top:1rem;display:flex;gap:.5rem;flex-wrap:wrap">
-      <input type="search" name="q" placeholder="Search pincode, village, district…" style="flex:1;min-width:220px;padding:.7rem .9rem;border:1px solid var(--line);border-radius:10px;font-size:1rem" />
-      <button type="submit" style="padding:.7rem 1.3rem;border:none;border-radius:10px;background:#fff;color:var(--navy);font-weight:700;font-size:.95rem;cursor:pointer">Search</button>
-    </form>
-  </section>
 
-  <section class="digipin-banner">
-    <h2>🛰️ DIGIPIN — India Post's Digital Address Code</h2>
-    <p>Every ~4m spot in India now has a unique 10-character digital address. Find your DIGIPIN on a map, decode any DIGIPIN code, and learn how it works — free, right in your browser.</p>
-    <p><a href="/digipin/">Find your DIGIPIN →</a></p>
-  </section>
-
-  <!-- Phase 8.5 (11 Dec 2026): the three 2026 festival pages (Diwali 8 Nov,
-       Chhath 13-16 Nov, Karva Chauth 29 Oct) are past-dated and were removed.
-       The routes are gone and middleware.ts 301s the old URLs to "/". Nothing
-       links to them from this page any more. -->
-
-  <h2>Panchayat and village pin codes — the questions people ask</h2>
-  <details class="faq"><summary>How do I find the pin code of a village?</summary>
-    <p>Search the village name above. Its page shows the 6-digit pin code, the tehsil it sits in, the district and state, the post office serving it, the LGD code and the DIGIPIN where we hold one.</p>
-  </details>
-  <details class="faq"><summary>How do I find a gram panchayat pin code?</summary>
-    <p>Open the pin code page for the area. It lists every village under that pin code with its tehsil, and the panchayat record where our directory has one. Panchayat data is being loaded state by state, and where a record is missing the page says so instead of showing a blank.</p>
-  </details>
-  <details class="faq"><summary>How many pin codes and villages are in this directory?</summary>
-    <p>384,479 villages across 4,203 tehsils in 805 districts, reached through 19,586 pin codes. Those counts are read from the same database the pages render from — never typed by hand.</p>
-  </details>
-
-  {/* BLOCK:DELIMITATION — the visible half of the FAQ schema above. Google
-      requires FAQ markup to match text a person can actually see. Also the
-      anchor that stops Google rewriting the long title: the title's tail
-      ("Pre & Post Delimitation Constituency") now appears on the page. */}
-  <h2>Pre &amp; Post Delimitation Constituency Status</h2>
-  <details class="faq" open><summary>Will village, panchayat, or tehsil PIN codes and DIGIPIN codes change after delimitation?</summary>
-    <p>No. Postal PIN codes and 10-character DIGIPIN codes are managed by India Post and do not change after delimitation. Only Lok Sabha and State Assembly (Vidhan Sabha) constituency boundaries and names are updated during delimitation.</p>
-  </details>
-  <details class="faq"><summary>How can I check pre-delimitation and post-delimitation details for my village or PIN code?</summary>
-    <p>Search by state, district, tehsil, gram panchayat, village name or 6-digit PIN code in this directory to view the constituency mapping our records hold, alongside the post-delimitation electoral details as notified by the Election Commission of India.</p>
-  </details>
-
-  <h2>Browse by State</h2>
-  <p class="intro">Pick a state to drill down: <strong>state → district → tehsil → village → pincode</strong>. Every level has verified data — populations, LGD codes, post offices, panchayats and DIGIPIN where available.</p>
-  <div class="cards">
-    {states.map(s => (
-      <div class="card">
-        <a href={stateUrl(s.slug)}>{s.name}</a>
-        <p class="d">Districts · tehsils · villages · pincodes</p>
+    <div class="search-panel">
+      <div class="search-tabs" role="tablist" aria-label="Search category">
+        <button class="search-tab is-active" type="button" role="tab" aria-selected="true" data-placeholder="Enter 6-digit PIN, village, district or post office…"> <span aria-hidden="true">📍</span> PIN Code</button>
+        <button class="search-tab" type="button" role="tab" aria-selected="false" data-placeholder="Enter a village, town, district or place name…"><span aria-hidden="true">🏘️</span> Village / Place</button>
+        <button class="search-tab" type="button" role="tab" aria-selected="false" data-placeholder="Enter a DIGIPIN code or location…"><span aria-hidden="true">▦</span> DIGIPIN</button>
       </div>
-    ))}
-  </div>
+      <form action="/search" method="get" class="home-search" role="search">
+        <label class="sr-only" for="home-query">Search PIN code, village, district or DIGIPIN</label>
+        <span class="search-symbol" aria-hidden="true">⌕</span>
+        <input id="home-query" type="search" name="q" placeholder="Enter 6-digit PIN, village, district or post office…" autocomplete="off" maxlength="60" required />
+        <button type="submit"><span aria-hidden="true">⌕</span> Search</button>
+      </form>
+      <p class="search-hint"><span aria-hidden="true">↳</span> Search is answered from the directory's static index wherever available.</p>
+    </div>
+    <div class="hero-ribbon" aria-hidden="true"><span></span><span></span><span></span></div>
+  </section>
+
+  <section class="stats-grid" aria-label="Directory coverage">
+    <article class="stat-card">
+      <span class="stat-icon pin-icon" aria-hidden="true">⌖</span>
+      <div><strong>19,586</strong><span>PIN codes</span></div>
+    </article>
+    <article class="stat-card">
+      <span class="stat-icon village-icon" aria-hidden="true">⌂</span>
+      <div><strong>384,479</strong><span>Villages</span></div>
+    </article>
+    <article class="stat-card">
+      <span class="stat-icon state-icon" aria-hidden="true">✥</span>
+      <div><strong>States &amp; UTs</strong><span>Across India</span></div>
+    </article>
+  </section>
+  <p class="stats-note">Directory coverage figures from the existing published dataset. Record-level freshness is shown on individual pages.</p>
+
+  <section class="content-section state-section" aria-labelledby="states-heading">
+    <div class="section-heading">
+      <span></span><div><h2 id="states-heading">Explore India</h2><p>Browse by state to find PIN codes, villages and more</p></div><span></span>
+    </div>
+    <div class="state-layout">
+      <div class="state-grid">
+        {featuredStates.map((s, i) => (
+          <a class="state-card" href={stateUrl(s.slug)}>
+            <span class:list={['state-mark', 'state-mark-' + (i % 6)]} aria-hidden="true">✦</span>
+            <span>{s.name}</span><span class="state-arrow" aria-hidden="true">›</span>
+          </a>
+        ))}
+        <a class="state-card all-states" href="/states"><span>View all States &amp; UTs</span><span class="state-arrow" aria-hidden="true">→</span></a>
+      </div>
+      <aside class="sample-result" aria-label="Example PIN code result">
+        <div class="sample-head">Example directory entry</div>
+        <div class="sample-body">
+          <span class="post-mark" aria-hidden="true">✉</span>
+          <div><span class="sample-label">Sample post office</span><strong>Varanasi H.O.</strong><b>221001</b></div>
+          <ul>
+            <li><span aria-hidden="true">⌖</span> Varanasi, Uttar Pradesh</li>
+            <li><span aria-hidden="true">▤</span> Varanasi District</li>
+            <li><span aria-hidden="true">⌂</span> State directory</li>
+          </ul>
+          <a href="/search?q=221001">View search results <span aria-hidden="true">→</span></a>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="content-section directory-section" aria-labelledby="directory-heading">
+    <div class="section-heading">
+      <span></span><div><h2 id="directory-heading">Explore by Directory</h2><p>Choose the information you need</p></div><span></span>
+    </div>
+    <div class="directory-grid">
+      <a class="directory-card" href="/search">
+        <span class="directory-icon blue" aria-hidden="true">⌖</span><span class="directory-copy"><strong>PIN Code Lookup</strong><small>Find details about any 6-digit PIN</small></span><span class="directory-go" aria-hidden="true">→</span>
+      </a>
+      <a class="directory-card" href="/search">
+        <span class="directory-icon green" aria-hidden="true">⌂</span><span class="directory-copy"><strong>Village Directory</strong><small>Search villages and local areas</small></span><span class="directory-go" aria-hidden="true">→</span>
+      </a>
+      <a class="directory-card" href="/search">
+        <span class="directory-icon saffron" aria-hidden="true">▤</span><span class="directory-copy"><strong>Gram Panchayat</strong><small>Find panchayat details across India</small></span><span class="directory-go" aria-hidden="true">→</span>
+      </a>
+      <a class="directory-card" href="/digipin/">
+        <span class="directory-icon purple" aria-hidden="true">▦</span><span class="directory-copy"><strong>DIGIPIN Locator</strong><small>Discover and decode your DIGIPIN</small></span><span class="directory-go" aria-hidden="true">→</span>
+      </a>
+    </div>
+  </section>
+
+  <div class="data-notice" role="note"><span aria-hidden="true">i</span><p><strong>Directory data</strong> · Data availability varies by record. Check each page for its source and last-updated date.</p></div>
+
+  <section class="trust-strip" aria-label="Why use DigiPincode">
+    <h2>Why use DigiPincode?</h2>
+    <div><span aria-hidden="true">✓</span> Clear data coverage</div>
+    <div><span aria-hidden="true">✓</span> Detailed location information</div>
+    <div><span aria-hidden="true">✓</span> Simple search &amp; navigation</div>
+    <div><span aria-hidden="true">✓</span> India Post &amp; LGD references</div>
+  </section>
+
+  <section class="faq-section" aria-labelledby="faq-heading">
+    <div class="section-heading"><span></span><div><h2 id="faq-heading">Common questions</h2><p>Quick answers about the India directory</p></div><span></span></div>
+    <details class="faq"><summary>How do I find the PIN code of a village?</summary><p>Search the village name above. Its page shows the 6-digit PIN code, the tehsil it sits in, the district and state, the post office serving it, the LGD code and the DIGIPIN where we hold one.</p></details>
+    <details class="faq"><summary>How do I find a gram panchayat PIN code?</summary><p>Open the PIN code page for the area. It lists every village under that PIN code with its tehsil, and the panchayat record where our directory has one. Panchayat data is being loaded state by state, and where a record is missing the page says so instead of showing a blank.</p></details>
+    <details class="faq"><summary>How many PIN codes and villages are in this directory?</summary><p>384,479 villages across 4,203 tehsils in 805 districts, reached through 19,586 PIN codes. Those counts are read from the same database the pages render from — never typed by hand.</p></details>
+    <h3>Pre &amp; Post Delimitation Constituency Status</h3>
+    <details class="faq" open><summary>Will village, panchayat, or tehsil PIN codes and DIGIPIN codes change after delimitation?</summary><p>No. Postal PIN codes and 10-character DIGIPIN codes are managed by India Post and do not change after delimitation. Only Lok Sabha and State Assembly (Vidhan Sabha) constituency boundaries and names are updated during delimitation.</p></details>
+    <details class="faq"><summary>How can I check pre-delimitation and post-delimitation details for my village or PIN code?</summary><p>Search by state, district, tehsil, gram panchayat, village name or 6-digit PIN code in this directory to view the constituency mapping our records hold, alongside the post-delimitation electoral details as notified by the Election Commission of India.</p></details>
+  </section>
 </Layout>
 
 <style>
-  .digipin-banner {
-    background: #eef4ff;
-    border: 1px solid #cddcf8;
-    border-radius: 10px;
-    padding: 1.2rem 1.5rem;
-    margin: 0 0 2rem;
-    text-align: center;
-  }
-  .digipin-banner h2 { margin: 0 0 .5rem; font-size: var(--fs-h2); }
-  .digipin-banner p { margin: .35rem 0; font-size: .92rem; }
-  .digipin-banner a { font-weight: 700; }
+  .home-hero{position:relative;isolation:isolate;overflow:hidden;margin:0 calc(50% - 50vw);padding:2.1rem max(1.25rem,calc((100vw - 1180px)/2)) 2.6rem;background:linear-gradient(180deg,#f3f7ff 0%,#fffdf8 78%);text-align:center}
+  .hero-copy{position:relative;z-index:1;max-width:900px;margin:0 auto}
+  .eyebrow{display:inline-flex;align-items:center;gap:.5rem;color:#51617f;font-size:.7rem;font-weight:800;letter-spacing:.13em}
+  .eyebrow-dot{width:8px;height:8px;border-radius:50%;background:#16a34a;box-shadow:0 0 0 4px #dcfce7}
+  .home-hero h1{max-width:900px;margin:.75rem auto .45rem;color:#102452;font-size:clamp(2rem,4.2vw,3.35rem);line-height:1.12;letter-spacing:-.045em}
+  .home-hero h1 .text-saffron{color:#e9650b}.home-hero h1 .text-green{color:#16833d}
+  .hero-copy>p{margin:0;color:#52617b;font-size:clamp(.98rem,2vw,1.15rem)}
+  .hero-landmark{position:absolute;z-index:-1;top:2.7rem;color:#e5b56e;opacity:.13;font-size:clamp(4rem,12vw,9rem);font-weight:900;line-height:1}
+  .hero-landmark-left{left:3%;transform:rotate(-8deg)}.hero-landmark-right{right:4%;top:3.2rem;color:#16833d}
+  .search-panel{position:relative;z-index:2;max-width:820px;margin:1.65rem auto 0;padding:.55rem .8rem .75rem;border:1px solid #e1e6ef;border-radius:17px;background:#fff;box-shadow:0 16px 42px #13264b14;text-align:left}
+  .search-tabs{display:flex;justify-content:center;gap:.35rem;border-bottom:1px solid #edf0f5}
+  .search-tab{min-height:45px;padding:.55rem 1.1rem;border:0;border-bottom:3px solid transparent;background:transparent;color:#52617b;font:inherit;font-weight:750;cursor:pointer}
+  .search-tab.is-active{border-bottom-color:#ed6b0b;color:#102452}
+  .home-search{display:flex;align-items:center;gap:.65rem;padding:.55rem 0 .2rem}
+  .search-symbol{padding-left:.35rem;color:#19315e;font-size:1.7rem;line-height:1}
+  .home-search input{min-width:0;flex:1;height:50px;border:1px solid #d9e0ea;border-radius:10px;padding:0 .9rem;color:#14264d;font:inherit;font-size:1rem;outline:none}
+  .home-search input:focus{border-color:#1e5db8;box-shadow:0 0 0 3px #dbeafe}
+  .home-search button{height:50px;padding:0 1.35rem;border:0;border-radius:10px;background:#ed690b;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+  .home-search button:hover{background:#d95c06}
+  .search-hint{margin:.45rem 0 0;text-align:center;color:#687792;font-size:.78rem}
+  .hero-ribbon{position:absolute;bottom:-24px;left:-2%;width:104%;height:48px;transform:rotate(-1deg);border-top:7px solid #ed8b12;border-bottom:7px solid #168a43;opacity:.9}
+  .hero-ribbon span{display:block;position:absolute;top:7px;left:0;width:100%;border-top:7px solid #fff}
+  .stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;max-width:1120px;margin:1.4rem auto .45rem}
+  .stat-card{display:flex;align-items:center;justify-content:center;gap:1rem;min-height:104px;padding:1rem;border:1px solid #e5eaf1;border-radius:14px;background:#fff;box-shadow:0 5px 18px #10245208}
+  .stat-icon{display:grid;place-items:center;width:54px;height:54px;font-size:3.3rem;font-weight:900;line-height:1}
+  .pin-icon{color:#1769cf}.village-icon{color:#16883e}.state-icon{color:#7651bd}
+  .stat-card strong,.stat-card div>span{display:block}.stat-card strong{color:#102452;font-size:clamp(1.35rem,2.4vw,1.85rem);line-height:1.2}.stat-card div>span{margin-top:.15rem;color:#465574;font-weight:700}
+  .stats-note{text-align:center;margin:.35rem 0 1.7rem;color:#7a8498;font-size:.76rem}
+  .content-section{max-width:1180px;margin:2rem auto}
+  .section-heading{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1rem;text-align:center;margin-bottom:1.15rem}
+  .section-heading>span{height:1px;background:#dfe4eb}.section-heading h2{margin:0;color:#102452;font-size:clamp(1.45rem,2.7vw,1.9rem);letter-spacing:-.025em}.section-heading p{margin:.15rem 0 0;color:#65718a;font-size:.9rem}
+  .state-layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:1rem;align-items:stretch}
+  .state-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem}
+  .state-card{display:flex;align-items:center;gap:.65rem;min-height:58px;padding:.65rem .8rem;border:1px solid #e3e8ef;border-radius:11px;background:#fff;color:#172b55;text-decoration:none;font-size:.9rem;font-weight:750;box-shadow:0 2px 7px #10245208;transition:border-color .15s,transform .15s}
+  .state-card:hover{border-color:#9db9e4;transform:translateY(-1px)}
+  .state-mark{display:grid;place-items:center;width:32px;height:32px;flex:0 0 32px;border-radius:9px;background:#fff4e8;color:#e87913;font-size:1.25rem}
+  .state-mark-1{background:#eaf3ff;color:#2670cb}.state-mark-2{background:#eaf8ed;color:#17823c}.state-mark-3{background:#f2edff;color:#7651bd}.state-mark-4{background:#fff4e8;color:#e87913}.state-mark-5{background:#eaf8ed;color:#17823c}
+  .state-arrow{margin-left:auto;color:#304c7a;font-size:1.35rem}
+  .all-states{justify-content:center;background:#eff6ff;color:#174d98;border-color:#c8dcf8}
+  .sample-result{overflow:hidden;border:1px solid #bfd0e8;border-radius:13px;background:#fff;box-shadow:0 5px 18px #1024520a}
+  .sample-head{padding:.65rem .9rem;background:#183b78;color:#fff;font-size:.82rem;font-weight:750}
+  .sample-body{padding:1rem}
+  .sample-body>div{display:flex;flex-direction:column;margin-left:62px}
+  .post-mark{float:left;display:grid;place-items:center;width:50px;height:50px;border-radius:8px;background:#d42e32;color:#fff;font-size:1.8rem}
+  .sample-label{color:#8490a4;font-size:.68rem;text-transform:uppercase;letter-spacing:.08em}.sample-body strong{color:#142952;font-size:1.08rem}.sample-body b{color:#142952;font-size:1.45rem}
+  .sample-body ul{clear:both;list-style:none;margin:1rem 0;padding:0}.sample-body li{padding:.3rem 0;color:#364766;font-size:.78rem}.sample-body li span{display:inline-block;width:24px;color:#e87913}
+  .sample-body>a{display:flex;justify-content:space-between;padding:.7rem .2rem 0;border-top:1px solid #edf0f5;color:#1455a5;text-decoration:none;font-size:.84rem;font-weight:800}
+  .directory-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem}
+  .directory-card{display:flex;align-items:center;gap:.75rem;min-height:112px;padding:1rem;border:1px solid #e3e8ef;border-radius:13px;background:#fff;color:#172b55;text-decoration:none;box-shadow:0 3px 12px #10245208;transition:transform .15s,border-color .15s}
+  .directory-card:hover{transform:translateY(-2px);border-color:#a8c2e7}
+  .directory-icon{display:grid;place-items:center;width:46px;height:46px;flex:0 0 46px;border-radius:12px;font-size:2rem;font-weight:900}
+  .directory-icon.blue{background:#edf5ff;color:#1769cf}.directory-icon.green{background:#eaf8ed;color:#16883e}.directory-icon.saffron{background:#fff3e6;color:#e87913}.directory-icon.purple{background:#f2edff;color:#7651bd}
+  .directory-copy{display:flex;flex:1;flex-direction:column;gap:.25rem}.directory-copy strong{font-size:.91rem;line-height:1.25}.directory-copy small{color:#687792;font-size:.76rem;line-height:1.4}
+  .directory-go{display:grid;place-items:center;width:27px;height:27px;flex:0 0 27px;border-radius:50%;background:#e6f0ff;color:#1769cf;font-size:1.1rem}
+  .data-notice{display:flex;align-items:center;justify-content:center;gap:.75rem;max-width:1180px;margin:1.6rem auto;padding:.8rem 1rem;border:1px solid #d5e5fb;border-radius:10px;background:#eef6ff;color:#254c83}
+  .data-notice>span{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#1769cf;color:white;font-weight:900}.data-notice p{margin:0;font-size:.82rem}
+  .trust-strip{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.8rem 1.2rem;margin:1.4rem calc(50% - 50vw) 0;padding:1.2rem max(1.25rem,calc((100vw - 1180px)/2));border-top:1px solid #dce5f2;background:#f3f7fc;color:#24395f}
+  .trust-strip h2{margin:0;color:#17366f;font-size:1.12rem}.trust-strip div{display:flex;align-items:center;gap:.45rem;font-size:.8rem;font-weight:700}.trust-strip div span{display:grid;place-items:center;width:21px;height:21px;border-radius:50%;background:#1eaa62;color:white;font-weight:900}
+  .faq-section{max-width:900px;margin:2.5rem auto}.faq-section h3{margin:1.5rem 0 .65rem;color:#18366e;font-size:1.08rem}
+  .faq{margin:.55rem 0;padding:.85rem 1rem;border:1px solid #e3e8ef;border-radius:10px;background:#fff}.faq summary{color:#1b3159;font-weight:750;cursor:pointer}.faq p{margin:.65rem 0 0;color:#596780;font-size:.9rem;line-height:1.65}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  @media(max-width:900px){.state-layout{grid-template-columns:1fr}.sample-result{max-width:none}.directory-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.trust-strip{justify-content:center}.trust-strip h2{width:100%;text-align:center}}
+  @media(max-width:640px){.home-hero{padding:1.7rem 1rem 2.3rem}.hero-landmark{display:none}.search-panel{margin-top:1.25rem;padding:.4rem .55rem .65rem}.search-tab{flex:1;padding:.55rem .25rem;font-size:.78rem}.home-search{gap:.4rem;flex-wrap:wrap}.search-symbol{display:none}.home-search input{flex-basis:100%;height:48px}.home-search button{width:100%;height:46px}.stats-grid{grid-template-columns:1fr;gap:.55rem;margin:1rem auto}.stat-card{justify-content:flex-start;min-height:76px;padding:.7rem 1rem}.stat-icon{width:46px;height:46px;font-size:2.8rem}.stats-note{padding:0 .5rem}.content-section{margin:1.7rem auto}.state-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}.state-card{min-height:55px;padding:.55rem;font-size:.8rem;gap:.4rem}.state-mark{width:27px;height:27px;flex-basis:27px}.directory-grid{grid-template-columns:1fr}.directory-card{min-height:90px}.data-notice{margin:1rem 0;align-items:flex-start}.trust-strip{padding:1.2rem 1rem;justify-content:flex-start}.trust-strip h2{text-align:left}.section-heading{gap:.55rem}.section-heading p{font-size:.78rem}}
+  @media(prefers-reduced-motion:reduce){.state-card,.directory-card{transition:none}}
 </style>
+
+<script>
+  const tabs = document.querySelectorAll<HTMLButtonElement>('.search-tab');
+  const input = document.querySelector<HTMLInputElement>('#home-query');
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      tabs.forEach((item) => {
+        item.classList.remove('is-active');
+        item.setAttribute('aria-selected', 'false');
+      });
+      tab.classList.add('is-active');
+      tab.setAttribute('aria-selected', 'true');
+      if (input) {
+        input.placeholder = tab.dataset.placeholder || 'Search the directory…';
+        input.focus();
+      }
+    });
+  });
+</script>
