@@ -217,3 +217,36 @@ pass that costs more than ~1,000 rows has failed its own check.
 
 16 Dec health pass (this run) cost: 6 (rowid ceilings) + 52 (table list) + 52
 (schema) + 4 (beacon liveness) = **114 rows**.
+
+## 21 Dec 2026, 23:45 IST — the probe habit, from outside this repo (1.54M rows)
+
+Day-to-date (UTC 21 Dec, read 19:40 UTC): **1,173,743 rows = 23.5%** on
+`pincode-india-db` (GraphQL `d1AnalyticsAdaptiveGroups`). Under the 40% gate, but
+D1 Insights attributes most of it to hand-run probes that match **no file in this
+repo**:
+
+| statement (truncated) | rows read |
+|---|---|
+| `SELECT 'pincodes' AS t, COUNT(*) AS c FROM pincodes UNION ALL SELECT 'post_offices', COUNT(*) …` | 868,212 |
+| `SELECT 'districts' AS t, COUNT(*) AS c FROM districts UNION ALL SELECT 'sub_districts', COUNT(*) …` | 675,752 |
+| `SELECT url_path, kind, … FROM url_index WHERE url_path > ? AND url_path < ? …` | 407,074 (crawl-driven, legitimate) |
+| `SELECT site, COUNT(*) AS n FROM places GROUP BY site` | 25,079 (`d1-load-places.yml`, scheduled) |
+
+Grep for `AS t, COUNT(*) AS c`, `post_offices`, `sub_districts` across
+`*.mjs *.js *.yml *.sh *.sql` in `digipincode-india` returns **nothing** — the
+source is a hand-typed query or another repo's script. Yesterday (20 Dec) the same
+family closed at **3,156,812 rows = 63.1%**, over the gate.
+
+Two cheap twins, both 4-7 rows:
+
+```sql
+-- what those two UNION statements were asking for
+SELECT (SELECT MAX(rowid) FROM pincodes)      AS pincodes,
+       (SELECT MAX(rowid) FROM post_offices)  AS post_offices,
+       (SELECT MAX(rowid) FROM districts)     AS districts,
+       (SELECT MAX(rowid) FROM sub_districts) AS sub_districts;
+```
+
+Rule restated: **a UNION ALL of `COUNT(*)` is the same full scan as one
+`COUNT(*)`, multiplied by the tables joined.** If the prober lives outside this
+repo, the fix is to name it there — not to widen this file.
