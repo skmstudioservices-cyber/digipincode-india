@@ -116,9 +116,13 @@ if (!states.length) states = STATES_STATIC as any[];
       <span class="chip">🏛️ Panchayat & LGD data</span>
       <span class="chip">🛰️ DIGIPIN codes</span>
     </div>
-    <form action="/search" method="get" class="search" style="margin-top:1rem;display:flex;gap:.5rem;flex-wrap:wrap">
-      <input type="search" name="q" placeholder="Search pincode, village, district…" style="flex:1;min-width:220px;padding:.7rem .9rem;border:1px solid var(--line);border-radius:10px;font-size:1rem" />
-      <button type="submit" style="padding:.7rem 1.3rem;border:none;border-radius:10px;background:#fff;color:var(--navy);font-weight:700;font-size:.95rem;cursor:pointer">Search</button>
+    <div class="home-search-tabs" role="group" aria-label="Choose search type" style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem">
+      <button type="button" class="home-search-tab active" data-mode="pin" aria-pressed="true">PIN / Place</button>
+      <button type="button" class="home-search-tab" data-mode="digipin" aria-pressed="false">DIGIPIN</button>
+    </div>
+    <form id="home-search-form" action="/search" method="get" class="search" style="margin-top:.6rem;display:flex;gap:.5rem;flex-wrap:wrap">
+      <input id="home-search-query" type="search" name="q" placeholder="Search pincode, village, district…" aria-label="Search PIN code, village or district" style="flex:1;min-width:220px;padding:.7rem .9rem;border:1px solid var(--line);border-radius:10px;font-size:1rem" required />
+      <button id="home-search-submit" type="submit" style="padding:.7rem 1.3rem;border:none;border-radius:10px;background:#fff;color:var(--navy);font-weight:700;font-size:.95rem;cursor:pointer">Search</button>
     </form>
   </section>
 
@@ -166,6 +170,30 @@ if (!states.length) states = STATES_STATIC as any[];
       </div>
     ))}
   </div>
+
+  <script>
+    const searchTabs = document.querySelectorAll<HTMLButtonElement>('.home-search-tab');
+    const searchForm = document.querySelector<HTMLFormElement>('#home-search-form');
+    const searchInput = document.querySelector<HTMLInputElement>('#home-search-query');
+    const searchSubmit = document.querySelector<HTMLButtonElement>('#home-search-submit');
+    searchTabs.forEach((tab) => tab.addEventListener('click', () => {
+      const isDigipin = tab.dataset.mode === 'digipin';
+      searchTabs.forEach((item) => {
+        const active = item === tab;
+        item.classList.toggle('active', active);
+        item.setAttribute('aria-pressed', String(active));
+      });
+      if (searchForm && searchInput && searchSubmit) {
+        searchForm.action = isDigipin ? '/digipin/' : '/search';
+        searchInput.name = isDigipin ? 'code' : 'q';
+        searchInput.placeholder = isDigipin ? 'Enter a 10-character DIGIPIN…' : 'Search pincode, village, district…';
+        searchInput.setAttribute('aria-label', isDigipin ? 'Enter a 10-character DIGIPIN code' : 'Search PIN code, village or district');
+        searchInput.maxLength = isDigipin ? 12 : 60;
+        searchSubmit.textContent = isDigipin ? 'Decode DIGIPIN' : 'Search';
+        searchInput.focus();
+      }
+    }));
+  </script>
 </Layout>
 
 <style>
