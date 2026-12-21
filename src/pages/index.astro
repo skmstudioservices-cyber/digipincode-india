@@ -253,6 +253,8 @@ const featuredStates = states.slice(0, 10);
 <script>
   const tabs = document.querySelectorAll<HTMLButtonElement>('.search-tab');
   const input = document.querySelector<HTMLInputElement>('#home-query');
+  const form = document.querySelector<HTMLFormElement>('.home-search');
+  const submit = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
   tabs.forEach((tab) => {
     tab.addEventListener('click', () => {
       tabs.forEach((item) => {
@@ -261,10 +263,18 @@ const featuredStates = states.slice(0, 10);
       });
       tab.classList.add('is-active');
       tab.setAttribute('aria-selected', 'true');
+      const isDigipin = tab.textContent?.includes('DIGIPIN') ?? false;
+      if (form) {
+        form.action = isDigipin ? '/digipin/' : '/search';
+        if (input) input.name = isDigipin ? 'code' : 'q';
+      }
       if (input) {
         input.placeholder = tab.dataset.placeholder || 'Search the directory…';
+        input.maxLength = isDigipin ? 12 : 60;
+        input.setAttribute('aria-label', isDigipin ? 'Enter a 10-character DIGIPIN code' : 'Search PIN code, village, district or post office');
         input.focus();
       }
+      if (submit) submit.textContent = isDigipin ? 'Decode DIGIPIN' : 'Search';
     });
   });
 </script>
