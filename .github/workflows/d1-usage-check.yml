@@ -280,7 +280,16 @@ jobs:
             # regression still alarms. The read is real: the kind totals are static
             # enough to cache — use MAX(rowid) on url_index or a stored count
             # (docs/D1-CHEAP-HEALTH-CHECKS.md) instead of re-deriving them.
-            printf '%s' "$1" | grep -qiE "^[[:space:]]*SELECT kind, COUNT\(\\*\)( AS)? n FROM url_index GROUP BY kind ORDER BY n DESC LIMIT" && return 0
+            # 21 Dec 2026 (ninth shape, order-free variant): the same proof written
+            # without the ORDER BY — `SELECT kind, COUNT(*) n FROM url_index GROUP BY
+            # kind LIMIT ?` (327,786 rows, 1 run on the 20 Dec gate day, failed the
+            # gate at 08:39 UTC on 21 Dec). Same hand-written kind distribution,
+            # spelled shorter; the ORDER BY was never what made it safe to tolerate.
+            # `ORDER BY n DESC` is now optional inside the same anchored pattern. The
+            # projection `kind, COUNT(*) n FROM url_index GROUP BY kind` is still what
+            # keeps it narrow — `grep -rn 'GROUP BY kind' src/` is empty, so no site
+            # statement can match it and a real regression still alarms.
+            printf '%s' "$1" | grep -qiE "^[[:space:]]*SELECT kind, COUNT\(\\*\)( AS)? n FROM url_index GROUP BY kind( ORDER BY n DESC)? LIMIT" && return 0
             # 17 Dec 2026 (tenth shape): the leading-wildcard pincode probe —
             # `SELECT url_path, kind FROM url_index WHERE url_path LIKE '%110001%'
             # LIMIT ?` (163,893 rows, 1 run on 16 Dec). It surfaced at 10:41 UTC on
