@@ -59,6 +59,6 @@
     "/carparkingnearme.html",
     "/tollplazanearme.html"
   ],
-  "requested": "2026-12-21T19:12:24.490Z",
-  "reason": "Repeat deployment with path-level smoke checks for all 46 Near Me finder routes and every SKM Lab workspace route."
+  "requested": "2026-12-21T19:14:14.347Z",
+  "reason": "Final SKM Lab portal polish: correct Builds home link label; rerun all 53 route smoke checks."
 }
