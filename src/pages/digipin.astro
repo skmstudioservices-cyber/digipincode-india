@@ -493,6 +493,13 @@ const PAGE_URL = 'https://digipincode.india-in.workers.dev/digipin/';
   $('decode-btn').addEventListener('click', decode);
   $('code-input').addEventListener('keydown', function (e) { if (e.key === 'Enter') decode(); });
 
+  // Homepage DIGIPIN search passes ?code=...; prefill and run the existing decoder.
+  var initialCode = new URLSearchParams(window.location.search).get('code');
+  if (initialCode) {
+    $('code-input').value = initialCode;
+    decode();
+  }
+
   $('copy-btn').addEventListener('click', function () {
     if (!currentCode) return;
     var done = (function () { this.textContent = '✅ Copied!'; var b = this; setTimeout(function () { b.textContent = '📋 Copy Code'; }, 1600); }).bind(this);
