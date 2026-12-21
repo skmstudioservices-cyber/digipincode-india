@@ -157,3 +157,4 @@ jobs:
 
 # post-deploy re-run marker: 19 Dec 2026 21:00 IST (beacon host fix)
 # Re-run trigger — health pass 21 Dec 2026 08:15 IST (comment only; no site rebuild).
+# Re-run trigger — health pass 21 Dec 2026 12:12 IST (comment only, no site rebuild).
