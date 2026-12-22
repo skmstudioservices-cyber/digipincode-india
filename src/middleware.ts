@@ -248,7 +248,15 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // so 410 Gone kills the subtree at zero D1 cost.
   // RULE: the cache-key prefix must never be reachable as a page. If CACHE_VERSION
   // is bumped, add the new value here (and keep the old one for a week).
-  if (/^\/v\d+(\/|$)/i.test(_path0)) {
+  // 22 Dec 2026 health pass: the guard only matched `/v<N>/…`, but PAGE_KEY_VERSION
+  // builds per-path keys as `/v<N>-h<M>/…` (`/v28-h1/` = homepage, `/v28-h3/states`).
+  // Those suffixes fell through to the Astro catch-all, so every hit was a cache MISS
+  // -> full render + D1 reads. Measured 22 Dec 00:00-10:45 UTC: 365 requests to
+  // synthetic cache-key shapes, `/v27-h1/` 45, `/v28-h1/` 14, `/v27-h3/states` 15,
+  // `/v28-h3/states` 10, several answering 200 or 504. The optional `-h\d+` group
+  // closes that hole; the Cache API keys themselves are internal and never routed
+  // through this handler, so the guard cannot break cache reads or writes.
+  if (/^\/v\d+(-h\d+)?(\/|$)/i.test(_path0)) {
     return new Response('Gone', {
       status: 410,
       headers: { 'cache-control': 'public, max-age=86400', 'x-robots-tag': 'noindex' },
