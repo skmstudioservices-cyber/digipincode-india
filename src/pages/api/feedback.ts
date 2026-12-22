@@ -41,6 +41,15 @@ export async function POST({ request, locals }) {
     if (String(contribution.details).trim().length > 1200) {
       return json({ error: 'Details must be 1,200 characters or fewer.' }, 400);
     }
+    let source = String(contribution.source || '').trim().slice(0, 500);
+    if (source) {
+      try {
+        const parsed = new URL(source);
+        if (!['https:', 'http:'].includes(parsed.protocol)) source = '';
+      } catch {
+        source = '';
+      }
+    }
     message = JSON.stringify({
       locality: String(contribution.locality).trim().slice(0, 120),
       district: String(contribution.district).trim().slice(0, 120),
@@ -48,7 +57,7 @@ export async function POST({ request, locals }) {
       pincode: String(contribution.pincode || '').replace(/\D/g, '').slice(0, 6),
       category: String(contribution.category).trim().slice(0, 80),
       details: String(contribution.details).trim().slice(0, 1200),
-      source: String(contribution.source || '').trim().slice(0, 500),
+      source,
     });
   }
 
