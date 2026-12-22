@@ -233,12 +233,13 @@ const COLLECTING = 'Coming soon — we are collecting this from government recor
     <span class="brand-tagline">India's PIN Code, Village &amp; DIGIPIN Directory</span>
     <nav aria-label="Main menu">
       <a class="nav-home" href="/" aria-label="Home">⌂</a>
-      <details class="nav-menu"><summary>PIN Code</summary><div class="nav-pop"><a href="/search">Find a PIN code</a><a href="/states">Browse by state</a></div></details>
-      <details class="nav-menu"><summary>Village Directory</summary><div class="nav-pop"><a href="/search">Search villages &amp; places</a><a href="/states">Browse districts</a></div></details>
-      <details class="nav-menu"><summary>Panchayat</summary><div class="nav-pop"><a href="/search">Find a Gram Panchayat</a><a href="/states">Browse administration</a></div></details>
-      <a href="/digipin/">DIGIPIN</a>
-      <a href="/states">States</a>
+      <details class="nav-menu"><summary><span aria-hidden="true">⌖</span> PIN Code</summary><div class="nav-pop"><a href="/search">Find a PIN code</a><a href="/states">Browse by state</a></div></details>
+      <details class="nav-menu"><summary><span aria-hidden="true">♟</span> Village Directory</summary><div class="nav-pop"><a href="/search">Search villages &amp; places</a><a href="/states">Browse districts</a></div></details>
+      <details class="nav-menu"><summary><span aria-hidden="true">▤</span> Panchayat</summary><div class="nav-pop"><a href="/search">Find a Gram Panchayat</a><a href="/states">Browse administration</a></div></details>
+      <a href="/digipin/"><span aria-hidden="true">◆</span> DIGIPIN</a>
+      <a href="/states"><span aria-hidden="true">▦</span> States</a>
       <details class="nav-menu nav-more"><summary>More</summary><div class="nav-pop"><a href="/about">About</a><a href="/contact">Contact</a><a href="/saved">Saved pages</a></div></details>
+      <span class="nav-language" aria-label="Current language: English">◎ EN</span>
     </nav>
   </header>
   <main>
@@ -443,7 +444,7 @@ const COLLECTING = 'Coming soon — we are collecting this from government recor
     --lh-h: 1.25; --lh-body: 1.65;
   }
   * { box-sizing: border-box; }
-  body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; max-width: 1020px; margin: 0 auto; padding: 0 .9rem 2rem; color: var(--text); background: var(--bg); line-height: 1.6; }
+  body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; max-width: 1500px; margin: 0 auto; padding: 0 1.1rem 2rem; color: var(--text); background: var(--bg); line-height: 1.6; }
   a { color: var(--blue); }
 
   /* Phase 9.2 (11 Dec 2026) — motion that explains, not decorates.
@@ -498,23 +499,25 @@ const COLLECTING = 'Coming soon — we are collecting this from government recor
     .reveal-ready .reveal, .reveal-ready .reveal.is-in { opacity: 1; transform: none; transition: none; }
   }
 
-  .site-head { position: sticky; top: 0; z-index: 50; min-height: 70px; background: #fff; margin: 0 -.9rem; padding: .55rem max(.9rem,calc((100vw - 1460px)/2)); display: flex; flex-wrap: wrap; gap: .35rem 1rem; align-items: center; border-bottom: 2px solid #ed8b12; box-shadow: 0 2px 12px rgba(18,38,63,.07); }
+  .site-head { position: sticky; top: 0; z-index: 50; min-height: 70px; background: #fff; margin: 0 -1.1rem; padding: .45rem max(1.1rem,calc((100vw - 1500px)/2)); display: flex; flex-wrap: nowrap; gap: .35rem 1rem; align-items: center; border-bottom: 2px solid #ed8b12; box-shadow: 0 2px 12px rgba(18,38,63,.07); }
   .site-head .brand { color: #102452; font-weight: 850; font-size: 1.35rem; letter-spacing: -.045em; text-decoration: none; display: flex; align-items: center; gap: .55rem; min-height: 44px; white-space: nowrap; }
   .brand-word span { color:#ed690b; }
   .brand-pin { width:39px;height:47px;display:grid;place-items:center;position:relative;background:#ed690b;color:#fff;border-radius:50% 50% 50% 8%;transform:rotate(-45deg);font-size:1.25rem;box-shadow:0 2px 5px #ed690b30; }
   .brand-pin span { transform:rotate(45deg); }
   .brand-tagline { padding-left:1rem;border-left:1px solid #dce2eb;color:#56627a;font-size:.77rem;font-weight:650;white-space:nowrap; }
-  .site-head nav { margin-left:auto;display:flex;flex-wrap:wrap;gap:.15rem .25rem;align-items:center; }
-  .site-head nav a,.site-head nav summary { color:#172b55;text-decoration:none;font-weight:700;font-size:.83rem;padding:.45rem .55rem;border-radius:8px;cursor:pointer;white-space:nowrap; }
+  .site-head nav { margin-left:auto;display:flex;flex-wrap:nowrap;gap:.15rem .25rem;align-items:center; }
+  .site-head nav a,.site-head nav summary,.nav-language { color:#172b55;text-decoration:none;font-weight:700;font-size:.82rem;padding:.45rem .55rem;border-radius:8px;cursor:pointer;white-space:nowrap; }
   .site-head nav a:hover,.site-head nav summary:hover { background:#f1f5fb;color:#ed690b; }
   .site-head nav .nav-home { font-size:1.25rem;padding-inline:.7rem; }
   .nav-menu { position:relative; }
   .nav-menu summary { list-style:none; }
   .nav-menu summary::-webkit-details-marker { display:none; }
-  .nav-menu summary::after { content:'⌄';padding-left:.4rem;color:#53627f; }
+  .nav-menu summary::after { content:'⌄';padding-left:.35rem;color:#53627f; }.nav-menu summary span,.site-head nav>a span{margin-right:.3rem;font-size:1rem}.nav-language{margin-left:.35rem;border:1px solid #dfe5ed;border-radius:10px;padding:.45rem .7rem;color:#23395f}
   .nav-pop { position:absolute;top:calc(100% + .35rem);left:0;min-width:190px;padding:.4rem;background:#fff;border:1px solid #e3e8f0;border-radius:10px;box-shadow:0 12px 30px #1024521a;display:grid;gap:.15rem; }
   .nav-pop a { display:block;padding:.65rem .7rem!important;min-height:40px!important; }
   .update-banner { border-radius:9px;background:#eef5ff;border:1px solid #d6e5fb;border-left:4px solid #2563b8;color:#28436e; }
+  @media (max-width: 1180px) { .brand-tagline { display:none; } .site-head { flex-wrap:wrap; } .site-head nav { flex-wrap:wrap; } }
+  @media (max-width: 700px) { .site-head { gap:.2rem .5rem; padding:.45rem .8rem; } .site-head nav { width:100%; margin:0; justify-content:space-between; gap:0; } .site-head nav a,.site-head nav summary,.nav-language { font-size:.72rem; padding:.35rem .25rem; } .site-head .brand { font-size:1.2rem; } }
 
   main { padding: 1rem 0 2rem; }
 
