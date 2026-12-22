@@ -217,3 +217,26 @@ jobs:
           done
           echo "RESULT: $([ $fail -eq 0 ] && echo ALL-PASS || echo FAILURES)"
           exit $fail
+
+      # 22 Dec 2026 health pass — cache-key leak guard must answer 410, not render.
+      # The synthetic HTML cache keys are `/v<N><path>` and, for the pages that need
+      # their own key version, `/v<N>-h<M><path>` (`/v28-h1/` = homepage). A crawler
+      # that requests one of those shapes was reaching the Astro catch-all, so every
+      # hit was a cache MISS -> full render + D1 reads (365 such requests measured
+      # 22 Dec 00:00-10:45 UTC, several 200/504). 410 at the guard costs zero D1.
+      - name: Cache-key leak guard (synthetic /vN and /vN-hM keys must be 410)
+        run: |
+          set +e
+          U='https://digipincode.india-in.workers.dev'
+          GB='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+          fail=0
+          for p in '/v7/' '/v27/' '/v28-h1/' '/v27-h1/' '/v28-h3/states' '/v27-h1/digipin/' '/v28/india-IN-state-delhi/'; do
+            c=$(curl -s -o /dev/null -w '%{http_code}' -m 25 -A "$GB" "$U$p")
+            if [ "$c" = "410" ]; then echo "PASS $p -> 410"; else echo "FAIL $p -> $c (must be 410)"; fail=1; fi
+          done
+          for p in '/' '/states' '/sitemap.xml'; do
+            c=$(curl -s -o /dev/null -w '%{http_code}' -m 25 -A "$GB" "$U$p")
+            if [ "$c" = "200" ]; then echo "PASS $p -> 200"; else echo "FAIL $p -> $c (must stay 200)"; fail=1; fi
+          done
+          echo "RESULT: $([ $fail -eq 0 ] && echo LEAK-GUARD-PASS || echo LEAK-GUARD-FAILURES)"
+          exit $fail
