@@ -1,0 +1,142 @@
+---
+import Layout from '../layouts/Base.astro';
+export const prerender = false;
+---
+<Layout
+  title="Contribute Local Amenities & Place Updates — DigiPincode"
+  description="Help improve India's village and PIN code directory. Submit local schools, clinics, roads, transport, banks and public-service information for review."
+>
+  <nav class="breadcrumb"><a href="/">Home</a> › <span>Contribute local information</span></nav>
+  <header class="contribute-hero">
+    <span class="eyebrow">COMMUNITY-POWERED DIRECTORY</span>
+    <h1>Help map your local area.</h1>
+    <p>Share a local facility or correct a detail. Submissions are reviewed before they can appear as verified directory data.</p>
+  </header>
+
+  <div class="contribute-layout">
+    <form id="amenity-form" class="contribute-form">
+      <h2>Submit a local update</h2>
+      <p class="form-intro">Fields marked * are required. You do not need an account.</p>
+
+      <div class="form-grid">
+        <label>Village / locality *<input name="locality" required maxlength="120" placeholder="e.g. Lanka, Varanasi" /></label>
+        <label>District *<input name="district" required maxlength="120" placeholder="e.g. Varanasi" /></label>
+        <label>State / UT *<input name="state" required maxlength="120" placeholder="e.g. Uttar Pradesh" /></label>
+        <label>PIN code (optional)<input name="pincode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit PIN code" /></label>
+        <label class="full">What are you reporting? *
+          <select name="category" required>
+            <option value="">Choose an amenity or update</option>
+            <option>School / college</option>
+            <option>Hospital / clinic / pharmacy</option>
+            <option>Road / street condition</option>
+            <option>Drinking water</option>
+            <option>Electricity</option>
+            <option>Bus stop / bus station</option>
+            <option>Railway station</option>
+            <option>Bank / ATM</option>
+            <option>Public toilet</option>
+            <option>Other local public service</option>
+            <option>Correction to an existing place</option>
+          </select>
+        </label>
+        <label class="full">Details *<textarea name="details" required maxlength="1200" rows="5" placeholder="Name of the facility, where it is, what is available, or what needs correcting. Avoid sharing private personal information."></textarea></label>
+        <label class="full">Source link (optional)<input name="source" type="url" maxlength="500" placeholder="Official website, map listing or public reference URL" /></label>
+        <label class="full">Email for follow-up (optional)<input name="email" type="email" maxlength="200" placeholder="name@example.com" /></label>
+      </div>
+
+      <label class="trap" aria-hidden="true">Leave this field empty<input name="website" tabindex="-1" autocomplete="off" /></label>
+      <button class="submit-button" type="submit">Send for review <span aria-hidden="true">→</span></button>
+      <p id="form-status" class="form-status" role="status" aria-live="polite"></p>
+      <p class="privacy-note">Your submission is stored as an unverified community report. Contact details are optional. Do not submit sensitive or private information.</p>
+    </form>
+
+    <aside class="contribute-aside">
+      <h2>What happens next?</h2>
+      <ol>
+        <li><strong>You submit</strong><span>Tell us what exists or what needs correcting.</span></li>
+        <li><strong>We review</strong><span>Our team checks the details and any public source provided.</span></li>
+        <li><strong>We update</strong><span>Only accepted information is added to the directory, with its source and review status.</span></li>
+      </ol>
+      <div class="trust-note"><strong>Accuracy comes first.</strong><p>One person's report is not proof. Submissions do not automatically change official records or show as verified facts.</p></div>
+      <a href="/contact">Need to report a general issue? Contact us →</a>
+    </aside>
+  </div>
+</Layout>
+
+<style>
+  .contribute-hero{padding:2.1rem 1.5rem 1.7rem;text-align:center;background:linear-gradient(135deg,#eef5ff,#fffaf0);border:1px solid #e4eaf3;border-radius:18px;margin:1.3rem auto 1.5rem}
+  .eyebrow{font-size:.74rem;font-weight:800;letter-spacing:.1em;color:#16833d}
+  .contribute-hero h1{margin:.4rem 0;color:#102452;font-size:clamp(2rem,4vw,3rem);line-height:1.12}
+  .contribute-hero p{max-width:720px;margin:.5rem auto 0;color:#52627d}
+  .contribute-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,.8fr);gap:1.2rem;align-items:start;margin:0 auto 2.5rem;max-width:1120px}
+  .contribute-form,.contribute-aside{background:#fff;border:1px solid #e1e7f0;border-radius:16px;padding:1.25rem;box-shadow:0 5px 20px #172b5510}
+  .contribute-form h2,.contribute-aside h2{margin:0;color:#102452;font-size:1.35rem}
+  .form-intro{margin:.25rem 0 1.1rem;color:#68758a;font-size:.9rem}
+  .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem}
+  .form-grid label{display:grid;gap:.35rem;color:#263b62;font-size:.88rem;font-weight:700}
+  .form-grid .full{grid-column:1/-1}
+  .form-grid input,.form-grid select,.form-grid textarea{width:100%;min-width:0;border:1px solid #cfd8e5;border-radius:9px;padding:.72rem .8rem;color:#14264d;background:#fff;font:inherit;font-weight:400}
+  .form-grid input:focus,.form-grid select:focus,.form-grid textarea:focus{outline:3px solid #2563b822;border-color:#2563b8}
+  .form-grid textarea{resize:vertical}
+  .submit-button{display:flex;align-items:center;justify-content:center;gap:.7rem;width:100%;margin:1rem 0 .25rem;padding:.85rem 1rem;border:0;border-radius:10px;background:#ed710b;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+  .submit-button:disabled{opacity:.65;cursor:wait}
+  .form-status{min-height:1.5rem;margin:.35rem 0;color:#14532d;font-weight:700;font-size:.9rem}
+  .form-status.error{color:#b42318}
+  .privacy-note{margin:.4rem 0 0;color:#758197;font-size:.78rem;line-height:1.5}
+  .trap{position:absolute!important;left:-10000px!important;width:1px;height:1px;overflow:hidden}
+  .contribute-aside ol{list-style:none;padding:0;margin:1.1rem 0}
+  .contribute-aside li{display:grid;gap:.12rem;padding:0 0 1rem 1rem;margin-left:.45rem;border-left:2px solid #d9e6f8}
+  .contribute-aside li strong{color:#17315f}
+  .contribute-aside li span{color:#66748a;font-size:.88rem}
+  .trust-note{padding:.9rem;background:#f0f6ff;border-radius:10px;color:#25416f;font-size:.88rem}
+  .trust-note p{margin:.25rem 0 0}
+  .contribute-aside>a{display:inline-block;margin-top:1rem;color:#1554a1;font-weight:700}
+  @media(max-width:760px){.contribute-layout{grid-template-columns:1fr}.contribute-hero{padding:1.6rem 1rem}.contribute-form,.contribute-aside{padding:1rem}}
+  @media(max-width:520px){.form-grid{grid-template-columns:1fr}.form-grid .full{grid-column:auto}}
+</style>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('#amenity-form');
+  const status = document.querySelector<HTMLElement>('#form-status');
+  const button = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
+
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity() || !status || !button) return;
+    const values = new FormData(form);
+    const contribution = {
+      locality: String(values.get('locality') || ''),
+      district: String(values.get('district') || ''),
+      state: String(values.get('state') || ''),
+      pincode: String(values.get('pincode') || ''),
+      category: String(values.get('category') || ''),
+      details: String(values.get('details') || ''),
+      source: String(values.get('source') || ''),
+    };
+    status.className = 'form-status';
+    status.textContent = 'Sending your contribution…';
+    button.disabled = true;
+    try {
+      const response = await fetch('/api/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'amenity',
+          message: JSON.stringify(contribution),
+          email: String(values.get('email') || ''),
+          url: window.location.pathname,
+          website: String(values.get('website') || ''),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || 'Could not send your submission.');
+      form.reset();
+      status.textContent = 'Received. Your update is waiting for review and is not yet verified.';
+    } catch (error) {
+      status.classList.add('error');
+      status.textContent = error instanceof Error ? error.message : 'Something went wrong. Please try again.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
