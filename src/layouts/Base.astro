@@ -243,10 +243,12 @@ const COLLECTING = 'Coming soon — we are collecting this from government recor
     </nav>
   </header>
   <main>
-    <div class="update-banner" role="note">
-      <span class="ub-icon">ⓘ</span>
-      <span><strong>Know what is verified:</strong> postal and administrative records are shown with their source and update date. Community-submitted local details are labelled separately until reviewed.</span>
-    </div>
+    {Astro.url.pathname !== '/' && (
+      <div class="update-banner" role="note">
+        <span class="ub-icon">ⓘ</span>
+        <span><strong>Know what is verified:</strong> postal and administrative records are shown with their source and update date. Community-submitted local details are labelled separately until reviewed.</span>
+      </div>
+    )}
     <slot />
     {SHOW_FACILITIES && (
     <section class="facilities" aria-label="Facilities and basic details">
