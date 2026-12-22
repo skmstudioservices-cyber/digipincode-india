@@ -163,7 +163,7 @@ jobs:
           print(f"RESULT: PASS (0 hard failures, {len(warns)} warnings)")
           PY
 
-      - name: Sitemap part cache header (23 Dec 2026 quota fix)
+      - name: Sitemap part cache header (23 Dec 2026 cache-key fix)
         run: |
           python3 - <<'PY'
           import urllib.request
@@ -173,8 +173,8 @@ jobs:
           with urllib.request.urlopen(r, timeout=40) as f:
               cc=f.headers.get("Cache-Control","<none>"); n=f.read().decode("utf-8","replace").count("<loc>")
           print(f"part-1.xml HTTP 200, locs={n}, Cache-Control={cc}")
-          if "604800" not in cc:
-              print("::error::sitemap part TTL is not 604800 - cache fix did not deploy")
+          if "86400" not in cc:
+              print("::error::sitemap part TTL is not 86400 - deploy did not land")
               raise SystemExit(1)
           PY
 

@@ -220,11 +220,11 @@ async function buildPart({ request, params, locals }): Promise<Response> {
   }
   xml += '</urlset>';
 
-  // Health pass 23 Dec 2026 00:20 IST: 24h -> 7 days. Sitemap parts change only
-  // when url_index changes, and a colo that misses rebuilds at 15,000 rows. The
-  // longer TTL is the reversible half of the cache rung; revert by restoring
-  // 86400 if Google reports stale sitemap content.
-  const res = xmlResponse(xml, 604800);
+  // Health pass 23 Dec 2026 00:20 IST: TTL left at 86400 on purpose. Sitemap &
+  // Robots Hygiene Rule Zero pins the known-good header at max-age=86400, and a
+  // longer TTL would serve a stale <lastmod> for days — rule 15. The read saving
+  // comes from the cache KEY above, not from a longer life.
+  const res = xmlResponse(xml, 86400);
   if (cache) {
     try {
       const ctx = ctxFor(locals);
