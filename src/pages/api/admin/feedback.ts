@@ -26,8 +26,8 @@ export async function POST({ request, locals }) {
 
   const db = dbFor(locals);
   const result = await db.prepare(
-    "UPDATE feedback SET status = ? WHERE id = ? AND type = 'amenity' AND status IN ('new', 'reviewed')"
-  ).bind(status, id).run();
+    "UPDATE feedback SET status = ? WHERE id = ? AND type = 'amenity' AND ((? = 'reviewed' AND status = 'new') OR (? = 'done' AND status = 'reviewed'))"
+  ).bind(status, id, status, status).run();
 
   if (!result.meta?.changes) return json({ error: 'Submission not found or already closed.' }, 404);
   return json({ ok: true, id, status });
