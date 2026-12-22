@@ -92,7 +92,15 @@ async function buildPart({ request, params, locals }): Promise<Response> {
 
   const cache = (globalThis as any).caches?.default;
   // Phase 10.3 (11 Dec 2026): version in the cache key — see sitemap.xml.ts.
-  const key = new Request(request.url + (request.url.includes('?') ? '&' : '?') + 'sm=103', { method: 'GET' });
+  // Health pass 23 Dec 2026 00:20 IST (quota escalation, cache rung): the key
+  // was built from request.url, so every crawler variant that carried a query
+  // string (or a cache-buster) created its OWN entry and its own 15,000-row
+  // read. Measured on 22 Dec: 3,784,476 rows read across 1,843 queries, and
+  // this statement alone reads exactly 15,000 rows per build — ~252 builds in
+  // one day, i.e. the whole 5M/day budget. The key is now origin+pathname only,
+  // so all variants share one entry per colo.
+  const _u = new URL(request.url);
+  const key = new Request(_u.origin + _u.pathname + '?sm=103', { method: 'GET' });
   if (cache) {
     try {
       const hit = await cache.match(key);
@@ -212,7 +220,11 @@ async function buildPart({ request, params, locals }): Promise<Response> {
   }
   xml += '</urlset>';
 
-  const res = xmlResponse(xml, 86400);
+  // Health pass 23 Dec 2026 00:20 IST: 24h -> 7 days. Sitemap parts change only
+  // when url_index changes, and a colo that misses rebuilds at 15,000 rows. The
+  // longer TTL is the reversible half of the cache rung; revert by restoring
+  // 86400 if Google reports stale sitemap content.
+  const res = xmlResponse(xml, 604800);
   if (cache) {
     try {
       const ctx = ctxFor(locals);
