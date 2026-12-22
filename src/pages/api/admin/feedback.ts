@@ -18,6 +18,7 @@ export async function POST({ request, locals }) {
   }
   if (String(body.pw || '') !== ADMIN_KEY) return json({ error: 'Unauthorized.' }, 401);
 
+  // Moderation is deliberately two-step: new → reviewed → done.
   const id = Number(body.id);
   const status = String(body.status || '');
   if (!Number.isSafeInteger(id) || id < 1 || !['reviewed', 'done'].includes(status)) {
