@@ -18,6 +18,9 @@ import STATES_STATIC from '../data/states.json';
 let states: any[] = [];
 try { states = await getStates(dbFor(Astro.locals)); } catch (e) { states = []; }
 if (!states.length) states = STATES_STATIC as any[];
+// The export fallback contains one legacy placeholder row (slug/name: "na").
+// Never publish that placeholder as an Indian state/UT link.
+states = states.filter((s) => String(s.slug || '').toLowerCase() !== 'na' && String(s.name || '').trim().toLowerCase() !== 'na');
 ---
 {/* ===== BLOCK:SERP-TITLE — FROZEN 11 Dec 2026 to 11 Feb 2027 (owner rule) =====
      ⛔ DO NOT TOUCH the title or description below. The owner froze them for a
