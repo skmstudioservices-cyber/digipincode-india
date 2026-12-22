@@ -163,8 +163,24 @@ jobs:
           print(f"RESULT: PASS (0 hard failures, {len(warns)} warnings)")
           PY
 
+      - name: Sitemap part cache header (23 Dec 2026 quota fix)
+        run: |
+          python3 - <<'PY'
+          import urllib.request
+          UA="skm-site-monitor/1.0 (+https://skmstudio.pages.dev)"
+          url="https://digipincode.india-in.workers.dev/sitemap/part-1.xml"
+          r=urllib.request.Request(url, headers={"User-Agent":UA})
+          with urllib.request.urlopen(r, timeout=40) as f:
+              cc=f.headers.get("Cache-Control","<none>"); n=f.read().decode("utf-8","replace").count("<loc>")
+          print(f"part-1.xml HTTP 200, locs={n}, Cache-Control={cc}")
+          if "604800" not in cc:
+              print("::error::sitemap part TTL is not 604800 - cache fix did not deploy")
+              raise SystemExit(1)
+          PY
+
 # post-deploy re-run marker: 19 Dec 2026 21:00 IST (beacon host fix)
 # Re-run trigger — health pass 21 Dec 2026 08:15 IST (comment only; no site rebuild).
 # Re-run trigger — health pass 21 Dec 2026 12:12 IST (comment only, no site rebuild).
 # Re-run trigger — health pass 22 Dec 2026 17:15 IST (comment only; no site rebuild).
 # Re-run trigger — health pass 23 Dec 2026 00:10 IST (comment only, no site rebuild).
+# Re-run trigger — health pass 23 Dec 2026 00:30 IST (sitemap cache fix verify, no site rebuild).
