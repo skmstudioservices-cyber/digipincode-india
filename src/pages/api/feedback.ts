@@ -19,18 +19,21 @@ export async function POST({ request, locals }) {
     return json({ error: 'Invalid JSON' }, 400);
   }
 
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'Invalid submission.' }, 400);
+
   // Quietly accept honeypot submissions without writing spam to D1.
   if (String(body.website || '').trim()) return json({ ok: true });
 
   const type = ['update', 'feature', 'issue', 'amenity'].includes(body.type) ? body.type : 'feature';
   const email = String(body.email || '').trim().slice(0, 200);
   const url = String(body.url || '').trim().slice(0, 500);
-  let message = String(body.message || '').trim().slice(0, 2000);
+  const rawMessage = String(body.message || '').trim();
+  let message = rawMessage.slice(0, 2000);
 
   if (type === 'amenity') {
     let contribution: any;
     try {
-      contribution = JSON.parse(message);
+      contribution = JSON.parse(rawMessage.slice(0, 6000));
     } catch {
       return json({ error: 'The contribution details are invalid.' }, 400);
     }
