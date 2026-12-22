@@ -64,6 +64,23 @@ one `COUNT(*)` on that day, then rebuild the table to restore density.
 - `SELECT COUNT(*) FROM …` on `states` / `districts` / `sub_districts` — smaller
   (37 / ~780 / ~6,700) but the same class; use `MAX(rowid)`.
 
+- **the integrity-proof family, measured 22 Dec 2026** — **2,029,595 rows in one
+  day = 40.6% of the 5M cap**, from six executions of three statements, none of
+  them in this repo:
+  - `SELECT COUNT(*) AS total, COUNT(population) …, SUM(CASE WHEN population>0 …) FROM villages`
+    — 2 runs, 768,958 rows
+  - `… SUM(CASE WHEN lat IS NOT NULL AND lon IS NOT NULL …) FROM villages`
+    — 1 run, 384,479 rows
+  - `SELECT COUNT(*) AS villages, COUNT(census_code) …, COUNT(lgd_code) …, COUNT(digipin) … FROM villages`
+    — 1 run, 384,479 rows
+  - `SELECT COUNT(*) AS rows | AS total | AS url_index_total FROM url_index`
+    — 3 runs, 163,893 rows each
+
+  Every number these return is already published and already proven: `villages`
+  384,479 and `url_index` 163,893. All four are answered in **9 rows read** by the
+  `MAX(rowid)` block at the top of this file. Measured from D1 Insights
+  (`/d1/insights/queries`) on 22 Dec 2026, 14:40 UTC.
+
 ## Why this is written down
 
 🟢 **Corrected 10 Dec 2026, 17:20 IST — this section was wrong.** It said the
