@@ -73,7 +73,7 @@ if (authed && db?.prepare) {
             <small>Submitted {item.created_at} · Page: {item.url || 'not supplied'} · ID #{item.id}</small>
             {item.status !== 'done' && <div class="review-actions">
               {item.status !== 'reviewed' && <button type="button" data-review-status="reviewed">Mark reviewed</button>}
-              <button type="button" data-review-status="done">Mark applied</button>
+              <button type="button" data-review-status="done" disabled={item.status !== 'reviewed'}>Mark applied</button>
               <span role="status" aria-live="polite"></span>
             </div>}
           </article>
@@ -107,8 +107,14 @@ if (authed && db?.prepare) {
             badge.textContent = status;
             badge.className = 'submission-status ' + status;
           }
-          card.querySelectorAll<HTMLButtonElement>('button[data-review-status]').forEach((b) => { b.disabled = true; });
-          note.textContent = status === 'done' ? 'Marked applied.' : 'Marked reviewed.';
+          if (status === 'reviewed') {
+            card.querySelector<HTMLButtonElement>('button[data-review-status="reviewed"]')?.setAttribute('disabled', 'true');
+            const applyButton = card.querySelector<HTMLButtonElement>('button[data-review-status="done"]');
+            if (applyButton) applyButton.disabled = false;
+          } else {
+            card.querySelectorAll<HTMLButtonElement>('button[data-review-status]').forEach((b) => { b.disabled = true; });
+          }
+          note.textContent = status === 'done' ? 'Marked applied.' : 'Reviewed. Apply only after updating the verified directory record.';
         } catch (error) {
           button.disabled = false;
           note.textContent = error instanceof Error ? error.message : 'Could not save status.';
