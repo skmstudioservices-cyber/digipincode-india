@@ -110,13 +110,11 @@ states = states.filter((s) => String(s.slug || '').toLowerCase() !== 'na' && Str
     ]
   })} />
   <section class="home-hero" aria-labelledby="home-title">
-    <div class="hero-landmark hero-landmark-left" aria-hidden="true">भारत</div>
-    <div class="hero-landmark hero-landmark-right" aria-hidden="true">IN</div>
+    <div class="hero-landmark hero-landmark-left" aria-hidden="true">🏛</div>
+    <div class="hero-landmark hero-landmark-right" aria-hidden="true">🕌</div>
     <div class="hero-copy">
-      <span class="eyebrow"><span class="eyebrow-dot"></span> INDIA'S POSTAL & LOCATION DIRECTORY</span>
       <h1 id="home-title">Find any <span class="text-saffron">PIN code</span>, <span class="text-green">village</span> or DIGIPIN in India.</h1>
       <p>Search postal locations, local administration details and digital address codes.</p>
-      <p class="hero-answer"><strong>Quick answer:</strong> Find PIN codes, villages, panchayats and DIGIPIN locations across India — free, without an account.</p>
     </div>
 
     <div class="search-panel">
@@ -131,7 +129,7 @@ states = states.filter((s) => String(s.slug || '').toLowerCase() !== 'na' && Str
         <input id="home-query" type="search" name="q" placeholder="Enter 6-digit PIN or post office…" autocomplete="off" maxlength="60" required />
         <button type="submit"><span aria-hidden="true">⌕</span> Search</button>
       </form>
-      <p class="search-hint"><span aria-hidden="true">↳</span> Search is answered from the directory's static index wherever available.</p>
+      <p class="search-hint"><span aria-hidden="true">ⓘ</span> Search across PIN codes, villages, places and DIGIPIN records.</p>
     </div>
     <div class="hero-ribbon" aria-hidden="true"><span></span><span></span><span></span></div>
   </section>
@@ -164,7 +162,7 @@ states = states.filter((s) => String(s.slug || '').toLowerCase() !== 'na' && Str
             <span>{s.name}</span><span class="state-arrow" aria-hidden="true">›</span>
           </a>
         ))}
-        <a class="state-card all-states" href="/states"><span>View all States &amp; UTs</span><span class="state-arrow" aria-hidden="true">→</span></a>
+        <a class="state-card all-states" href="/states"><span>View All States</span><span class="state-arrow" aria-hidden="true">→</span></a>
       </div>
       <aside class="sample-result" aria-label="Example PIN code result">
         <div class="sample-head">Example directory result</div>
@@ -239,17 +237,14 @@ states = states.filter((s) => String(s.slug || '').toLowerCase() !== 'na' && Str
 </Layout>
 
 <style>
-  .home-hero{position:relative;isolation:isolate;overflow:hidden;margin:0 calc(50% - 50vw);padding:2.1rem max(1.25rem,calc((100vw - 1180px)/2)) 2.6rem;background:linear-gradient(180deg,#f3f7ff 0%,#fffdf8 78%);text-align:center}
-  .hero-copy{position:relative;z-index:1;max-width:900px;margin:0 auto}
-  .eyebrow{display:inline-flex;align-items:center;gap:.5rem;color:#51617f;font-size:.7rem;font-weight:800;letter-spacing:.13em}
-  .eyebrow-dot{width:8px;height:8px;border-radius:50%;background:#16a34a;box-shadow:0 0 0 4px #dcfce7}
-  .home-hero h1{max-width:900px;margin:.75rem auto .45rem;color:#102452;font-size:clamp(2rem,4.2vw,3.35rem);line-height:1.12;letter-spacing:-.045em}
+  .home-hero{position:relative;isolation:isolate;overflow:hidden;margin:0 calc(50% - 50vw);padding:1.35rem max(1.25rem,calc((100vw - 1180px)/2)) 2.7rem;background:linear-gradient(180deg,#eef5ff 0%,#fffdf8 78%);text-align:center}
+  .hero-copy{position:relative;z-index:1;max-width:940px;margin:0 auto}
+  .home-hero h1{max-width:940px;margin:.15rem auto .45rem;color:#102452;font-size:clamp(2rem,4.2vw,3.35rem);line-height:1.12;letter-spacing:-.045em}
   .home-hero h1 .text-saffron{color:#e9650b}.home-hero h1 .text-green{color:#16833d}
-  .hero-copy>p{margin:0;color:#52617b;font-size:clamp(.98rem,2vw,1.15rem)}
-  .hero-answer{max-width:760px;margin:1rem auto 0!important;padding:.65rem .9rem;border-left:4px solid #ed8b12;border-radius:8px;background:#fff;color:#30415f;font-size:.9rem!important;text-align:left}
-  .hero-landmark{position:absolute;z-index:-1;top:2.7rem;color:#e5b56e;opacity:.13;font-size:clamp(4rem,12vw,9rem);font-weight:900;line-height:1}
-  .hero-landmark-left{left:3%;transform:rotate(-8deg)}.hero-landmark-right{right:4%;top:3.2rem;color:#16833d}
-  .search-panel{position:relative;z-index:2;max-width:820px;margin:1.65rem auto 0;padding:.55rem .8rem .75rem;border:1px solid #e1e6ef;border-radius:17px;background:#fff;box-shadow:0 16px 42px #13264b14;text-align:left}
+  .hero-copy>p{margin:0;color:#263b62;font-size:clamp(.98rem,2vw,1.15rem)}
+  .hero-landmark{position:absolute;z-index:-1;top:2.2rem;color:#c89a60;opacity:.24;font-size:clamp(5rem,12vw,10rem);font-weight:900;line-height:1;filter:grayscale(1)}
+  .hero-landmark-left{left:4%;transform:rotate(-8deg)}.hero-landmark-right{right:4%;top:2.7rem;color:#c7a77a}
+  .search-panel{position:relative;z-index:2;max-width:860px;margin:1.45rem auto 0;padding:.55rem .8rem .75rem;border:1px solid #e1e6ef;border-radius:15px;background:#fff;box-shadow:0 10px 28px #13264b16;text-align:left}
   .search-tabs{display:flex;justify-content:center;gap:.35rem;border-bottom:1px solid #edf0f5}
   .search-tab{min-height:45px;padding:.55rem 1.1rem;border:0;border-bottom:3px solid transparent;background:transparent;color:#52617b;font:inherit;font-weight:750;cursor:pointer}
   .search-tab.is-active{border-bottom-color:#ed6b0b;color:#102452}
@@ -260,9 +255,9 @@ states = states.filter((s) => String(s.slug || '').toLowerCase() !== 'na' && Str
   .home-search button{height:50px;padding:0 1.35rem;border:0;border-radius:10px;background:#ed690b;color:#fff;font:inherit;font-weight:800;cursor:pointer}
   .home-search button:hover{background:#d95c06}
   .search-hint{margin:.45rem 0 0;text-align:center;color:#687792;font-size:.78rem}
-  .hero-ribbon{position:absolute;bottom:-24px;left:-2%;width:104%;height:48px;transform:rotate(-1deg);border-top:7px solid #ed8b12;border-bottom:7px solid #168a43;opacity:.9}
-  .hero-ribbon span{display:block;position:absolute;top:7px;left:0;width:100%;border-top:7px solid #fff}
-  .stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;max-width:1120px;margin:1.4rem auto .45rem}
+  .hero-ribbon{position:absolute;bottom:-26px;left:-2%;width:104%;height:58px;transform:rotate(-1deg);border-top:8px solid #ed8b12;border-bottom:8px solid #168a43;opacity:.96;border-radius:48% 52% 0 0/55% 60% 0 0}
+  .hero-ribbon span{display:block;position:absolute;top:8px;left:0;width:100%;border-top:8px solid #fff;border-radius:50%}
+  .stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;max-width:1240px;margin:1.1rem auto .45rem}
   .stat-card{display:flex;align-items:center;justify-content:center;gap:1rem;min-height:104px;padding:1rem;border:1px solid #e5eaf1;border-radius:14px;background:#fff;box-shadow:0 5px 18px #10245208}
   .stat-icon{display:grid;place-items:center;width:54px;height:54px;font-size:3.3rem;font-weight:900;line-height:1}
   .pin-icon{color:#1769cf}.village-icon{color:#16883e}.state-icon{color:#7651bd}
@@ -271,7 +266,7 @@ states = states.filter((s) => String(s.slug || '').toLowerCase() !== 'na' && Str
   .content-section{max-width:1180px;margin:2rem auto}
   .section-heading{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1rem;text-align:center;margin-bottom:1.15rem}
   .section-heading>span{height:1px;background:#dfe4eb}.section-heading h2{margin:0;color:#102452;font-size:clamp(1.45rem,2.7vw,1.9rem);letter-spacing:-.025em}.section-heading p{margin:.15rem 0 0;color:#65718a;font-size:.9rem}
-  .state-layout{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:1rem;align-items:stretch}
+  .state-layout{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:1rem;align-items:start}
   .sample-result{align-self:start;overflow:hidden;border:1px solid #b7c9e3;border-radius:13px;background:#fff;box-shadow:0 5px 18px #10245212}
   .sample-head{padding:.65rem .85rem;background:#244b87;color:#fff;font-size:.8rem;font-weight:800}
   .sample-body{padding:1rem}
@@ -288,8 +283,8 @@ states = states.filter((s) => String(s.slug || '').toLowerCase() !== 'na' && Str
   .community-card .data-caveat{font-size:.76rem;color:#7a8498}
   .community-card>a{display:inline-block;margin-top:.45rem;font-size:.86rem;font-weight:800;text-decoration:none}
   .amenities-card{border-top:3px solid #16883e}.boundary-card{border-top:3px solid #7651bd}
-  .state-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.65rem}
-  .state-card{display:flex;align-items:center;gap:.65rem;min-height:58px;padding:.65rem .8rem;border:1px solid #e3e8ef;border-radius:11px;background:#fff;color:#172b55;text-decoration:none;font-size:.9rem;font-weight:750;box-shadow:0 2px 7px #10245208;transition:border-color .15s,transform .15s}
+  .state-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.55rem}
+  .state-card{display:flex;align-items:center;gap:.55rem;min-height:54px;padding:.55rem .65rem;border:1px solid #e3e8ef;border-radius:10px;background:#fff;color:#172b55;text-decoration:none;font-size:.86rem;font-weight:750;box-shadow:0 2px 7px #10245208;transition:border-color .15s,transform .15s}
   .state-card:hover{border-color:#9db9e4;transform:translateY(-1px)}
   .state-mark{display:grid;place-items:center;width:32px;height:32px;flex:0 0 32px;border-radius:9px;background:#fff4e8;color:#e87913;font-size:1.25rem}
   .state-mark-1{background:#eaf3ff;color:#2670cb}.state-mark-2{background:#eaf8ed;color:#17823c}.state-mark-3{background:#f2edff;color:#7651bd}.state-mark-4{background:#fff4e8;color:#e87913}.state-mark-5{background:#eaf8ed;color:#17823c}
@@ -310,7 +305,7 @@ states = states.filter((s) => String(s.slug || '').toLowerCase() !== 'na' && Str
   .directory-icon.blue{background:#edf5ff;color:#1769cf}.directory-icon.green{background:#eaf8ed;color:#16883e}.directory-icon.saffron{background:#fff3e6;color:#e87913}.directory-icon.purple{background:#f2edff;color:#7651bd}
   .directory-copy{display:flex;flex:1;flex-direction:column;gap:.25rem}.directory-copy strong{font-size:.91rem;line-height:1.25}.directory-copy small{color:#687792;font-size:.76rem;line-height:1.4}
   .directory-go{display:grid;place-items:center;width:27px;height:27px;flex:0 0 27px;border-radius:50%;background:#e6f0ff;color:#1769cf;font-size:1.1rem}
-  .data-notice{display:flex;align-items:center;justify-content:center;gap:.75rem;max-width:1180px;margin:1.6rem auto;padding:.8rem 1rem;border:1px solid #d5e5fb;border-radius:10px;background:#eef6ff;color:#254c83}
+  .data-notice{display:flex;align-items:center;justify-content:center;gap:.75rem;max-width:1240px;margin:1.25rem auto;padding:.72rem 1rem;border:1px solid #d5e5fb;border-radius:10px;background:#eaf3ff;color:#254c83}
   .data-notice>span{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#1769cf;color:white;font-weight:900}.data-notice p{margin:0;font-size:.82rem}
   .trust-strip{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.8rem 1.2rem;margin:1.4rem calc(50% - 50vw) 0;padding:1.2rem max(1.25rem,calc((100vw - 1180px)/2));border-top:1px solid #dce5f2;background:#f3f7fc;color:#24395f}
   .trust-strip h2{margin:0;color:#17366f;font-size:1.12rem}.trust-strip div{display:flex;align-items:center;gap:.45rem;font-size:.8rem;font-weight:700}.trust-strip div span{display:grid;place-items:center;width:21px;height:21px;border-radius:50%;background:#1eaa62;color:white;font-weight:900}
