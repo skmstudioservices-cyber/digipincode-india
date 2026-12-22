@@ -1,18 +1,1 @@
-usage print 2026-12-13T09:40Z · health pass: verify maintenance-alias + scalar-proof patterns (12 Dec gate day)
-
-health re-run 13/12/2026 18:15 IST — verify the phase-12 two-range sitemap fix cleared the >100k/run alarm
-
-health re-run 14/12/2026 06:20 IST — gate day 13 Dec (post phase-12 sitemap fix); confirm attribution prints on a red run
-
-health re-run 14/12/2026 10:05 IST — verify the 03:35 UTC structural exemption (sixth + seventh shape) turns the gate green on gate day 13 Dec, after 12 consecutive red runs. Expected: url_index count proof tolerated, no statement over 100k/run, cap line still prints 112.7% (real over-cap day, reported separately).
-
-health re-run 16/12/2026 11:15 IST — verify the eighth shape (derived-table MAX(rowid)+COUNT proof) turns the gate green on gate day 15 Dec. Expected: the 384,479-row/run ad-hoc count prints as known maintenance, no statement over 100k/run, cap line still reports the real 2.29M-row ad-hoc day.
-
-health re-run 16/12/2026 11:22 IST — verify the corrected fifth shape (single-table `SELECT 'villages' t, COUNT(*) n FROM villages`, no UNION ALL) clears the last alarm on gate day 15 Dec. Expected: all six >100k/run statements print as known maintenance, gate green, cap line unchanged.
-
-16/12/2026 15:10 IST — after shape-1 alias fix (COUNT(*) <alias> without AS)
-17 Dec 2026 16:15 IST - health pass: re-score the gate after allowing the parameterised kind-distribution proof (ninth shape)
-17 Dec 2026 16:15 IST - health pass: re-score the gate after allowing the parameterised kind-distribution proof (ninth shape)
-17 Dec 2026 16:22 IST - health pass: re-score after allowing the leading-wildcard pincode probe (tenth shape)
-
-20/12/2026 14:15 IST — health pass: re-score the gate after the quote-normalisation fix (is_maintenance strips " and ` before matching). Expected on gate day 19 Dec: SELECT COUNT(*) AS n FROM "villages" prints as known maintenance instead of alarming; a full scan on any table outside the five-table list still fails.
+usage gate re-run: classify full-table count proofs by shape, not spelling (22 Dec 2026)
