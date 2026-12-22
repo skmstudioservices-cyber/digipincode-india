@@ -14,8 +14,10 @@ on:
   workflow_dispatch:
 
 concurrency:
+  # A newer main commit supersedes an older queued deploy; deploys are atomic
+  # and the newest run rebuilds both Workers from the current main SHA.
   group: deploy-main
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   deploy:
