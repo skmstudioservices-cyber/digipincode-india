@@ -15,11 +15,20 @@ let total = 0;
 let topPaths: any[] = [];
 let recent: any[] = [];
 let err404: any[] = [];
+let amenitySubmissions: any[] = [];
 if (authed && db?.prepare) {
   try { total = Number((await db.prepare('SELECT COUNT(*) AS n FROM events').first())?.n || 0); } catch {}
   try { topPaths = (await db.prepare('SELECT path, COUNT(*) AS n FROM events GROUP BY path ORDER BY n DESC LIMIT 40').all()).results || []; } catch {}
   try { err404 = (await db.prepare("SELECT path, COUNT(*) AS n FROM events WHERE event='404' GROUP BY path ORDER BY n DESC LIMIT 20").all()).results || []; } catch {}
   try { recent = (await db.prepare('SELECT ts, path, ref, event, dwell FROM events ORDER BY id DESC LIMIT 40').all()).results || []; } catch {}
+  try {
+    const rows = (await db.prepare("SELECT id, message, email, url, status, created_at FROM feedback WHERE type = 'amenity' ORDER BY id DESC LIMIT 100").all()).results || [];
+    amenitySubmissions = rows.map((row: any) => {
+      let data: any = {};
+      try { data = JSON.parse(row.message || '{}'); } catch { data = { details: row.message || '' }; }
+      return { ...row, data };
+    });
+  } catch {}
 }
 ---
 <Layout title="Admin — Digipincode" description="Private analytics dashboard.">
@@ -51,6 +60,75 @@ if (authed && db?.prepare) {
         <tr><th>When</th><th>Path</th><th>Event</th><th>Dwell (s)</th><th>Referrer</th></tr>
         {recent.map((r) => <tr><td>{r.ts}</td><td>{r.path}</td><td>{r.event}</td><td>{r.dwell}</td><td>{(r.ref || '').slice(0, 40)}</td></tr>)}
       </table></div>
+      <h2>Community amenity submissions</h2>
+      <p class="intro">Reports are unverified until checked. “Reviewed” means checked; “Applied” means the accepted correction has also been added to the appropriate source-backed directory record. This dashboard does not publish submissions automatically.</p>
+      <div class="submission-list" data-admin-key={pw}>
+        {amenitySubmissions.length ? amenitySubmissions.map((item) => (
+          <article class="submission" data-submission-id={item.id}>
+            <div class="submission-top"><strong>{item.data.locality || 'Location not specified'}</strong><span class:list={['submission-status', item.status]}>{item.status || 'new'}</span></div>
+            <p>{[item.data.district, item.data.state, item.data.pincode].filter(Boolean).join(' · ')}</p>
+            <p><strong>{item.data.category || 'Local update'}</strong> — {item.data.details || 'No details provided'}</p>
+            {item.data.source && <p>Source: <a href={item.data.source} target="_blank" rel="noopener noreferrer">{item.data.source}</a></p>}
+            {item.email && <p>Contact: {item.email}</p>}
+            <small>Submitted {item.created_at} · Page: {item.url || 'not supplied'} · ID #{item.id}</small>
+            {item.status !== 'done' && <div class="review-actions">
+              {item.status !== 'reviewed' && <button type="button" data-review-status="reviewed">Mark reviewed</button>}
+              <button type="button" data-review-status="done">Mark applied</button>
+              <span role="status" aria-live="polite"></span>
+            </div>}
+          </article>
+        )) : <p>No community amenity submissions yet.</p>}
+      </div>
     </>
   )}
 </Layout>
+
+<script>
+  document.querySelectorAll<HTMLElement>('.submission-list .submission').forEach((card) => {
+    card.querySelectorAll<HTMLButtonElement>('button[data-review-status]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const status = button.dataset.reviewStatus;
+        const id = card.dataset.submissionId;
+        const key = card.closest<HTMLElement>('.submission-list')?.dataset.adminKey || '';
+        const note = card.querySelector<HTMLElement>('.review-actions [role="status"]');
+        if (!status || !id || !note) return;
+        button.disabled = true;
+        note.textContent = 'Saving…';
+        try {
+          const response = await fetch('/api/admin/feedback', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ pw: key, id: Number(id), status }),
+          });
+          const result = await response.json();
+          if (!response.ok || !result.ok) throw new Error(result.error || 'Could not save status.');
+          const badge = card.querySelector<HTMLElement>('.submission-status');
+          if (badge) {
+            badge.textContent = status;
+            badge.className = 'submission-status ' + status;
+          }
+          card.querySelectorAll<HTMLButtonElement>('button[data-review-status]').forEach((b) => { b.disabled = true; });
+          note.textContent = status === 'done' ? 'Marked applied.' : 'Marked reviewed.';
+        } catch (error) {
+          button.disabled = false;
+          note.textContent = error instanceof Error ? error.message : 'Could not save status.';
+        }
+      });
+    });
+  });
+</script>
+
+<style>
+  .submission-list{display:grid;gap:.8rem;margin:1rem 0 2rem}
+  .submission{padding:1rem;border:1px solid var(--line,#dbe3ef);border-radius:12px;background:#fff}
+  .submission-top{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+  .submission p{margin:.45rem 0}
+  .submission small{color:#64748b}
+  .submission-status{padding:.2rem .55rem;border-radius:20px;background:#fff3d8;color:#8a4b08;font-size:.75rem;font-weight:800;text-transform:uppercase}
+  .submission-status.reviewed{background:#eaf2ff;color:#2455a3}
+  .submission-status.done{background:#e8f7ee;color:#17633a}
+  .review-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}
+  .review-actions button{padding:.45rem .7rem;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;color:#17315f;font-weight:700;cursor:pointer}
+  .review-actions button:disabled{opacity:.5;cursor:default}
+  .review-actions [role="status"]{font-size:.85rem;color:#17633a}
+</style>
