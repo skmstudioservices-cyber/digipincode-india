@@ -17,6 +17,7 @@ name: Live Content Gate (digipincode)
 # Re-run trigger — health pass 22 Dec 2026 10:20 IST (comment only; no site rebuild).
 # Re-run trigger — health pass 22 Dec 2026 19:07 IST (comment only; no site rebuild).
 # Re-run trigger — health pass 22 Dec 2026 22:05 IST (comment only; no site rebuild).
+# Re-run trigger — health pass 23 Dec 2026 07:05 IST (comment only; no site rebuild).
 # 200 OK is NOT verification. This reads the RENDERED page and asserts the
 # three markers that must survive every deploy (GSC verification token,
 # first-party analytics beacon, ad tags) plus real content, schema, sitemap
