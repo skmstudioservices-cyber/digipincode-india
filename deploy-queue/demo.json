@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "queued_at": "2026-12-23T06:05:00+05:30",
-  "reason": "ideas library: 3 new parked records + solar calculator card link (23 Dec 2026 radar run)"
+  "queued_at": "2026-12-23T06:40:00+05:30",
+  "reason": "build run: builds/tools/ai-search-click-loss/ + designs/layouts/ai-search-click-loss/ + ideas re-score (23 Dec 2026)"
 }
