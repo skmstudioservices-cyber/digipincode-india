@@ -34,6 +34,8 @@ name: Live Content Gate (digipincode)
 
 # Re-run trigger — health pass 24 Dec 2026 21:05 IST (comment only, no site rebuild).
 
+# Re-run trigger — health pass 25 Dec 2026 03:05 IST (comment only, no site rebuild).
+
 on:
   push:
     paths:
