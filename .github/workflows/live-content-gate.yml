@@ -29,6 +29,7 @@ name: Live Content Gate (digipincode)
 # deploy.yml ignores '.github/workflows/**', so this push does NOT rebuild the site.
 
 # Re-run trigger — health pass 24 Dec 2026 06:10 IST (comment only, no site rebuild).
+# Re-run trigger — health pass 24 Dec 2026 13:00 IST (comment only, no site rebuild).
 
 on:
   push:
