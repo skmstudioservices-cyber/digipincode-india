@@ -1,1 +1,9 @@
-{"repo":"Demo","project":"skm-lab","dir":".","branch":"main","verify_url":"https://skm-lab.pages.dev","queued_at":"2026-12-25T00:45:00+05:30","note":"builds/tools/standard-deduction-1-lakh (standard deduction ₹1 lakh pre-Budget calculator) + designs/layouts/standard-deduction-1-lakh + 2 parked ideas; Demo commit d03dc3a; library 1,130"}
+{
+ "repo": "Demo",
+ "project": "skm-lab",
+ "dir": ".",
+ "branch": "main",
+ "verify_url": "https://skm-lab.pages.dev",
+ "queued_at": "2026-12-25T03:15:00+05:30",
+ "note": "ideas library: 3 new PARK/WEAK records from the 25 Dec 03:00 IST sweep (Zojila pass status board, PARK 27, revival 5; Nvidia frontier AI model company, WEAK 27, revival 2; Claude 5.6 JSON rollback, WEAK 23, revival 1) + refreshed e-commerce prior-price and infra-bond records. 1,130 to 1,133 records. Demo commit ce9f27d. Verify https://skm-lab.pages.dev/ideas/"
+}
