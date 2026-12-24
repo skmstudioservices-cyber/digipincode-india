@@ -28,6 +28,8 @@ name: Live Content Gate (digipincode)
 # itself on push (same self-proving pattern as page-test-all.yml).
 # deploy.yml ignores '.github/workflows/**', so this push does NOT rebuild the site.
 
+# Re-run trigger — health pass 24 Dec 2026 06:10 IST (comment only, no site rebuild).
+
 on:
   push:
     paths:
