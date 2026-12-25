@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-25T06:10:00+05:30",
- "note": "ideas library: 5 new PARK/WEAK records from the 25 Dec 06:00 IST forward-calendar refresh (OPSC ASO 17 Jan, WEAK 22, revival 2; UPSC legal-posts test 9 Jan, WEAK 23, revival 2; TNCMTSE deadline 28 Dec, WEAK 21, revival 3; TRAI IP interconnection port charges 1 Jan, WEAK 17, revival 1; WBPRB Warder 21 Feb, WEAK 21, revival 2). 1,137 to 1,142 records (merged with the 4 records from the parallel 25 Dec run). Demo commit db6c9ae. Verify https://skm-lab.pages.dev/ideas/"
+ "queued_at": "2026-12-25T06:45:00+05:30",
+ "note": "Demo 65b6454: builds/tools/cuet-pg-2027-paper-checker (CUET-PG 2027 paper cut checker, 39/45 SHIP NOW) + design freeze designs/layouts/cuet-pg-2027-paper-checker + 3 parked ideas records (1,142 to 1,145). Verify https://skm-lab.pages.dev/builds/tools/cuet-pg-2027-paper-checker/"
 }
