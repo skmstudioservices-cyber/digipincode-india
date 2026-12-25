@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-25T06:45:00+05:30",
- "note": "Demo 65b6454: builds/tools/cuet-pg-2027-paper-checker (CUET-PG 2027 paper cut checker, 39/45 SHIP NOW) + design freeze designs/layouts/cuet-pg-2027-paper-checker + 3 parked ideas records (1,142 to 1,145). Verify https://skm-lab.pages.dev/builds/tools/cuet-pg-2027-paper-checker/"
+ "queued_at": "2026-12-25T12:20:00+05:30",
+ "note": "Demo 356b0cf: forward-calendar refresh 25 Dec 12:00 IST — 5 new parked ideas records (J&K Bank PO prelims, Gujarat TAT-HS main exam, Gujarat Class 6 CET, IREL CBT, FMS Delhi MBA Executive), ideas.json 1,147 to 1,152, README count updated. Verify https://skm-lab.pages.dev/ideas/"
 }
