@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-25T12:45:00+05:30",
- "note": "Demo 8417e93: new build builds/tools/rbi-failed-payment-compensation-clock/ (RBI Digital Payments Customer Protection Directions 2026 — TAT + ₹100/day compensation calculator, skmtools) plus designs/layouts/rbi-failed-payment-compensation-clock/ and both galleries. Verify https://skm-lab.pages.dev/builds/tools/rbi-failed-payment-compensation-clock/ and https://skm-lab.pages.dev/designs/layouts/rbi-failed-payment-compensation-clock/preview.html"
+ "queued_at": "2026-12-25T18:05:00+05:30",
+ "note": "Demo 188dba2: ideas library +7 parked records from the 25 Dec 2026 18:00 IST forward-calendar refresh (PSPCL Clerk, JKSSB Junior Assistant, UPSC Advertisement 16/2026, Karnataka PU Lecturer, NMMC scholarship, EPFO VISHWAS extension, 28 December IPO cluster); ideas.json 1,166 -> 1,173. Verify https://skm-lab.pages.dev/ideas/"
 }
