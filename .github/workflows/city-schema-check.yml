@@ -10,7 +10,7 @@ name: City Schema Check + Auto-Fix (weekly)
 
 on:
   schedule:
-    - cron: '15 3 * * 1'
+    - cron: '19 3 * * 1'  # de-collided 25 Dec 2026: was 15 3 and collided with repo-factory
   workflow_dispatch:
     inputs:
       dry_run:

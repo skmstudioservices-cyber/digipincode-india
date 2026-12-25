@@ -2,7 +2,7 @@ name: Submit batch (IndexNow)
 
 on:
   schedule:
-    - cron: '0 6 */3 * *' # every 3 days, 06:00 UTC — rotating 80-URL batch
+    - cron: '4 6 */3 * *' # every 3 days, 06:04 UTC — rotating 80-URL batch (was :00, collided with site-monitor)
   workflow_dispatch:
 
 jobs:

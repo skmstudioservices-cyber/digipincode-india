@@ -3,7 +3,7 @@ name: PSI Mobile Diagnose
 on:
   workflow_dispatch:
   schedule:
-    - cron: '20 0 * * *'  # 05:50 IST daily — verify PSI right after free-quota reset
+    - cron: '26 0 * * *'  # 05:56 IST daily — verify PSI right after free-quota reset (was :20, collided with phase106-verify)
 
 jobs:
   diagnose:

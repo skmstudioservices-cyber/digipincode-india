@@ -18,7 +18,7 @@ name: Page Test Gate — ALL sites
 
 on:
   schedule:
-    - cron: '40 2 * * *'   # daily 08:10 IST
+    - cron: '47 2 * * *'   # daily 08:17 IST (was 08:10 — collided with bing-submit)
   # 16 Dec 2026 (health pass): a gate edit must prove itself. The GitHub App cannot
   # press "Run workflow", so an edit to this file re-runs the gate on push.
   push:
