@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-25T12:20:00+05:30",
- "note": "Demo 356b0cf: forward-calendar refresh 25 Dec 12:00 IST — 5 new parked ideas records (J&K Bank PO prelims, Gujarat TAT-HS main exam, Gujarat Class 6 CET, IREL CBT, FMS Delhi MBA Executive), ideas.json 1,147 to 1,152, README count updated. Verify https://skm-lab.pages.dev/ideas/"
+ "queued_at": "2026-12-25T12:45:00+05:30",
+ "note": "Demo 8417e93: new build builds/tools/rbi-failed-payment-compensation-clock/ (RBI Digital Payments Customer Protection Directions 2026 — TAT + ₹100/day compensation calculator, skmtools) plus designs/layouts/rbi-failed-payment-compensation-clock/ and both galleries. Verify https://skm-lab.pages.dev/builds/tools/rbi-failed-payment-compensation-clock/ and https://skm-lab.pages.dev/designs/layouts/rbi-failed-payment-compensation-clock/preview.html"
 }
