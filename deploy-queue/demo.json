@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-26T00:15:00+05:30",
- "note": "ideas library: 5 new PARK/WEAK records from the 26 Dec 00:00 IST Newsjack sweep (Gujarat TET-3, WEAK 28, revival 4; Army School CET 2027, WEAK 28, revival 5; Atal Krishak Samman Nidhi, WEAK 25, revival 2; One Pensioner One Portal, WEAK 24, revival 3; wildlife-conflict Aadhaar DBT, WEAK 19, revival 1). 1178 to 1183 records. Demo commit 4021e43. Verify https://skm-lab.pages.dev/ideas/"
+ "queued_at": "2026-12-26T00:30:00+05:30",
+ "note": "ideas library: 10 new WEAK records from the 26 Dec 00:00 IST forward-calendar sweep (OSSSC MLT, GPSSB RA/SA, TN CM Talent Search, CBSE Class 9/11 registration, SEBI vault managers, SEBI clearing-corporation circular, BGIS 2027, VLSID 2027, India Art Fair 2027, Constro 2027). 1183 to 1193 records. Demo commit d0b393e. Verify https://skm-lab.pages.dev/ideas/"
 }
