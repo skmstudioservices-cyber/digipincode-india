@@ -5,5 +5,5 @@
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
  "queued_at": "2026-12-26T00:30:00+05:30",
- "note": "ideas library: 10 new WEAK records from the 26 Dec 00:00 IST forward-calendar sweep (OSSSC MLT, GPSSB RA/SA, TN CM Talent Search, CBSE Class 9/11 registration, SEBI vault managers, SEBI clearing-corporation circular, BGIS 2027, VLSID 2027, India Art Fair 2027, Constro 2027). 1183 to 1193 records. Demo commit d0b393e. Verify https://skm-lab.pages.dev/ideas/"
+ "note": "build: january-2027-rule-change-index (trackers) — builds/trackers/january-2027-rule-change-index/ + designs/layouts/january-2027-rule-change-index/, builds/index.html and designs/index.html updated. Demo commit 5fba0f4, tag build/january-2027-rule-change-index-2026-12-26. Verify https://skm-lab.pages.dev/builds/trackers/january-2027-rule-change-index/"
 }
