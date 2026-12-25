@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-25T18:05:00+05:30",
- "note": "Demo 188dba2: ideas library +7 parked records from the 25 Dec 2026 18:00 IST forward-calendar refresh (PSPCL Clerk, JKSSB Junior Assistant, UPSC Advertisement 16/2026, Karnataka PU Lecturer, NMMC scholarship, EPFO VISHWAS extension, 28 December IPO cluster); ideas.json 1,166 -> 1,173. Verify https://skm-lab.pages.dev/ideas/"
+ "queued_at": "2026-12-25T18:42:00+05:30",
+ "note": "Demo be13344: builds/tools/sme-ipo-minimum-application (index.html, spec.md, draft.md, meta.json) + designs/layouts/sme-ipo-minimum-application (preview.html, theme.css, design.md), both indexes updated. Verify https://skm-lab.pages.dev/builds/tools/sme-ipo-minimum-application/ and https://skm-lab.pages.dev/designs/"
 }
