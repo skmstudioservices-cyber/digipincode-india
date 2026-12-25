@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-25T18:42:00+05:30",
- "note": "Demo be13344: builds/tools/sme-ipo-minimum-application (index.html, spec.md, draft.md, meta.json) + designs/layouts/sme-ipo-minimum-application (preview.html, theme.css, design.md), both indexes updated. Verify https://skm-lab.pages.dev/builds/tools/sme-ipo-minimum-application/ and https://skm-lab.pages.dev/designs/"
+ "queued_at": "2026-12-25T21:05:00+05:30",
+ "note": "ideas library: 5 new PARK/WEAK records from the 25 Dec 21:00 IST Newsjack sweep (Coinbase $80M deposit-bug exploit, WEAK 23, revival 3; KFC Japan 17.45M app accounts, WEAK 22, revival 4; France ANSSI fine-payment suspension, WEAK 19, revival 2; Opus SFT protein-sequence removal, WEAK 25, revival 6; Bitbucket repo deletion, WEAK 21, revival 3). 1173 to 1178 records. Demo commit a5233fb. Verify https://skm-lab.pages.dev/ideas/"
 }
