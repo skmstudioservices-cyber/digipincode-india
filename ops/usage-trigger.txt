@@ -1,1 +1,1 @@
-usage gate re-run: classify full-table count proofs by shape, not spelling (22 Dec 2026)
+usage gate re-run: health pass 26 Dec 2026 21:05 IST (D1 read-percentage check)
