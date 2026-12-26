@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-26T06:15:00+05:30",
- "note": "ideas: 3 new WEAK records from the 26 Dec 2026 forward-calendar refresh (CAQM Direction 105, 7 Jan TDS deposit, Rajasthan Gargi Puraskar). Demo commit 90df6b4. Verify https://skm-lab.pages.dev/ideas/"
+ "queued_at": "2026-12-26T06:25:00+05:30",
+ "note": "depth-wall refresh + design copy: builds/tools/depth-wall (vendor status to 21 Dec, FAQ, JSON-LD, staging noindex) and designs/layouts/depth-wall added to designs/index.html. Demo commit 2430c5f, tag build/depth-wall-2026-12-26. Verify https://skm-lab.pages.dev/builds/tools/depth-wall/ and https://skm-lab.pages.dev/designs/layouts/depth-wall/preview.html"
 }
