@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-26T00:32:00+05:30",
- "note": "build: january-2027-rule-change-index (trackers) \u2014 builds/trackers/january-2027-rule-change-index/ + designs/layouts/january-2027-rule-change-index/, builds/index.html and designs/index.html updated. Demo commit 04ed3c1, tag build/january-2027-rule-change-index-2026-12-26. Verify https://skm-lab.pages.dev/builds/trackers/january-2027-rule-change-index/"
+ "queued_at": "2026-12-26T06:15:00+05:30",
+ "note": "ideas: 3 new WEAK records from the 26 Dec 2026 forward-calendar refresh (CAQM Direction 105, 7 Jan TDS deposit, Rajasthan Gargi Puraskar). Demo commit 90df6b4. Verify https://skm-lab.pages.dev/ideas/"
 }
