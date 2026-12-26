@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-26T06:25:00+05:30",
- "note": "depth-wall refresh + design copy: builds/tools/depth-wall (vendor status to 21 Dec, FAQ, JSON-LD, staging noindex) and designs/layouts/depth-wall added to designs/index.html. Demo commit 2430c5f, tag build/depth-wall-2026-12-26. Verify https://skm-lab.pages.dev/builds/tools/depth-wall/ and https://skm-lab.pages.dev/designs/layouts/depth-wall/preview.html"
+ "queued_at": "2026-12-26T12:10:00+05:30",
+ "note": "ideas library refresh from the 26 Dec 2026 Newsjack sweep: 4 new PARK/WEAK records (gcc-45-day-offshoring-review-india, jee-main-2027-withdrawal-28-december-refund-clock, ai-visibility-model-picker-four-frontier-models, ap-dsc-2026-exam-day-103-centres) added to ideas/*.md and ideas/ideas.json (1,213 records). Demo commit e269bd3. Verify https://skm-lab.pages.dev/ideas/"
 }
