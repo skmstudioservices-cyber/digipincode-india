@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-26T12:35:00+05:30",
- "note": "builds/tools/bijli-bill-samadhan + designs/layouts/bijli-bill-samadhan + builds/index.html and designs/index.html gallery rows. Demo commit 306895b, tag build/bijli-bill-samadhan-2026-12-26. Verify https://skm-lab.pages.dev/builds/tools/bijli-bill-samadhan/ and https://skm-lab.pages.dev/designs/layouts/bijli-bill-samadhan/preview.html"
+ "queued_at": "2026-12-26T12:45:00+05:30",
+ "note": "Follow-up: builds/tools/bijli-bill-samadhan/draft.md trimmed to the 800-1200 word band (1,207 -> 1,196). Demo commit 9209181. Build commit 306895b, tag build/bijli-bill-samadhan-2026-12-26. Verify https://skm-lab.pages.dev/builds/tools/bijli-bill-samadhan/draft.md"
 }
