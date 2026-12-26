@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-26T12:45:00+05:30",
- "note": "Follow-up: builds/tools/bijli-bill-samadhan/draft.md trimmed to the 800-1200 word band (1,207 -> 1,196). Demo commit 9209181. Build commit 306895b, tag build/bijli-bill-samadhan-2026-12-26. Verify https://skm-lab.pages.dev/builds/tools/bijli-bill-samadhan/draft.md"
+ "queued_at": "2026-12-26T18:05:00+05:30",
+ "note": "Ideas library 1,223 -> 1,227: four WEAK forward-calendar records (ATMA 2027 February session, Karnataka KREIS Class 6 admission, DGFT 2027 IT hardware import authorisation, DPIIT QCO deadline ladder). Demo commit 8a51d0c. Verify https://skm-lab.pages.dev/ideas/"
 }
