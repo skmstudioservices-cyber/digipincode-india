@@ -3,7 +3,7 @@
  "project": "skm-lab",
  "dir": ".",
  "branch": "main",
- "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-27T00:05:00+05:30",
- "note": "Ideas library refresh from the 27 Dec 2026 00:05 IST forward-calendar sweep: 5 new PARK/WEAK records (up-pcs-j-2026-last-date-extended-2-january, 7-january-phone-day-xiaomi-18-pro-oppo-reno-17, new-delhi-world-book-fair-16-24-january-2027, g2-goodachari-2-release-25-march-2027, artbat-india-tour-6-7-february-2027). ideas.json 1,236 -> 1,241. Demo commit 600508d. Verify https://skm-lab.pages.dev/ideas/"
+ "verify_url": "https://skm-lab.pages.dev/builds/tools/pump-price-gap-calculator/",
+ "queued_at": "2026-12-27T00:38:00+05:30",
+ "note": "Pump price gap calculator build (tools) + design copy + 2 parked ideas, 27 Dec 2026. Demo commit b1c398b, tag build/pump-price-gap-calculator-2026-12-27. New: builds/tools/pump-price-gap-calculator/{index.html,spec.md,draft.md,meta.json}, designs/layouts/pump-price-gap-calculator/, ideas/ 1,247 -> 1,249. Verify https://skm-lab.pages.dev/builds/tools/pump-price-gap-calculator/"
 }
