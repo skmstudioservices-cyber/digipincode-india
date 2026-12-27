@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-27T18:40:00+05:30",
- "note": "Newsjack build 27 Dec 2026 18:40 IST: new tool builds/tools/cuet-pg-2027-document-checker/ (index.html, spec.md, draft.md, meta.json) + designs/layouts/cuet-pg-2027-document-checker/ + builds/index.html and designs/index.html rows + ideas/ updates (1 built, 5 re-scored). Demo commit 3c4deb5. Verify https://skm-lab.pages.dev/builds/tools/cuet-pg-2027-document-checker/"
+ "queued_at": "2026-12-27T21:15:00+05:30",
+ "note": "Newsjack radar 27 Dec 2026 21:10 IST: ideas/ library updated with 4 parked records (payments-bank-deposit-ceiling-jio-payments-bank, punjab-pcs-2025-cbi-inquiry-stay, union-bank-currency-chest-rbi-penalty, upi-autopay-audit-31-december) and ideas.json 1,296 to 1,300. Demo commit cb1fb6d. Verify https://skm-lab.pages.dev/ideas/"
 }
