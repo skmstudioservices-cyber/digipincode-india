@@ -3,7 +3,7 @@
  "project": "skm-lab",
  "dir": ".",
  "branch": "main",
- "verify_url": "https://skm-lab.pages.dev/builds/tools/pump-price-gap-calculator/",
- "queued_at": "2026-12-27T00:38:00+05:30",
- "note": "Pump price gap calculator build (tools) + design copy + 2 parked ideas, 27 Dec 2026. Demo commit b1c398b, tag build/pump-price-gap-calculator-2026-12-27. New: builds/tools/pump-price-gap-calculator/{index.html,spec.md,draft.md,meta.json}, designs/layouts/pump-price-gap-calculator/, ideas/ 1,247 -> 1,249. Verify https://skm-lab.pages.dev/builds/tools/pump-price-gap-calculator/"
+ "verify_url": "https://skm-lab.pages.dev/ideas/",
+ "queued_at": "2026-12-27T06:05:00+05:30",
+ "note": "Newsjack forward-calendar refresh, 27 Dec 2026 06:05 IST. Demo commit da7251f: 6 parked ideas records (ideas/ 1,258 -> 1,264) for JKSSB Sub-Inspector 2027, AP Sanjeevani 23 Jan 2027, A&N panchayat/municipal polls 20 Jan 2027, BMW Alpina India 14 Jan 2027, Mahindra 12-13 Feb 2027 (unconfirmed), Indian Coast Guard CGCAT 16 Jan 2027. Verify https://skm-lab.pages.dev/ideas/"
 }
