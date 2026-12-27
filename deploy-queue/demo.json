@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-27T06:45:00+05:30",
- "note": "Newsjack build 27 Dec 2026: builds/tools/nifty-2026-sip-board/ (index.html, spec.md, draft.md, meta.json) + designs/layouts/nifty-2026-sip-board/ + builds/index.html + designs/index.html + 2 new ideas records. Demo commit fd8d3c2, tag build/nifty-2026-sip-board-2026-12-27. Verify https://skm-lab.pages.dev/builds/tools/nifty-2026-sip-board/"
+ "queued_at": "2026-12-27T12:05:00+05:30",
+ "note": "Newsjack forward-calendar refresh 27 Dec 2026 12:05 IST: 3 new ideas records (mercedes-gle-gls-facelift-7-january-2027, pro-wrestling-league-2027-season-6-opener, isl-2026-27-phase-2-22-january-2027) + ideas.json 1,273 -> 1,276 + ideas/README.md count. Demo commit 913c1a3. Verify https://skm-lab.pages.dev/ideas/"
 }
