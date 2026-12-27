@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-27T18:10:00+05:30",
- "note": "Newsjack forward-calendar refresh 27 Dec 2026 18:10 IST: ideas library updated \u2014 6 new parked records (Bharat Mobility Global Expo 2027, CSIR-UGC NET Srinagar/Baramulla, University of Kashmir exams, HPRCA Pharmacist CBT, SMC Surat exam, TTD Govindaraja January calendar); ideas.json 1,291 -> 1,297; README count updated. Demo commit 6eabe5f. Verify https://skm-lab.pages.dev/ideas/"
+ "queued_at": "2026-12-27T18:12:00+05:30",
+ "note": "Newsjack forward-calendar refresh 27 Dec 2026 18:10 IST: ideas library updated \u2014 5 new parked records (CSIR-UGC NET Srinagar/Baramulla, University of Kashmir exams, HPRCA Pharmacist CBT, SMC Surat exam, TTD Govindaraja January calendar) + 1 duplicate record removed (Bharat Mobility Expo already carded as Auto Expo 2027); ideas.json 1,291 -> 1,296; README count updated. Demo commit d87551f. Verify https://skm-lab.pages.dev/ideas/"
 }
