@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-27T12:30:00+05:30",
- "note": "Newsjack build 27 Dec 2026: builds/tools/my-nta-profile-deadline-clock/ (index.html, spec.md, draft.md, meta.json) + designs/layouts/my-nta-profile-deadline-clock/ (preview.html, theme.css, design.md) + builds/index.html and designs/index.html cards. Demo commit 6e6ab63. Verify https://skm-lab.pages.dev/builds/tools/my-nta-profile-deadline-clock/ and https://skm-lab.pages.dev/designs/layouts/my-nta-profile-deadline-clock/preview.html"
+ "queued_at": "2026-12-27T18:10:00+05:30",
+ "note": "Newsjack forward-calendar refresh 27 Dec 2026 18:10 IST: ideas library updated \u2014 6 new parked records (Bharat Mobility Global Expo 2027, CSIR-UGC NET Srinagar/Baramulla, University of Kashmir exams, HPRCA Pharmacist CBT, SMC Surat exam, TTD Govindaraja January calendar); ideas.json 1,291 -> 1,297; README count updated. Demo commit 6eabe5f. Verify https://skm-lab.pages.dev/ideas/"
 }
