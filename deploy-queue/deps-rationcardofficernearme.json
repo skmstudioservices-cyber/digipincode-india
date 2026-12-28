@@ -1,0 +1,10 @@
+{
+  "repo": "rationcardofficernearme",
+  "project": "rationcardofficernearme",
+  "dir": ".",
+  "branch": "main",
+  "verify_url": "https://rationcardofficernearme.pages.dev",
+  "queued_at": "2026-12-28T06:10:00+05:30",
+  "reason": "weekly dependency security sweep - astro 7.5.3 patch deploy",
+  "build": false
+}
