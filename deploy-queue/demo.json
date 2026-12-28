@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-28T12:36:00+05:30",
- "note": "Newsjack build 28 Dec 2026: builds/tools/ai-mode-opt-out-click-calculator/ (index.html, spec.md, draft.md, meta.json) + designs/layouts/ai-mode-opt-out-click-calculator/ (preview.html, theme.css, design.md); builds/index.html and designs/index.html updated. Demo commit 3f6149b, tag build/ai-mode-opt-out-click-calculator-2026-12-28. Verify https://skm-lab.pages.dev/builds/tools/ai-mode-opt-out-click-calculator/"
+ "queued_at": "2026-12-28T18:15:00+05:30",
+ "note": "Newsjack forward-calendar refresh 28 Dec 2026 18:10 IST: ideas library +5 parked/weak records (ideas/redmi-a8-pro-5g-11-january-2027.md, ideas/aita-18-international-tennis-events-q1-2027.md, ideas/bajaj-pune-grand-tour-26-31-january-2027.md, ideas/dak-adalat-goa-1-january-2027.md, ideas/fta-exporter-outreach-5-january-2027.md) and ideas/ideas.json (1,350 to 1,355). Demo commit 6e55089. Verify https://skm-lab.pages.dev/ideas/"
 }
