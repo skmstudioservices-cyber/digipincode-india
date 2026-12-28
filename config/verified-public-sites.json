@@ -1,0 +1,412 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-12-28T12:36:44.562Z",
+  "source": "Notion 01 — Projects & Sites Registry",
+  "source_view": "https://app.notion.com/p/fd7d717a31784774a8ec1c044858c301",
+  "selection_rule": "Record Type=Website; Lifecycle=Live; Hosting / Provider includes Cloudflare Pages; Primary URL and Primary Repository are present.",
+  "count": 67,
+  "sites": [
+    {
+      "name": "AadhaarSevaKendraNearMe",
+      "url": "https://aadhaar-seva-kendra-near-me.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/Aadhaar-Seva-Kendra-near-me",
+      "hostname": "aadhaar-seva-kendra-near-me.pages.dev"
+    },
+    {
+      "name": "Aadhaarcenter Near Me",
+      "url": "https://aadhaarcenternearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/aadhaarcenternearme",
+      "hostname": "aadhaarcenternearme.pages.dev"
+    },
+    {
+      "name": "Airquality Near Me",
+      "url": "https://airqualitynearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/airqualitynearme",
+      "hostname": "airqualitynearme.pages.dev"
+    },
+    {
+      "name": "ATMsNearMe",
+      "url": "https://atmsnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/atmsnearme",
+      "hostname": "atmsnearme.pages.dev"
+    },
+    {
+      "name": "Autostand Near Me",
+      "url": "https://autostandnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/autostandnearme",
+      "hostname": "autostandnearme.pages.dev"
+    },
+    {
+      "name": "Bakery Near Me",
+      "url": "https://bakerynearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/bakerynearme",
+      "hostname": "bakerynearme.pages.dev"
+    },
+    {
+      "name": "Banks Near Me",
+      "url": "https://banksnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/banksnearme",
+      "hostname": "banksnearme.pages.dev"
+    },
+    {
+      "name": "Bharatlive",
+      "url": "https://bharatlive.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/bharatlive",
+      "hostname": "bharatlive.pages.dev"
+    },
+    {
+      "name": "Bicyclestand Near Me",
+      "url": "https://bicyclestandnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/bicyclestandnearme",
+      "hostname": "bicyclestandnearme.pages.dev"
+    },
+    {
+      "name": "Bikerepairs Near Me",
+      "url": "https://bikerepairsnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/bikerepairsnearme",
+      "hostname": "bikerepairsnearme.pages.dev"
+    },
+    {
+      "name": "Bikestand Near Me",
+      "url": "https://bikestandnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/bikestandnearme",
+      "hostname": "bikestandnearme.pages.dev"
+    },
+    {
+      "name": "BloodBanksNearMe",
+      "url": "https://bloodbanksnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/bloodbanksnearme",
+      "hostname": "bloodbanksnearme.pages.dev"
+    },
+    {
+      "name": "Busstation Near Me",
+      "url": "https://busstationnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/busstationnearme",
+      "hostname": "busstationnearme.pages.dev"
+    },
+    {
+      "name": "Busstop Near Me",
+      "url": "https://busstopnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/busstopnearme",
+      "hostname": "busstopnearme.pages.dev"
+    },
+    {
+      "name": "CafeNearMe",
+      "url": "https://cafenearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/cafenearme",
+      "hostname": "cafenearme.pages.dev"
+    },
+    {
+      "name": "Carparking Near Me",
+      "url": "https://carparkingnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/carparkingnearme",
+      "hostname": "carparkingnearme.pages.dev"
+    },
+    {
+      "name": "Carrepairs Near Me",
+      "url": "https://carrepairsnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/carrepairsnearme",
+      "hostname": "carrepairsnearme.pages.dev"
+    },
+    {
+      "name": "Churches Near Me",
+      "url": "https://churchesnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/churchesnearme",
+      "hostname": "churchesnearme.pages.dev"
+    },
+    {
+      "name": "CNGPumpsNearMe",
+      "url": "https://cngpumpsnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/cngpumpsnearme",
+      "hostname": "cngpumpsnearme.pages.dev"
+    },
+    {
+      "name": "Court Near Me",
+      "url": "https://courtnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/courtnearme",
+      "hostname": "courtnearme.pages.dev"
+    },
+    {
+      "name": "Dentists Near Me",
+      "url": "https://dentistsnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/dentistsnearme",
+      "hostname": "dentistsnearme.pages.dev"
+    },
+    {
+      "name": "Dhaba Near Me",
+      "url": "https://dhabanearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/dhabanearme",
+      "hostname": "dhabanearme.pages.dev"
+    },
+    {
+      "name": "DigiPincode",
+      "url": "https://digipincode.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/digipincode-india",
+      "hostname": "digipincode.pages.dev"
+    },
+    {
+      "name": "Electricityoffice Near Me",
+      "url": "https://electricityofficenearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/electricityofficenearme",
+      "hostname": "electricityofficenearme.pages.dev"
+    },
+    {
+      "name": "Erickshawstand Near Me",
+      "url": "https://erickshawstandnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/erickshawstandnearme",
+      "hostname": "erickshawstandnearme.pages.dev"
+    },
+    {
+      "name": "EVChargersNearMe",
+      "url": "https://evchargersnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/EVchargersnearme",
+      "hostname": "evchargersnearme.pages.dev"
+    },
+    {
+      "name": "Exam Centre Near Me",
+      "url": "https://examcentrenearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/examcentrenearme",
+      "hostname": "examcentrenearme.pages.dev"
+    },
+    {
+      "name": "Gym Near Me",
+      "url": "https://gymnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/gymnearme",
+      "hostname": "gymnearme.pages.dev"
+    },
+    {
+      "name": "Hardwareshop Near Me",
+      "url": "https://hardwareshopnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/hardwareshopnearme",
+      "hostname": "hardwareshopnearme.pages.dev"
+    },
+    {
+      "name": "HospitalsNearMe",
+      "url": "https://hospitalsnearme24x7.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/hospitalsnearme",
+      "hostname": "hospitalsnearme24x7.pages.dev"
+    },
+    {
+      "name": "Hotel Near Me",
+      "url": "https://hotelnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/hotelnearme",
+      "hostname": "hotelnearme.pages.dev"
+    },
+    {
+      "name": "Isrotracker",
+      "url": "https://isrotracker.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/isrotracker",
+      "hostname": "isrotracker.pages.dev"
+    },
+    {
+      "name": "Issspotter",
+      "url": "https://issspotter.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/issspotter",
+      "hostname": "issspotter.pages.dev"
+    },
+    {
+      "name": "Karva Chauth",
+      "url": "https://karvachauth.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/karvachauth",
+      "hostname": "karvachauth.pages.dev"
+    },
+    {
+      "name": "Laundry Near Me",
+      "url": "https://laundrynearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/laundrynearme",
+      "hostname": "laundrynearme.pages.dev"
+    },
+    {
+      "name": "Lodge Near Me",
+      "url": "https://lodgenearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/lodgenearme",
+      "hostname": "lodgenearme.pages.dev"
+    },
+    {
+      "name": "MapsNearMe",
+      "url": "https://mapsnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/mapsnearme",
+      "hostname": "mapsnearme.pages.dev"
+    },
+    {
+      "name": "Mechanic Near Me",
+      "url": "https://mechanicnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/mechanicnearme",
+      "hostname": "mechanicnearme.pages.dev"
+    },
+    {
+      "name": "Medicalshop Near Me",
+      "url": "https://medicalshopnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/medicalshopnearme",
+      "hostname": "medicalshopnearme.pages.dev"
+    },
+    {
+      "name": "Mobilerepair Near Me",
+      "url": "https://mobilerepairnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/mobilerepairnearme",
+      "hostname": "mobilerepairnearme.pages.dev"
+    },
+    {
+      "name": "Mosques Near Me",
+      "url": "https://mosquesnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/mosquesnearme",
+      "hostname": "mosquesnearme.pages.dev"
+    },
+    {
+      "name": "Opticians Near Me",
+      "url": "https://opticiansnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/opticiansnearme",
+      "hostname": "opticiansnearme.pages.dev"
+    },
+    {
+      "name": "Paintshop Near Me",
+      "url": "https://paintshopnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/paintshopnearme",
+      "hostname": "paintshopnearme.pages.dev"
+    },
+    {
+      "name": "Parks Near Me",
+      "url": "https://parksnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/parksnearme",
+      "hostname": "parksnearme.pages.dev"
+    },
+    {
+      "name": "Petrolpumps Near Me",
+      "url": "https://petrolpumpsnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/petrolpumpsnearme",
+      "hostname": "petrolpumpsnearme.pages.dev"
+    },
+    {
+      "name": "Policestations Near Me",
+      "url": "https://policestationsnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/policestationsnearme",
+      "hostname": "policestationsnearme.pages.dev"
+    },
+    {
+      "name": "Postoffice Near Me",
+      "url": "https://postofficenearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/postofficenearme",
+      "hostname": "postofficenearme.pages.dev"
+    },
+    {
+      "name": "Protests Near Me",
+      "url": "https://protestsnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/protestsnearme",
+      "hostname": "protestsnearme.pages.dev"
+    },
+    {
+      "name": "Railwaystation Near Me",
+      "url": "https://railwaystationnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/railwaystationnearme",
+      "hostname": "railwaystationnearme.pages.dev"
+    },
+    {
+      "name": "Rationcardofficer Near Me",
+      "url": "https://rationcardofficernearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/rationcardofficernearme",
+      "hostname": "rationcardofficernearme.pages.dev"
+    },
+    {
+      "name": "RestAreaNearMe",
+      "url": "https://restareanearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/restareanearme",
+      "hostname": "restareanearme.pages.dev"
+    },
+    {
+      "name": "Restaurants Near Me",
+      "url": "https://restaurantsnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/restaurantsnearme",
+      "hostname": "restaurantsnearme.pages.dev"
+    },
+    {
+      "name": "Rtooffice Near Me",
+      "url": "https://rtoofficenearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/rtoofficenearme",
+      "hostname": "rtoofficenearme.pages.dev"
+    },
+    {
+      "name": "Safealleys",
+      "url": "https://safealleys.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/Safe-Alleys",
+      "hostname": "safealleys.pages.dev"
+    },
+    {
+      "name": "Salon Near Me",
+      "url": "https://salonnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/salonnearme",
+      "hostname": "salonnearme.pages.dev"
+    },
+    {
+      "name": "Skmstudio",
+      "url": "https://skmstudio.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/SKM-Studio",
+      "hostname": "skmstudio.pages.dev"
+    },
+    {
+      "name": "SKM Tools",
+      "url": "https://skmtools.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/skmtools",
+      "hostname": "skmtools.pages.dev"
+    },
+    {
+      "name": "Stationeryshop Near Me",
+      "url": "https://stationeryshopnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/stationeryshopnearme",
+      "hostname": "stationeryshopnearme.pages.dev"
+    },
+    {
+      "name": "Subham Maddheshiya",
+      "url": "https://subhammaddheshiya.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/Subham-Maddheshiya",
+      "hostname": "subhammaddheshiya.pages.dev"
+    },
+    {
+      "name": "Sweetsshop Near Me",
+      "url": "https://sweetsshopnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/sweetsshopnearme",
+      "hostname": "sweetsshopnearme.pages.dev"
+    },
+    {
+      "name": "Tailorshop Near Me",
+      "url": "https://tailorshopnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/tailorshopnearme",
+      "hostname": "tailorshopnearme.pages.dev"
+    },
+    {
+      "name": "Temples Near Me",
+      "url": "https://templesnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/templesnearme",
+      "hostname": "templesnearme.pages.dev"
+    },
+    {
+      "name": "Thana Near Me",
+      "url": "https://thananearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/thananearme",
+      "hostname": "thananearme.pages.dev"
+    },
+    {
+      "name": "Tire Near Me",
+      "url": "https://tirenearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/tirenearme",
+      "hostname": "tirenearme.pages.dev"
+    },
+    {
+      "name": "ToiletsNearMe",
+      "url": "https://toiletsnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/toiletsnearme",
+      "hostname": "toiletsnearme.pages.dev"
+    },
+    {
+      "name": "Tollplaza Near Me",
+      "url": "https://tollplazanearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/tollplazanearme",
+      "hostname": "tollplazanearme.pages.dev"
+    },
+    {
+      "name": "Washrooms Near Me",
+      "url": "https://washroomsnearme.pages.dev",
+      "repo": "https://github.com/skmstudioservices-cyber/washroomsnearme",
+      "hostname": "washroomsnearme.pages.dev"
+    }
+  ]
+}

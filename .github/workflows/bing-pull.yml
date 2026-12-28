@@ -1,19 +1,25 @@
 name: Bing Webmaster Pull (daily)
+
 on:
   schedule:
     - cron: '40 1 * * *'
   workflow_dispatch:
+
 jobs:
   pull:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '22' }
-      - name: Pull Bing data
+        with:
+          node-version: '22'
+      - name: Pull verified public-production Bing data
         env:
           BING_WEBMASTER_API_KEY: ${{ secrets.BING_WEBMASTER_API_KEY }}
-        run: node scripts/bing-pull.mjs || true
+        run: node scripts/bing-pull.mjs
+      - name: Validate data artifact
+        run: |
+          node --input-type=commonjs -e "const d=require('./bing-data.json'); if(!d.generated_at || d.selection!=='verified-public-production-only' || !Array.isArray(d.sites) || d.sites.length===0 || d.public_site_count!==d.sites.length || d.records_with_data<1) throw new Error('Bing artifact failed validation'); console.log('Validated public Bing rows:', d.sites.length, 'generated:', d.generated_at)"
       - name: Emit daily series (for DoD / WoW)
         run: |
           node -e "
@@ -26,4 +32,8 @@ jobs:
           }
           "
       - uses: actions/upload-artifact@v4
-        with: { name: bing-data, path: bing-data.json, retention-days: 7, if-no-files-found: warn }
+        with:
+          name: bing-data
+          path: bing-data.json
+          retention-days: 7
+          if-no-files-found: error

@@ -1,57 +1,147 @@
 #!/usr/bin/env node
 /**
- * bing-pull.mjs — Bing Webmaster keyword data -> JSON (for the sheet's Bing tab).
- *
- * Bing Webmaster has NO OAuth — an API key alone is sufficient.
- * Key comes from the repo secret BING_WEBMASTER_API_KEY (never hardcode it).
- *
- * Docs: https://learn.microsoft.com/bingwebmaster/
- * Endpoints used:
- *   GetUserSites                       -> list verified sites
- *   GetQueryStats?siteUrl=...          -> queries (impressions/clicks/position)
- *   GetRankAndTrafficStats?siteUrl=... -> daily impressions/clicks
- *
- * Output: writes bing-data.json  { generated, sites: [{site, queries:[...], daily:[...]}] }
+ * Bing Webmaster data pull, restricted to verified public production Pages sites.
+ * Allowlist is generated from the existing Notion 01 Projects & Sites registry.
+ * Never print the API key or request URL.
  */
-import fs from 'node:fs';
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const KEY = process.env.BING_WEBMASTER_API_KEY;
-const BASE = 'https://ssl.bing.com/webmaster/api.svc/json';
-const OUT = 'bing-data.json';
+const BASE = "https://ssl.bing.com/webmaster/api.svc/json";
+const OUT = "bing-data.json";
+const CONFIG = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../config/verified-public-sites.json");
+const MAX_QUERY_ROWS = 200;
 
-if (!KEY) {
-  console.error('BING_WEBMASTER_API_KEY not set — skipping Bing pull.');
-  process.exit(0);
+function fail(message) {
+  throw new Error(message);
 }
 
-async function api(path, params = {}) {
-  const qs = new URLSearchParams({ apikey: KEY, ...params }).toString();
-  const res = await fetch(`${BASE}/${path}?${qs}`, { headers: { 'Accept': 'application/json' } });
-  if (!res.ok) throw new Error(`${path} -> HTTP ${res.status}`);
-  const j = await res.json();
-  return j.d ?? j;
+function normalizeHost(value) {
+  try {
+    const raw = String(value || "").trim();
+    if (!raw) return null;
+    const parsed = new URL(raw.includes("://") ? raw : "https://" + raw);
+    return parsed.hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+function loadAllowlist() {
+  let config;
+  try {
+    config = JSON.parse(fs.readFileSync(CONFIG, "utf8"));
+  } catch {
+    fail("Verified public-site allowlist missing or invalid.");
+  }
+  if (!config || config.schema_version !== 1 || !Array.isArray(config.sites) || config.sites.length < 50) {
+    fail("Verified public-site allowlist failed structural validation.");
+  }
+  const byHost = new Map();
+  for (const site of config.sites) {
+    const host = normalizeHost(site.hostname || site.url);
+    if (!host || !site.name || !site.url || !site.repo) {
+      fail("Verified public-site allowlist contains an invalid entry.");
+    }
+    if (byHost.has(host)) fail("Verified public-site allowlist contains duplicate hostnames.");
+    byHost.set(host, { name: site.name, url: site.url, repo: site.repo, hostname: host });
+  }
+  return { config, byHost };
+}
+
+async function api(method, params = {}) {
+  const query = new URLSearchParams({ apikey: KEY, ...params }).toString();
+  const response = await fetch(BASE + "/" + method + "?" + query, {
+    headers: { Accept: "application/json" }
+  });
+  if (!response.ok) fail(method + " failed with HTTP " + response.status + ".");
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    fail(method + " returned invalid JSON.");
+  }
+  const data = payload && Object.prototype.hasOwnProperty.call(payload, "d") ? payload.d : payload;
+  if (data === null || data === undefined) fail(method + " returned no data.");
+  return data;
 }
 
 async function main() {
-  const out = { generated: new Date().toISOString(), sites: [] };
-  let sites = [];
-  try {
-    sites = await api('GetUserSites');
-  } catch (e) {
-    console.error('GetUserSites failed:', String(e).slice(0, 120));
-    sites = [];
+  if (!KEY) fail("BING_WEBMASTER_API_KEY is not configured; refusing a false-green run.");
+  const { config, byHost } = loadAllowlist();
+
+  const sourceSites = await api("GetUserSites");
+  if (!Array.isArray(sourceSites) || sourceSites.length === 0) {
+    fail("Bing GetUserSites returned an empty or invalid site list.");
   }
-  console.log(`Bing sites: ${sites.length}`);
-  for (const s of sites) {
-    const url = s.Url || s.url;
-    if (!url) continue;
-    let queries = [], daily = [];
-    try { queries = (await api('GetQueryStats', { siteUrl: url })).slice(0, 200); } catch (e) { console.log(`  queries fail ${url}`); }
-    try { daily = await api('GetRankAndTrafficStats', { siteUrl: url }); } catch (e) {}
-    out.sites.push({ site: url, queries, daily });
-    console.log(`  ${url}: ${queries.length} queries, ${daily.length} daily rows`);
+
+  const seen = new Set();
+  const matched = [];
+  for (const site of sourceSites) {
+    const rawUrl = site && (site.Url || site.url);
+    const host = normalizeHost(rawUrl);
+    if (!host || !byHost.has(host) || seen.has(host)) continue;
+    seen.add(host);
+    matched.push({ apiUrl: rawUrl, approved: byHost.get(host) });
   }
-  fs.writeFileSync(OUT, JSON.stringify(out, null, 2));
-  console.log(`Wrote ${OUT} (${out.sites.length} sites)`);
+  if (matched.length === 0) {
+    fail("No Bing properties matched the verified public-production allowlist.");
+  }
+
+  const output = {
+    generated_at: new Date().toISOString(),
+    timezone: "UTC",
+    source: "Bing Webmaster API",
+    allowlist_source: config.source,
+    allowlist_generated_at_utc: config.generated_at_utc,
+    selection: "verified-public-production-only",
+    bing_property_count: sourceSites.length,
+    public_site_count: matched.length,
+    excluded_property_count: sourceSites.length - matched.length,
+    records_with_data: 0,
+    empty_data_site_count: 0,
+    sites: []
+  };
+
+  for (const match of matched) {
+    const queriesRaw = await api("GetQueryStats", { siteUrl: match.apiUrl });
+    const dailyRaw = await api("GetRankAndTrafficStats", { siteUrl: match.apiUrl });
+    if (!Array.isArray(queriesRaw) || !Array.isArray(dailyRaw)) {
+      fail("Bing returned an invalid query or daily series for an approved site.");
+    }
+    const queries = queriesRaw.slice(0, MAX_QUERY_ROWS);
+    const daily = dailyRaw;
+    if (queries.length || daily.length) output.records_with_data++;
+    else output.empty_data_site_count++;
+
+    output.sites.push({
+      site: match.approved.url,
+      name: match.approved.name,
+      hostname: match.approved.hostname,
+      repository: match.approved.repo,
+      queries,
+      daily
+    });
+  }
+
+  if (output.records_with_data === 0) {
+    fail("Bing returned no query or daily rows for any approved public site.");
+  }
+
+  const temporary = OUT + ".tmp";
+  fs.writeFileSync(temporary, JSON.stringify(output, null, 2));
+  fs.renameSync(temporary, OUT);
+
+  console.log("Bing pull complete: public sites=" + output.public_site_count +
+    ", excluded properties=" + output.excluded_property_count +
+    ", sites with data=" + output.records_with_data +
+    ", sites with empty series=" + output.empty_data_site_count + ".");
 }
-main().catch(e => { console.error('WARN:', String(e).slice(0, 140)); process.exit(0); });
+
+main().catch(error => {
+  // Errors are explicit, but secrets, request URLs and credential values are never logged.
+  console.error("BING_PULL_FAILED: " + String(error.message || "Unexpected error").slice(0, 220));
+  process.exitCode = 1;
+});
