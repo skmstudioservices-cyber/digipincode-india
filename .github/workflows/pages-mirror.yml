@@ -13,6 +13,8 @@ on:
       # (run 49023556812) for zero site change. The free tier allows 500
       # builds/month, so each of these is a wasted unit.
       - '.github/workflows/**'
+      - 'scripts/bing-pull.mjs'
+      - 'config/verified-public-sites.json'
       - 'ops/**'
       - 'docs/**'
     branches: [main]

@@ -9,6 +9,8 @@ on:
       # built site, but every push to main rebuilt and redeployed it. Three gate pushes
       # today burned three builds out of the 500/month free quota for zero site change.
       - '.github/workflows/**'
+      - 'scripts/bing-pull.mjs'
+      - 'config/verified-public-sites.json'
       - 'ops/**'
       - 'docs/**'
   workflow_dispatch:
