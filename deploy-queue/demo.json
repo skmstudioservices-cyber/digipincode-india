@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-28T18:45:00+05:30",
- "note": "Newsjack forward-calendar refresh 29 Dec 2026: 13 parked ideas records added to ideas/ (INO 2027, Wobble Speed 5G, Retail Leadership Summit 2027, AgroSpectrum Technovate 2027, Textile Association conference, NSE F&O seven securities, FSSAI, Haryana ADJ, Labour NCP Young Professional, OSSC CTSRE, CRPF Paramedical, Railways Level-1 CEN 10/2026, NPCIL Kalpakkam) and ideas/ideas.json 1,369 to 1,382. Demo commit c2be052. Verify https://skm-lab.pages.dev/ideas/"
+ "queued_at": "2026-12-29T00:10:00+05:30",
+ "note": "Newsjack Radar sweep 29 Dec 2026 00:05 IST: 3 parked-idea records added to ideas/ (loan-app complaint ladder, GNPA 1.5% Trend and Progress of Banking 2025-26, V Pranav World Rapid 2026) and ideas/ideas.json 1,382 to 1,385. Demo commit a2c998c. Verify https://skm-lab.pages.dev/ideas/"
 }
