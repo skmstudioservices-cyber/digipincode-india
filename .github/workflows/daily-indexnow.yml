@@ -1,9 +1,12 @@
-name: Daily IndexNow (per-URL submission)
+name: Daily IndexNow (changed URLs only)
 
-# DAILY rotating per-URL submission. Individual-URL pings index faster than a
-# bulk sitemap. Google has no per-URL API for general pages, so this targets the
-# IndexNow partners (Bing, Yandex, Seznam, Naver); Google keeps the sitemap +
-# internal links. Falls back to bing.com/indexnow if api.indexnow.org fails.
+# WORK-7 (29 Dec 2026): changed-only IndexNow submission.
+# The old job picked a sitemap part by day-of-year and submitted its first 500
+# URLs whether or not anything changed. scripts/indexnow-changed.mjs keeps a
+# URL-set snapshot in D1 `meta` (keys indexnow_state_v1 / _hashes) and submits
+# only URLs whose fingerprint is new since the last run. First run = baseline,
+# submits nothing. Removed URLs are logged as tombstones (IndexNow has no delete).
+# Rollback: git revert the WORK-7 commit; the old daily-indexnow.mjs is untouched.
 
 on:
   schedule:
@@ -12,8 +15,11 @@ on:
   workflow_dispatch:
     inputs:
       slice:
-        description: "URLs to submit this run"
-        default: "500"
+        description: "Max URLs submitted this run"
+        default: "200"
+      dry_run:
+        description: "1 = plan only, submit nothing, write no state"
+        default: "0"
 
 jobs:
   submit:
@@ -23,7 +29,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Submit daily rotating batch
+      - name: Submit changed URLs only
         env:
-          SLICE: ${{ github.event.inputs.slice || '500' }}
-        run: node scripts/daily-indexnow.mjs
+          SLICE: ${{ github.event.inputs.slice || '200' }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || '0' }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/indexnow-changed.mjs
