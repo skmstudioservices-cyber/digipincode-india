@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-28T18:15:00+05:30",
- "note": "Newsjack forward-calendar refresh 28 Dec 2026 18:10 IST: ideas library +5 parked/weak records (ideas/redmi-a8-pro-5g-11-january-2027.md, ideas/aita-18-international-tennis-events-q1-2027.md, ideas/bajaj-pune-grand-tour-26-31-january-2027.md, ideas/dak-adalat-goa-1-january-2027.md, ideas/fta-exporter-outreach-5-january-2027.md) and ideas/ideas.json (1,350 to 1,355). Demo commit 6e55089. Verify https://skm-lab.pages.dev/ideas/"
+ "queued_at": "2026-12-28T18:40:00+05:30",
+ "note": "Newsjack build 28 Dec 2026: builds/tools/up-ayushman-card-board/ (index.html, spec.md, draft.md, meta.json), designs/layouts/up-ayushman-card-board/ (preview.html, theme.css, design.md), builds/index.html and designs/index.html cards, 4 parked ideas records (delhi-cpcb-city-rank-table, nsp-verification-chain, wbprb-28000-post-document-checklist, popsk-452-passport-seva-kendra) and ideas/ideas.json (1,355 to 1,359). Demo commit 097bb69, tag build/up-ayushman-card-board-2026-12-28. Verify https://skm-lab.pages.dev/builds/tools/up-ayushman-card-board/"
 }
