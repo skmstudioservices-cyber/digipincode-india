@@ -53,9 +53,18 @@ function loadAllowlist() {
 
 async function api(method, params = {}) {
   const query = new URLSearchParams({ apikey: KEY, ...params }).toString();
-  const response = await fetch(BASE + "/" + method + "?" + query, {
-    headers: { Accept: "application/json" }
-  });
+  // 29 Dec 2026 health pass: the daily pull failed once with HTTP 400 from
+  // GetRankAndTrafficStats after 30 straight green runs, with no repo change
+  // behind it — the Bing endpoint is flaky. One retry, 3 s apart, same call;
+  // a real 400 still fails the run with the same message. No secret is logged.
+  let response = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    response = await fetch(BASE + "/" + method + "?" + query, {
+      headers: { Accept: "application/json" }
+    });
+    if (response.ok) break;
+    if (attempt === 1) await new Promise((resolve) => setTimeout(resolve, 3000));
+  }
   if (!response.ok) fail(method + " failed with HTTP " + response.status + ".");
   let payload;
   try {
