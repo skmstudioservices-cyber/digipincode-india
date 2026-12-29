@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-29T12:45:00+05:30",
- "note": "Newsjack Radar build run 29 Dec 2026: new build builds/tools/wb-board-2027-date-checker/ (index.html, spec.md, draft.md, meta.json) added to builds/index.html; design copied to designs/layouts/wb-board-2027-date-checker/ and added to designs/index.html; 2 new idea records in ideas/ (ideas.json 1,401 -> 1,403). Demo commit 4916b57, tag build/wb-board-2027-date-checker-2026-12-29. Verify https://skm-lab.pages.dev/builds/tools/wb-board-2027-date-checker/"
+ "queued_at": "2026-12-29T15:12:00+05:30",
+ "note": "Newsjack Radar breaking/emerging sweep 29 Dec 2026 15:04 IST: ideas library 1,403 -> 1,406 (3 new WEAK records: springer-nature-journal-access-board, india-exports-to-china-36-percent-ledger, setubandha-scholar-scheme-2026-27-closes) plus dated Update sections on 6 existing records (outage ledger, Maharashtra FDA, rupee import invoice, last trading week, umber-finch ledger, Ansible Galaxy). Demo commit d7d3b03. No new build. Verify https://skm-lab.pages.dev/ideas/"
 }
