@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-29T00:36:00+05:30",
- "note": "Newsjack Radar build 29 Dec 2026: winner card (RBI loan app directory check, skmtools, score 37) built. New: builds/tools/rbi-loan-app-directory-check/ (index.html, spec.md, draft.md, meta.json); designs/layouts/rbi-loan-app-directory-check/ (preview.html, theme.css, design.md); builds/index.html and designs/index.html rows; ideas/ 3 parked alternatives (gold-forecast-ledger-2027, rsa-1024-certificate-checker, bse-transaction-charge-calculator) and ideas/ideas.json 1,385 to 1,388. Demo commit 3fe1377, tag build/rbi-loan-app-directory-check-2026-12-29. Verify https://skm-lab.pages.dev/builds/tools/rbi-loan-app-directory-check/"
+ "queued_at": "2026-12-29T06:02:00+05:30",
+ "note": "Newsjack Radar sweep 29 Dec 2026 06:02 IST: ideas library 1,390 -> 1,392 (pariksha-pe-charcha-2027-deadline-board, i4c-mule-account-ledger), 3 earlier briefs backfilled. Demo commit 1b67179. Verify https://skm-lab.pages.dev/ideas/"
 }
