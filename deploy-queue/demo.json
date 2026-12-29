@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-29T06:55:00+05:30",
- "note": "Newsjack Radar build 29 Dec 2026: builds/tools/aqi-city-rank-calculator/ (index.html, spec.md, draft.md, meta.json), designs/layouts/aqi-city-rank-calculator/, builds/index.html + designs/index.html updated, ideas library 1,394 -> 1,395 (bengaluru-january-towing-bill; delhi-cpcb-city-rank-table marked In build). Demo commit e9167a3, tag build/aqi-city-rank-calculator-2026-12-29. Verify https://skm-lab.pages.dev/builds/tools/aqi-city-rank-calculator/"
+ "queued_at": "2026-12-29T12:15:00+05:30",
+ "note": "Newsjack Radar forward-calendar refresh 29 Dec 2026 (12:09 IST): ideas library 1,396 -> 1,398 \u2014 two new WEAK briefs filed (cpri-cbt-9-10-january-2027, jkssb-je-civil-last-date-8-january-2027) in ideas/<slug>.md and ideas/ideas.json. Demo commit 58f04fa. Verify https://skm-lab.pages.dev/ideas/"
 }
