@@ -1,9 +1,9 @@
 {
- "repo": "Demo",
- "project": "skm-lab",
- "dir": ".",
- "branch": "main",
- "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-29T18:05:00+05:30",
- "note": "Newsjack Radar forward-calendar refresh 29 Dec 2026 18:05 IST: ideas library 1,412 -> 1,416 (4 new WEAK briefs: ssc-cht-paper-2-20-january-2027, npcil-cbt-13-15-january-2027, acccee-4-january-2027, bse-15-percent-exposure-margin-1-january-2027). Demo commit ec2271d. No new build. Verify https://skm-lab.pages.dev/ideas/"
+  "repo": "Demo",
+  "project": "skm-lab",
+  "dir": ".",
+  "branch": "main",
+  "verify_url": "https://skm-lab.pages.dev",
+  "queued_at": "2026-12-29T18:35:00+05:30",
+  "note": "Newsjack Radar build 29 Dec 2026 18:35 IST: builds/tools/rbi-85-percent-clock/ (The 85% clock — RBI para 76T compensation + 5-day report window calculator, skmtools) plus designs/layouts/rbi-85-percent-clock/ and both index pages. Demo commit 1ed0111, tag build/rbi-85-percent-clock-2026-12-29. Verify https://skm-lab.pages.dev/builds/tools/rbi-85-percent-clock/"
 }
