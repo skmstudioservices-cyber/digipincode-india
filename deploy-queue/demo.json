@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "queued_at": "2026-12-29T18:35:00+05:30",
-  "note": "Newsjack Radar build 29 Dec 2026 18:35 IST: builds/tools/rbi-85-percent-clock/ (The 85% clock — RBI para 76T compensation + 5-day report window calculator, skmtools) plus designs/layouts/rbi-85-percent-clock/ and both index pages. Demo commit 1ed0111, tag build/rbi-85-percent-clock-2026-12-29. Verify https://skm-lab.pages.dev/builds/tools/rbi-85-percent-clock/"
+  "queued_at": "2026-12-30T00:05:00+05:30",
+  "note": "Newsjack Radar forward-calendar run 30 Dec 2026 00:05 IST: ideas/ library +1 record (APPSC 2027 exam calendar, WEAK, revival 4). Demo commit 599d84e. Verify https://skm-lab.pages.dev/ideas/"
 }
