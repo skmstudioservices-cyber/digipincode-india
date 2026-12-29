@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "queued_at": "2026-12-29T12:15:00+05:30",
- "note": "Newsjack Radar forward-calendar refresh 29 Dec 2026 (12:09 IST): ideas library 1,396 -> 1,398 \u2014 two new WEAK briefs filed (cpri-cbt-9-10-january-2027, jkssb-je-civil-last-date-8-january-2027) in ideas/<slug>.md and ideas/ideas.json. Demo commit 58f04fa. Verify https://skm-lab.pages.dev/ideas/"
+ "queued_at": "2026-12-29T12:45:00+05:30",
+ "note": "Newsjack Radar build run 29 Dec 2026: new build builds/tools/wb-board-2027-date-checker/ (index.html, spec.md, draft.md, meta.json) added to builds/index.html; design copied to designs/layouts/wb-board-2027-date-checker/ and added to designs/index.html; 2 new idea records in ideas/ (ideas.json 1,401 -> 1,403). Demo commit 4916b57, tag build/wb-board-2027-date-checker-2026-12-29. Verify https://skm-lab.pages.dev/builds/tools/wb-board-2027-date-checker/"
 }
