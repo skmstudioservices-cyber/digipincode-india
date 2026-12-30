@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2026-12-30T01:20:00Z",
-  "note": "builds/tools/epf-25000-ceiling-calculator + designs/layouts/epf-25000-ceiling-calculator (commit 2d8dad4)"
+  "requested": "2026-12-30T06:47:00Z",
+  "note": "ideas library 1,457 -> 1,461: JEST 2027, KEA MVI 2027, BISAG-N Young Professional 2027, Sugar (Stockholding Limit of Bulk Consumers) Order 2027 (Demo commit 89c5ec6)"
 }
