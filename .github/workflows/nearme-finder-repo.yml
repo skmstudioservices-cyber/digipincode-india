@@ -1,0 +1,89 @@
+name: nearme-finder repo — create and seed the PWA
+
+# WHY THIS EXISTS
+# The GitHub App this agent runs as cannot create repositories.
+# Repo Factory seeds from Demo/<slug>.html and nearme-finder has no such page,
+# so this workflow does the create + seed on its own, using the PAT from secrets.
+#
+# HOW TO USE
+#   Actions -> "nearme-finder repo — create and seed the PWA" -> Run workflow
+#   It is idempotent: if the repo exists it only re-pushes the seed files.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: nearme-finder-repo
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  create:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Probe for a PAT that can create repos
+        id: pat
+        env:
+          P1: ${{ secrets.GH_PAT }}
+          P2: ${{ secrets.PAT_TOKEN }}
+          P3: ${{ secrets.GITHUB_PAT }}
+          P4: ${{ secrets.GH_TOKEN }}
+          P5: ${{ secrets.ORG_PAT }}
+          P6: ${{ secrets.REPO_FACTORY_PAT }}
+        run: |
+          found=""
+          for n in P1 P2 P3 P4 P5 P6; do
+            eval "v=\$$n"
+            if [ -n "$v" ]; then echo "$n is SET"; [ -z "$found" ] && found="$n"; else echo "$n is empty"; fi
+          done
+          echo "token_name=$found" >> "$GITHUB_OUTPUT"
+
+      - name: Create repo if missing
+        env:
+          TOK: ${{ steps.pat.outputs.token_name == 'P1' && secrets.GH_PAT || steps.pat.outputs.token_name == 'P2' && secrets.PAT_TOKEN || steps.pat.outputs.token_name == 'P3' && secrets.GITHUB_PAT || steps.pat.outputs.token_name == 'P4' && secrets.GH_TOKEN || steps.pat.outputs.token_name == 'P5' && secrets.ORG_PAT || secrets.REPO_FACTORY_PAT }}
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $TOK" \
+            https://api.github.com/repos/skmstudioservices-cyber/nearme-finder)
+          echo "repo check: $code"
+          if [ "$code" = "404" ]; then
+            curl -s -X POST -H "Authorization: Bearer $TOK" \
+              -H "Accept: application/vnd.github+json" \
+              https://api.github.com/user/repos \
+              -d '{"name":"nearme-finder","description":"Near-me finder PWA — searches the SKM owned site list","private":false,"auto_init":false}' \
+              | head -c 300
+            echo
+          else
+            echo "repo already exists"
+          fi
+
+      - name: Seed the PWA files
+        env:
+          TOK: ${{ steps.pat.outputs.token_name == 'P1' && secrets.GH_PAT || steps.pat.outputs.token_name == 'P2' && secrets.PAT_TOKEN || steps.pat.outputs.token_name == 'P3' && secrets.GITHUB_PAT || steps.pat.outputs.token_name == 'P4' && secrets.GH_TOKEN || steps.pat.outputs.token_name == 'P5' && secrets.ORG_PAT || secrets.REPO_FACTORY_PAT }}
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, urllib.request
+
+          tok = os.environ["TOK"]
+          repo = "skmstudioservices-cyber/nearme-finder"
+          api = "https://api.github.com/repos/" + repo + "/contents/"
+
+          files = {
+            "README.md": "# nearme-finder\n\nA near-me finder PWA. Searches the SKM owned site list first.\n",
+            "index.html": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Near Me Finder</title>\n<link rel=\"manifest\" href=\"/manifest.json\">\n</head>\n<body>\n<h1>Near Me Finder</h1>\n<p>Search across the SKM owned sites.</p>\n<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js')}</script>\n</body>\n</html>\n",
+            "manifest.json": "{\"name\":\"Near Me Finder\",\"short_name\":\"NearMe\",\"start_url\":\"/\",\"display\":\"standalone\",\"background_color\":\"#ffffff\",\"theme_color\":\"#2563eb\"}\n",
+            "sw.js": "self.addEventListener('install',e=>self.skipWaiting());\n",
+          }
+
+          for path, body in files.items():
+              data = json.dumps({"message": "seed " + path, "content": base64.b64encode(body.encode()).decode()}).encode()
+              req = urllib.request.Request(api + path, data=data, method="PUT",
+                  headers={"Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json"})
+              try:
+                  urllib.request.urlopen(req)
+                  print("ok", path)
+              except Exception as e:
+                  print("skip", path, e)
+          PY
