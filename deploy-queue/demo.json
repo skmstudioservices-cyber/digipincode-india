@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2026-12-30T07:05:00Z",
-  "note": "builds/tools/rrb-alp-cbt1-cutoff-gap + designs/layouts/rrb-alp-cbt1-cutoff-gap + 2 ideas records (Demo commit e7a081d, tag build/rrb-alp-cbt1-cutoff-gap-2026-12-30)"
+  "requested": "2026-12-30T12:35:00Z",
+  "note": "ideas library: 7 new forward-calendar records + 2 updated (ideas.json 1464 -> 1471, Demo commit 7a52a64)"
 }
