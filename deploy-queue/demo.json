@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2026-12-30T12:35:00Z",
-  "note": "ideas library: 7 new forward-calendar records + 2 updated (ideas.json 1464 -> 1471, Demo commit 7a52a64)"
+  "requested": "2026-12-30T13:40:00Z",
+  "note": "builds/tools/digipin-go-live-countdown (38/45, T2) + designs/layouts/digipin-go-live-countdown + ideas kill record; Demo commit e832018, tag build/digipin-go-live-countdown-2026-12-30"
 }
