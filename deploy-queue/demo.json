@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2026-12-30T18:40:00Z",
-  "note": "ideas/ library refresh only: 3 new WEAK idea briefs (ISRO LPSC 31 Jan written test, IBBI PGIRP deadline 31 Mar 2027, APPSC Senior Lecturers last date 8 Jan 2027), ideas.json 1481 -> 1484, ideas/README.md count; Demo main 2c3d4ee. No build page changed."
+  "requested": "2026-12-30T19:20:00Z",
+  "note": "Newsjack build run 31 Dec 2026: builds/tools/delhi-2026-air-year-report-card/ (index.html, spec.md, draft.md, meta.json) + designs/layouts/delhi-2026-air-year-report-card/ (preview.html, theme.css, design.md); builds/index.html and designs/index.html updated. Demo main 1c53bec, tag build/delhi-2026-air-year-report-card-2026-12-31."
 }
