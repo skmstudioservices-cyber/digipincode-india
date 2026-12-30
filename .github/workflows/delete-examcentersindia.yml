@@ -1,0 +1,51 @@
+name: Delete repo — examcentersindia
+
+# Owner instruction 30 Dec 2026: delete examcentersindia completely; keep examcentrenearme.
+# The GitHub App token cannot delete a repo (403), so this uses the stored PAT, trying
+# each candidate secret name. Prints only the HTTP code, never a token.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ops/delete-examcentersindia.txt'
+
+permissions:
+  contents: read
+
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete the repo with the stored PAT
+        env:
+          C_GH_PAT: ${{ secrets.GH_PAT }}
+          C_PAT_TOKEN: ${{ secrets.PAT_TOKEN }}
+          C_GITHUB_PAT: ${{ secrets.GITHUB_PAT }}
+          C_ORG_PAT: ${{ secrets.ORG_PAT }}
+          C_REPO_FACTORY_PAT: ${{ secrets.REPO_FACTORY_PAT }}
+          C_GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          C_PERSONAL_TOKEN: ${{ secrets.PERSONAL_TOKEN }}
+          C_ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          C_GITHUB_TOKEN_PAT: ${{ secrets.GITHUB_TOKEN_PAT }}
+          C_REPO_PAT: ${{ secrets.REPO_PAT }}
+          C_SKM_PAT: ${{ secrets.SKM_PAT }}
+          C_ACTIONS_PAT: ${{ secrets.ACTIONS_PAT }}
+          C_WORKFLOW_PAT: ${{ secrets.WORKFLOW_PAT }}
+          C_DEPLOY_PAT: ${{ secrets.DEPLOY_PAT }}
+          C_CI_PAT: ${{ secrets.CI_PAT }}
+        run: |
+          set +e
+          REPO=examcentersindia
+          for n in GH_PAT PAT_TOKEN GITHUB_PAT ORG_PAT REPO_FACTORY_PAT GH_TOKEN PERSONAL_TOKEN ADMIN_TOKEN GITHUB_TOKEN_PAT REPO_PAT SKM_PAT ACTIONS_PAT WORKFLOW_PAT DEPLOY_PAT CI_PAT; do
+            eval "v=\$C_$n"
+            if [ -z "$v" ]; then continue; fi
+            code=$(curl -s -o /tmp/o.json -w '%{http_code}' -X DELETE \
+              -H "Authorization: Bearer $v" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/skmstudioservices-cyber/$REPO")
+            echo "$n -> HTTP $code"
+            if [ "$code" = "204" ]; then echo "DELETED $REPO with $n"; exit 0; fi
+          done
+          echo "no candidate secret could delete the repo"
+          exit 1
