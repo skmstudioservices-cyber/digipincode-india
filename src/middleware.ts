@@ -510,6 +510,28 @@ h1{font-size:1.6rem}a{color:#2563eb}</style></head><body>
     } catch {}
   }
 
+  // --- 30 Dec 2026 — D1 read cap control (owner: control D1 reads, act without approval) ---
+  // AI search crawlers re-crawl cold URLs after every cache-key bump, and each cold
+  // render costs ~90-250 D1 rows. 29 Dec 2026: pincode-india-db read 14,104,895 rows
+  // = 282% of the 5,000,000/day cap and the whole account was blocked until 00:00 UTC.
+  // Rule: an AI crawler is served from the edge cache only. A cache HIT is free and
+  // still gets the page; a MISS gets 429 + Retry-After — no render, no D1 read.
+  // Googlebot, Bingbot and our own monitors are NOT in this list.
+  // Rollback: delete this block.
+  const AI_CRAWLER = ['claude-searchbot', 'claude-user', 'chatgpt-user', 'oai-searchbot', 'perplexity-user', 'amzn-searchbot'];
+  const isAiCrawler = AI_CRAWLER.some((a) => _ua.includes(a));
+  if (cacheable && cache && isAiCrawler) {
+    return new Response('This URL is not cached yet. Retry later.', {
+      status: 429,
+      headers: {
+        'retry-after': '3600',
+        'cache-control': 'no-store',
+        'x-robots-tag': 'noindex',
+        'x-dpc-ai-throttle': 'cache-only',
+      },
+    });
+  }
+
   // D1-resilience. Rewritten 8 Dec 2026.
   //
   // The old behaviour served a 200 "we're busy" page with noindex. That is the

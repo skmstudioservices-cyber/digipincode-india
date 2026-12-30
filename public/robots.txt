@@ -88,7 +88,10 @@ User-agent: Amzn-SearchBot
 Allow: /
 Disallow: /search
 Disallow: /api/
-Crawl-delay: 2
+Crawl-delay: 30
+# 30 Dec 2026 — raised 2 -> 30 (D1 read cap control, owner-approved). Middleware now
+# serves these six from the edge cache only: a cache miss gets 429, no D1 read.
+# Rollback: set this back to 2 and delete the AI_CRAWLER block in src/middleware.ts.
 
 # ---------- Everything else: denied ----------
 User-agent: *
