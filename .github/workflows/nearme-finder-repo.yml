@@ -10,6 +10,9 @@ name: nearme-finder repo — create and seed the PWA
 #   It is idempotent: if the repo exists it only re-pushes the seed files.
 
 on:
+  push:
+    paths:
+      - 'nearme-finder-trigger.txt'
   workflow_dispatch:
 
 concurrency:
