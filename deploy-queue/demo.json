@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2026-12-30T13:55:00Z",
-  "note": "builds/tools/digipin-go-live-countdown (38/45, T2) + designs/layouts/digipin-go-live-countdown + ideas kill record; Demo main c3b4d74 (build commit e832018, tag build/digipin-go-live-countdown-2026-12-30)"
+  "requested": "2026-12-30T18:40:00Z",
+  "note": "ideas/ library refresh only: 3 new WEAK idea briefs (ISRO LPSC 31 Jan written test, IBBI PGIRP deadline 31 Mar 2027, APPSC Senior Lecturers last date 8 Jan 2027), ideas.json 1481 -> 1484, ideas/README.md count; Demo main 2c3d4ee. No build page changed."
 }
