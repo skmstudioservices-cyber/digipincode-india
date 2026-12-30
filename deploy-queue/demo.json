@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2026-12-30T13:40:00Z",
-  "note": "builds/tools/digipin-go-live-countdown (38/45, T2) + designs/layouts/digipin-go-live-countdown + ideas kill record; Demo commit e832018, tag build/digipin-go-live-countdown-2026-12-30"
+  "requested": "2026-12-30T13:55:00Z",
+  "note": "builds/tools/digipin-go-live-countdown (38/45, T2) + designs/layouts/digipin-go-live-countdown + ideas kill record; Demo main c3b4d74 (build commit e832018, tag build/digipin-go-live-countdown-2026-12-30)"
 }
