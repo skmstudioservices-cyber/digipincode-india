@@ -3,7 +3,5 @@
   "project": "skm-lab",
   "dir": ".",
   "branch": "main",
-  "verify_url": "https://skm-lab.pages.dev",
-  "queued_at": "2026-12-30T00:33:00+05:30",
-  "note": "Newsjack Radar build run 30 Dec 2026: new build builds/tools/play-trader-status-checker/ (index.html, spec.md, draft.md, meta.json) + design copy designs/layouts/play-trader-status-checker/ + 6 parked idea records; builds/index.html and designs/index.html updated. Demo commit b4cc874, tag build/play-trader-status-checker-2026-12-30. Verify https://skm-lab.pages.dev/builds/tools/play-trader-status-checker/"
+  "verify_url": "https://skm-lab.pages.dev"
 }
