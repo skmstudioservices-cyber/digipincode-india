@@ -3,5 +3,7 @@
   "project": "skm-lab",
   "dir": ".",
   "branch": "main",
-  "verify_url": "https://skm-lab.pages.dev"
+  "verify_url": "https://skm-lab.pages.dev",
+  "requested": "2026-12-30T01:20:00Z",
+  "note": "builds/tools/epf-25000-ceiling-calculator + designs/layouts/epf-25000-ceiling-calculator (commit 2d8dad4)"
 }
