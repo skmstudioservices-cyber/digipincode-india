@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2026-12-31T13:15:00Z",
-  "note": "Newsjack Radar build 31 Dec 2026: new build builds/tools/cold-wave-checker (index.html, spec.md, draft.md, meta.json) + designs/layouts/cold-wave-checker (preview.html, theme.css, design.md); builds/index.html and designs/index.html cards added. Demo main 5fd00c6, tag build/cold-wave-checker-2026-12-31. Verify https://skm-lab.pages.dev/builds/tools/cold-wave-checker/ and https://skm-lab.pages.dev/designs/layouts/cold-wave-checker/preview.html"
+  "requested": "2026-12-31T15:40:00Z",
+  "note": "Newsjack Radar ideas library update 31 Dec 2026 21:00 IST sweep: 5 new PARK/WEAK briefs (ideas/vibrant-villages-programme-ii-block-list.md, ideas/gold-sovereign-bond-2019-final-redemption.md, ideas/claude-desktop-sift-science-cname-cloak.md, ideas/fast-ds-deadline-extended-31-january-2027.md, ideas/nist-cryptographic-algorithm-transitions.md), ideas/ideas.json now 1540 records, ideas/README.md count refreshed. Demo main 452c60b. Verify https://skm-lab.pages.dev/ideas/"
 }
