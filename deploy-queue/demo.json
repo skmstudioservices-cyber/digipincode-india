@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2026-12-31T12:35:00Z",
-  "note": "Newsjack Radar forward-calendar refresh 31 Dec 2026 18:00 IST: Demo ideas/ library 1525 -> 1532 records (7 new .md briefs: ongc-graduate-trainee-2027-253-posts, mat-february-2027-pbt-cbt, ukpsc-ro-aro-2027-74-posts, mp-anganwadi-2027-3125-posts, jkbose-class-12-result-2-january-2027, vivo-t6-lite-5g-5-january-2027, cbic-rfid-e-seal-bonded-warehouse-1-january-2027) + ideas.json + README count. Demo main 42e862e. Verify https://skm-lab.pages.dev/ideas/"
+  "requested": "2026-12-31T13:15:00Z",
+  "note": "Newsjack Radar build 31 Dec 2026: new build builds/tools/cold-wave-checker (index.html, spec.md, draft.md, meta.json) + designs/layouts/cold-wave-checker (preview.html, theme.css, design.md); builds/index.html and designs/index.html cards added. Demo main 5fd00c6, tag build/cold-wave-checker-2026-12-31. Verify https://skm-lab.pages.dev/builds/tools/cold-wave-checker/ and https://skm-lab.pages.dev/designs/layouts/cold-wave-checker/preview.html"
 }
