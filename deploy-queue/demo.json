@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2027-01-01T00:35:00Z",
-  "note": "Newsjack Radar breaking + emerging sweep 1 Jan 2027 00:07 IST: 1 new WEAK brief (ideas/31-december-icici-digital-banking-outage.md), 7 existing briefs refreshed with a dated 1 January update (bank internet-banking board, UK spirits duty cut, Delhi fog-AQI board, digital arrest checklist, TRAI outage rebate, NIST cryptographic transitions, Yes Bank SMFG), ideas/ideas.json now 1544 records, ideas/README.md count refreshed. Demo main 90ffe99. Verify https://skm-lab.pages.dev/ideas/"
+  "requested": "2026-12-31T19:18:00Z",
+  "note": "Newsjack Radar build 1 Jan 2027: new build builds/tools/aadhaar-free-windows-2027/ (Aadhaar free windows 2027 - three dated waivers + bill calculator, 22/22 self-test), design copied to designs/layouts/aadhaar-free-windows-2027/, both added to builds/index.html and designs/index.html. Demo main aeb3bf1, tag build/aadhaar-free-windows-2027-2027-01-01. Verify https://skm-lab.pages.dev/builds/tools/aadhaar-free-windows-2027/"
 }
