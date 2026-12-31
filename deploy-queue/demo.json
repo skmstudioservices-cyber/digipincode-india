@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2026-12-31T07:20:00Z",
-  "note": "Newsjack Radar build 31 Dec 2026 12:45 IST: Demo builds/tools/echallan-sms-verifier/ (index.html, spec.md, draft.md, meta.json) + builds/index.html gallery row + designs/layouts/echallan-sms-verifier/ (preview.html, theme.css, design.md) + designs/index.html row. Demo main 7d7f440, tag build/echallan-sms-verifier-2026-12-31. Verify https://skm-lab.pages.dev/builds/tools/echallan-sms-verifier/"
+  "requested": "2026-12-31T09:40:00Z",
+  "note": "Newsjack Radar sweep 31 Dec 2026 15:05 IST: Demo ideas/ library 1522 -> 1525 records (3 new .md briefs: delhi-police-usdt-crypto-crackdown-8000-crore, icici-bank-229-crore-gst-minimum-balance, california-ai-transparency-act-1-january-2027) + ideas.json + refreshed yes-bank-smfg-open-offer-30-december brief + README count. Demo main b872f47. Verify https://skm-lab.pages.dev/ideas/"
 }
