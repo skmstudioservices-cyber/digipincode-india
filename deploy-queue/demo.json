@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2026-12-31T00:40:00Z",
-  "note": "Newsjack Radar forward-calendar refresh 31 Dec 2026 06:04 IST: ideas library 1,486 -> 1,495 records (9 new WEAK briefs: MPPGCL 375, NMDC JE 208, KRFB 241, WBP Lady Constable 2027, Assam Rifles re-open, UCEED 2027, PWSAT 1.0 2027, JIPMER Assistant Professor 40, IIT Kharagpur 78); ideas/ideas.json and ideas/README.md updated. Demo main 0bac7f2."
+  "requested": "2026-12-31T01:25:00Z",
+  "note": "Newsjack Radar build 31 Dec 2026: builds/tools/jee-main-2027-exam-city-travel-board/ (index.html, spec.md, draft.md, meta.json) + designs/layouts/jee-main-2027-exam-city-travel-board/ + 3 parked idea briefs + builds/index.html and designs/index.html updated. Demo main 604dd97, tag build/jee-main-2027-exam-city-travel-board-2026-12-31. Verify https://skm-lab.pages.dev/builds/tools/jee-main-2027-exam-city-travel-board/"
 }
