@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2026-12-31T01:25:00Z",
-  "note": "Newsjack Radar build 31 Dec 2026: builds/tools/jee-main-2027-exam-city-travel-board/ (index.html, spec.md, draft.md, meta.json) + designs/layouts/jee-main-2027-exam-city-travel-board/ + 3 parked idea briefs + builds/index.html and designs/index.html updated. Demo main 604dd97, tag build/jee-main-2027-exam-city-travel-board-2026-12-31. Verify https://skm-lab.pages.dev/builds/tools/jee-main-2027-exam-city-travel-board/"
+  "requested": "2026-12-31T01:45:00Z",
+  "note": "Newsjack Radar build 31 Dec 2026 (final): builds/tools/jee-main-2027-exam-city-travel-board/ (index.html, spec.md, draft.md, meta.json) + designs/layouts/jee-main-2027-exam-city-travel-board/ + 3 parked idea briefs + builds/index.html and designs/index.html updated. Demo main b5c0542, tag build/jee-main-2027-exam-city-travel-board-2026-12-31. Verify https://skm-lab.pages.dev/builds/tools/jee-main-2027-exam-city-travel-board/"
 }
