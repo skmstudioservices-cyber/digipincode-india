@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2026-12-31T06:50:00Z",
-  "note": "Newsjack Radar forward-calendar refresh 31 Dec 2026 12:07 IST: Demo ideas library 1509 -> 1522 (13 new PARK/WEAK briefs from the 90-day forward calendar) + ideas/README.md count. Demo main 38119d4. Verify https://skm-lab.pages.dev/ideas/"
+  "requested": "2026-12-31T07:20:00Z",
+  "note": "Newsjack Radar build 31 Dec 2026 12:45 IST: Demo builds/tools/echallan-sms-verifier/ (index.html, spec.md, draft.md, meta.json) + builds/index.html gallery row + designs/layouts/echallan-sms-verifier/ (preview.html, theme.css, design.md) + designs/index.html row. Demo main 7d7f440, tag build/echallan-sms-verifier-2026-12-31. Verify https://skm-lab.pages.dev/builds/tools/echallan-sms-verifier/"
 }
