@@ -395,3 +395,5 @@ jobs:
             exit 1
           fi
           echo "No statement reads more than 100,000 rows per run."
+
+# Re-run trigger — health pass 02 Jan 2027 00:05 IST (comment only, no site rebuild).
