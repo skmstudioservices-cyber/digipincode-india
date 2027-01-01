@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2027-01-01T18:55:00Z",
-  "note": "Newsjack Radar 2 Jan 2027 00:09 IST forward-calendar refresh - ideas library only. 4 new PARK/WEAK briefs (hssc-ninth-advertisement-11357-posts-2027, ceed-2027-design-entrance-clock, upsssc-assistant-controller-2027-105-posts, aicte-modrobs-idea-lab-margdarshan-january-2027), ideas.json 1969 -> 1973 records, ideas/README.md count updated. Demo main 4f619f2. Verify https://skm-lab.pages.dev/ideas/"
+  "requested": "2027-01-01T19:15:00Z",
+  "note": "Newsjack Radar 2 Jan 2027 - build shipped: builds/tools/jee-main-2027-session-2-last-date-calculator (index.html, spec.md, draft.md, meta.json), builds/index.html updated, design frozen at designs/layouts/jee-main-2027-session-2-last-date-calculator/ and added to designs/index.html. Demo main 4858646, tag build/jee-main-2027-session-2-last-date-calculator-2027-01-02. Verify https://skm-lab.pages.dev/builds/tools/jee-main-2027-session-2-last-date-calculator/"
 }
