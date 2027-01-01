@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2027-01-01T12:40:00Z",
-  "note": "Newsjack Radar sweep 1 Jan 2027 18:06 IST - 4 Draft cards created (2027 dated board BUILD NEXT 31, earthquakenearme sub-M4 quakes WEAK 25, Rs 750 PNG penalty WEAK 22, ChatGPT Desktop local-code upload WEAK 27), 2 existing cards updated, 3 ideas briefs + ideas.json 1948 -> 1951. Demo main d60e4bc. Verify https://skm-lab.pages.dev/ideas/"
+  "requested": "2027-01-01T12:50:00Z",
+  "note": "Newsjack Radar forward-calendar refresh 1 Jan 2027 18:00 IST - 11 new Draft cards (10 WEAK, 1 BUILD NEXT), 1 card updated (Q3 FY27 results clock: Swaraj Engines 12 Jan, Eimco Elecon 12 Jan, Elecon 13 Jan, Aether 18 Jan), 10 ideas briefs + ideas.json 1951 -> 1961. Demo main 049128c. Verify https://skm-lab.pages.dev/ideas/"
 }
