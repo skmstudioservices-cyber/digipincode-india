@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "requested_at": "2027-01-01T00:35:00Z",
- "reason": "ideas library: 2 new PARK/WEAK records from the 1 Jan 2027 06:00 IST forward-calendar refresh (OPSC Odisha Civil Services 2026 notification, 31 Dec 2026 - applications 18 Jan to 10 Feb, exam 6 Jun 2027; C-DAC C-CAT January 2027 admission clock, exam 9-10 Jan, ranks 21 Jan). 1555 to 1557 records. Demo commit f928588. Verify https://skm-lab.pages.dev/ideas/"
+ "requested_at": "2027-01-01T06:40:00Z",
+ "reason": "ideas library: 6 new WEAK records from the 1 Jan 2027 12:00 IST forward-calendar refresh (MP TET 2027 exam 7 Feb applications 1-10 Jan; SLAT 2027 result 12 Jan; Telangana CM Overseas Scholarship deadline extended to 20 Jan; IMI PGDM 2027-29 deadline extended to 30 Jan; Odisha Krishi Vidya Nidhi deadline extended to 5 Jan; SBI RuPay debit card annual charge from 2 Jan). 1931 to 1937 records. Demo commit 06d3113. Verify https://skm-lab.pages.dev/ideas/"
 }
