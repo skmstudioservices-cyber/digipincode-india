@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2027-01-01T13:15:00Z",
-  "note": "Newsjack Radar build-the-winner 1 Jan 2027 18:45 IST - EPF admin charge calculator (Notion card 448d732a925f81ee98fbf3916c8836d4, 37/45 SHIP NOW T1, due 2027-01-04). New builds/tools/epf-admin-charge-calculator/ (index.html, spec.md, draft.md, meta.json), new designs/layouts/epf-admin-charge-calculator/ (preview.html, theme.css, design.md), card added to builds/index.html and designs/index.html, ideas record epf-admin-charge-salary-cut-question re-scored 4 -> 9. Demo main c921d1e, tag build/epf-admin-charge-calculator-2027-01-01. Verify https://skm-lab.pages.dev/builds/tools/epf-admin-charge-calculator/"
+  "requested": "2027-01-01T15:45:00Z",
+  "note": "Newsjack Radar 1 Jan 2027 21:05 IST sweep - ideas library only. 4 new PARK/WEAK briefs (december-2026-five-official-numbers-board, india-first-mobile-phone-brand-2027, sebi-fpi-additional-disclosure-framework-withdrawn, ramlila-maidan-sit-in-january-2027), ideas.json 1961 -> 1965 records, ideas/index.html embedded JSON updated, ideas/README.md count updated. Demo main cac9305. Verify https://skm-lab.pages.dev/ideas/"
 }
