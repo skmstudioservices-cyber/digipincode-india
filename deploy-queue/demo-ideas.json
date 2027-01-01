@@ -4,6 +4,6 @@
  "dir": ".",
  "branch": "main",
  "verify_url": "https://skm-lab.pages.dev",
- "requested_at": "2027-01-01T06:40:00Z",
- "reason": "ideas library: 6 new WEAK records from the 1 Jan 2027 12:00 IST forward-calendar refresh (MP TET 2027 exam 7 Feb applications 1-10 Jan; SLAT 2027 result 12 Jan; Telangana CM Overseas Scholarship deadline extended to 20 Jan; IMI PGDM 2027-29 deadline extended to 30 Jan; Odisha Krishi Vidya Nidhi deadline extended to 5 Jan; SBI RuPay debit card annual charge from 2 Jan). 1931 to 1937 records. Demo commit 06d3113. Verify https://skm-lab.pages.dev/ideas/"
+ "requested_at": "2027-01-01T21:35:00Z",
+ "reason": "ideas library: 6 new WEAK briefs from the 2 Jan 2027 03:00 IST sweep (CCTS iron and steel 255 obligated entities; Cloudflare abuse-suspension checklist; NFR 34 new services; new Rs 10/20/100 notes; Travis CI July 2027 shutdown; Delhi warmest 1 Jan in eight years). 1973 to 1979 records; ideas.json and the embedded JSON block in ideas/index.html updated. Demo commit 6075bc4. Verify https://skm-lab.pages.dev/ideas/"
 }
