@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2027-01-01T01:10:00Z",
-  "note": "Newsjack Radar build 1 Jan 2027: new build builds/tools/fog-window-board/ (DGCA fog window board - RVR to CAT III classifier, 62-day window clock, 22-airport table, 26/26 self-test), design copied to designs/layouts/fog-window-board/, both added to builds/index.html and designs/index.html. Demo main af63336, tag build/fog-window-board-2027-01-01. Verify https://skm-lab.pages.dev/builds/tools/fog-window-board/"
+  "requested": "2027-01-01T01:20:00Z",
+  "note": "Newsjack Radar build 1 Jan 2027 (re-queue): builds/tools/fog-window-board/ \u2014 static defaults corrected to match the computed values (take-off row 75 m, CAT IIIB note). Demo main 916f374, tag build/fog-window-board-2027-01-01. Verify https://skm-lab.pages.dev/builds/tools/fog-window-board/"
 }
