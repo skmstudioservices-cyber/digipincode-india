@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2027-01-01T01:20:00Z",
-  "note": "Newsjack Radar build 1 Jan 2027 (re-queue): builds/tools/fog-window-board/ \u2014 static defaults corrected to match the computed values (take-off row 75 m, CAT IIIB note). Demo main 916f374, tag build/fog-window-board-2027-01-01. Verify https://skm-lab.pages.dev/builds/tools/fog-window-board/"
+  "requested": "2027-01-01T02:40:00Z",
+  "note": "Newsjack Radar monthly review 1 Jan 2027 \u2014 ideas/ library re-sync (373 new PARK/WEAK briefs, 18 re-scored), Demo main 1819daf. Verify https://skm-lab.pages.dev/ideas/"
 }
