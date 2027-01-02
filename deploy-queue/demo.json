@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2027-01-02T07:15:00Z",
-  "note": "Newsjack Radar 2 Jan 2027 12:45 IST - build-the-winner run. Built the highest-scored Draft card that was not overdue: NEET-PG 2026 revised qualifying cut-off gap checker (examstatus), score 41/45 SHIP NOW T0, due 2027-01-05. Skipped: the score-42 December 2026 bank holiday calendar (banksnearme, due 2026-12-21, window closed) and three score-40 Draft cards all past due. New: builds/tools/neet-pg-2026-revised-cutoff-gap-checker/{index.html,spec.md,draft.md,meta.json}; design frozen at designs/layouts/neet-pg-2026-revised-cutoff-gap-checker/{preview.html,theme.css,design.md}; gallery rows added to builds/index.html and designs/index.html; 2 new parked ideas (neet-pg-state-wise-vacant-seats-board, neet-pg-percentile-to-rank-converter) with ideas-run-2027-01-02-1245 block in ideas/index.html and 3 records appended to ideas/ideas.json (2025 -> 2027); december-2026-bank-holiday-board.md re-noted. Demo 17858fe, tag build/neet-pg-2026-revised-cutoff-gap-checker-2027-01-02. Verify https://skm-lab.pages.dev/builds/tools/neet-pg-2026-revised-cutoff-gap-checker/"
+  "requested": "2027-01-02T09:31:00Z",
+  "note": "Newsjack Radar 2 Jan 2027 15:00 IST sweep. Ideas library updated: 1 new parked brief (tv-radio-broadcasting-rules-2026-authorisation-switchboard, NEW NICHE WEAK 31, revival 4), whatsapp-sim-binding-unverified-trending-term revival note appended, ideas.json 2027 -> 2028, ideas/index.html block ideas-run-2027-01-02-1500, README count updated. Demo main bfd8652."
 }
