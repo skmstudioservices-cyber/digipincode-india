@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2027-01-01T19:15:00Z",
-  "note": "Newsjack Radar 2 Jan 2027 - build shipped: builds/tools/jee-main-2027-session-2-last-date-calculator (index.html, spec.md, draft.md, meta.json), builds/index.html updated, design frozen at designs/layouts/jee-main-2027-session-2-last-date-calculator/ and added to designs/index.html. Demo main 4858646, tag build/jee-main-2027-session-2-last-date-calculator-2027-01-02. Verify https://skm-lab.pages.dev/builds/tools/jee-main-2027-session-2-last-date-calculator/"
+  "requested": "2027-01-02T00:45:00Z",
+  "note": "Newsjack Radar 2 Jan 2027 06:00 IST sweep - ideas library updated: 4 new PARK/WEAK briefs (rbi-forex-swap-window-166-billion-fcnr-b-final-figure, e-samanvay-home-ministry-state-compliance-dashboard, up-pension-1500-fourth-instalment-january-2027, firecrawl-people-search-250-million-profiles), ideas/ideas.json 1979 -> 1983 records, ideas/index.html new embedded run block ideas-run-2027-01-02-0600. Demo main 70d81dc. Verify https://skm-lab.pages.dev/ideas/"
 }
