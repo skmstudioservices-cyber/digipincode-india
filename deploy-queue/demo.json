@@ -4,6 +4,6 @@
   "dir": ".",
   "branch": "main",
   "verify_url": "https://skm-lab.pages.dev",
-  "requested": "2027-01-02T00:45:00Z",
-  "note": "Newsjack Radar 2 Jan 2027 06:00 IST sweep - ideas library updated: 4 new PARK/WEAK briefs (rbi-forex-swap-window-166-billion-fcnr-b-final-figure, e-samanvay-home-ministry-state-compliance-dashboard, up-pension-1500-fourth-instalment-january-2027, firecrawl-people-search-250-million-profiles), ideas/ideas.json 1979 -> 1983 records, ideas/index.html new embedded run block ideas-run-2027-01-02-0600. Demo main 70d81dc. Verify https://skm-lab.pages.dev/ideas/"
+  "requested": "2027-01-02T01:15:00Z",
+  "note": "Newsjack Radar 2 Jan 2027 06:38 IST build run - build published: builds/tools/eighth-cpc-arrears-calculator/ (index.html, spec.md, draft.md, meta.json) from Notion Newsjack Pipeline card 441d732a925f81e4b118c8387eea5591 (score 37, due 15 Jan 2027); design copy designs/layouts/eighth-cpc-arrears-calculator/ (preview.html, theme.css, design.md); builds/index.html and designs/index.html updated; 2 new PARK briefs in ideas/ (why-your-near-me-traffic-vanished-ai-overviews-index, ai-free-switch-google-ftc-settlement), ideas.json 1995 -> 1997; Demo main cf28b08, tag build/eighth-cpc-arrears-calculator-2027-01-02. Verify https://skm-lab.pages.dev/builds/tools/eighth-cpc-arrears-calculator/"
 }
